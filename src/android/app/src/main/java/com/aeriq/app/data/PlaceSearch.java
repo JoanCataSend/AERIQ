@@ -31,6 +31,8 @@ public final class PlaceSearch {
          * Diseño lógico: name: Text, detail: Text, latitude: R, longitude: R, box: R, kind: Text --> Place() --> Text
          * Descripción: Procesa place y devuelve el resultado correspondiente.
          */
+        public final double[] box;
+        public final String kind;
         Place(String name, String detail, double latitude, double longitude, double[] box, String kind) {
             this.name = name;
             this.detail = detail;
@@ -68,6 +70,7 @@ public final class PlaceSearch {
      * Diseño lógico: latitude: R, longitude: R --> cityKey() --> Text
      * Descripción: Procesa city key y devuelve el resultado correspondiente.
      */
+    private static final Map<String, String> CITIES = new java.util.concurrent.ConcurrentHashMap<>();
     private static String cityKey(double latitude, double longitude) {
         return String.format(Locale.ROOT, "%.3f,%.3f", latitude, longitude);
     }

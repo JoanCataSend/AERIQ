@@ -31,7 +31,7 @@
   if(debug)section.classList.add('is-debug');
 
   // Unidades del timeline: 1000 = todo el recorrido fijado. Un paso por componente.
-  const TOTAL=1000,STEPS=[380,500,620,740,860];
+  const TOTAL=1000,STEPS=[420,520,620,720,820];
   let tl=null,observer=null,activeIndex=-2,lastSize='';
 
   // Cajas de maquetación (sin transformaciones) relativas al escenario.
@@ -99,7 +99,6 @@
     const t=progress*TOTAL;let index=-1,revealIndex=-1;
     STEPS.forEach((start,i)=>{if(t>=start+5)revealIndex=i});
     index=revealIndex;
-    if(window.matchMedia?.('(max-width:780px)').matches&&revealIndex>=0)index=parts.length-1-revealIndex;
     if(index===activeIndex)return;
     activeIndex=index;
     labels.forEach((label,i)=>label.classList.toggle('is-active',i===index));
@@ -121,11 +120,11 @@
     // 1 · Reposo: el render del producto cerrado se funde con las capas apiladas.
     tl.add(closed,{opacity:{from:1,to:0},duration:30,ease:'linear'},15);
     // 2 · La tapa sube y la carcasa inferior baja un poco (la pared frontal la acompaña).
-    tl.add(lid,{y:{from:()=>px(shellOffset(lid)),to:0},duration:190,ease:'inOutCubic'},40);
-    tl.add(shell,{y:{from:()=>px(shellOffset(bottom)),to:0},duration:300},40);
+    tl.add(lid,{y:{from:()=>px(shellOffset(lid)),to:0},duration:260,ease:'inOutCubic'},40);
+    tl.add(shell,{y:{from:()=>px(shellOffset(bottom)),to:0},duration:300,ease:'inOutCubic'},40);
     if(mobile){
       // En móvil, las piezas se despliegan una a una en columna desde la carcasa.
-      const accordionOrder=['rgb','leds','sparkfun','bateria','sensor'];
+      const accordionOrder=['rgb','leds','sparkfun','sensor','bateria'];
       accordionOrder.forEach((id,index)=>{
         const part=byPart(parts,id);
         if(!part)return;
@@ -140,20 +139,21 @@
         },start);
       });
     }else{
-      parts.forEach(part=>{
-        // Suben con la tapa, centradas y tapadas por la pared frontal; después se separan.
-        tl.add(part,{opacity:{from:0,to:1},duration:30,ease:'linear'},40);
+      // Despiece axial: cada pieza sale de su sitio dentro de la carcasa y sube por el mismo eje hasta su nivel,
+      // escalonadas de arriba abajo (orden de montaje). ease-in-out: es un movimiento dentro de la pantalla.
+      parts.forEach((part,i)=>{
+        const start=60+i*45;
+        tl.add(part,{opacity:{from:0,to:1},duration:25,ease:'linear'},start);
         tl.add(part,{
-          x:{from:()=>px(closedState(part).x),to:()=>px(closedState(part).x)},
-          y:{from:()=>px(closedState(part).y),to:()=>px(closedState(part).y-closedState(part).rise)},
-          scale:{from:()=>closedState(part).scale,to:()=>closedState(part).scale},
-          duration:170,ease:'inOutCubic'
-        },55);
-        tl.add(part,{x:{to:0,ease:'outCubic'},y:{to:0,ease:'inOutQuad'},scale:{to:1},duration:150},230);
+          x:{from:()=>px(closedState(part).x),to:0},
+          y:{from:()=>px(closedState(part).y),to:0},
+          scale:{from:()=>closedState(part).scale,to:1},
+          duration:250,ease:'inOutCubic'
+        },start);
       });
     }
     // 3 · Ya fuera de la carcasa, la copia de la pared frontal deja de hacer falta.
-    tl.add(front,{opacity:{from:1,to:0},duration:15,ease:'linear'},mobile?130:232);
+    tl.add(front,{opacity:{from:1,to:0},duration:15,ease:'linear'},mobile?130:300);
     // Los números de las piezas (solo visibles en móvil) aparecen cuando ya están separadas.
     tl.add(qa('.explode-part-num'),{opacity:{from:0,to:1},duration:40,ease:'linear'},330);
     // 4 · Un paso por componente: etiqueta, línea guía y un pequeño realce de la pieza.

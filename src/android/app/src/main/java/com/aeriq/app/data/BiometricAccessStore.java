@@ -25,6 +25,17 @@ import org.json.JSONObject;
  * Diseño lógico: email: Text, password: Text --> Credential() --> Text
  * Descripción: Procesa credential y devuelve el resultado correspondiente.
  */
+public final class BiometricAccessStore {
+    private static final String KEY_PREFIX = "aeriq_biometric_user_";
+    private static final String RECORD_PREFIX = "biometric_access_user_";
+    private static final String STORE_NAME = "aeriq_biometric_access";
+    private static final String LAST_USER = "biometric_last_user";
+    private static final String EMAIL_PREFIX = "biometric_email_user_";
+    private static final String PROOF_PREFIX = "AERIQ_BIOMETRIC_ACCESS_V1:";
+    private final SharedPreferences prefs;
+    public static final class Credential {
+        public final String email;
+        public final String password;
         Credential(String email, String password) { this.email = email; this.password = password; }
     }
 

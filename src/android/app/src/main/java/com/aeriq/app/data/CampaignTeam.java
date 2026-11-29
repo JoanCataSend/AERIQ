@@ -17,6 +17,11 @@ import java.util.List;
  * Diseño lógico: data: Text --> Operator() --> Text
  * Descripción: Describe la operación realizada y su resultado.
  */
+public final class CampaignTeam {
+    public static final class Operator {
+        public final long id;
+        public final String name, orb;
+        public final boolean active, pending;
         Operator(JSONObject data) throws JSONException {
             id = data.getLong("id");
             name = data.optString("nombre");

@@ -14,6 +14,8 @@ import java.util.Locale;
  * Diseño lógico: context: Text --> AppPrefs() --> Text
  * Descripción: Describe la operación realizada y su resultado.
  */
+public final class AppPrefs {
+    private final SharedPreferences prefs;
     public AppPrefs(Context context) {
         prefs = context.getApplicationContext().getSharedPreferences("aeriq_ajustes", Context.MODE_PRIVATE);
     }
@@ -68,12 +70,12 @@ import java.util.Locale;
      * Diseño lógico: tutorialSeen() --> B
      * Descripción: Procesa tutorial seen y devuelve el resultado correspondiente.
      */
-    public boolean tutorialSeen() { return prefs.getBoolean("tutorial_visto", false); }
+    public boolean tutorialSeen() { return prefs.getBoolean("tour_foco_visto", false); }
     /**
      * Diseño lógico: setTutorialSeen()
      * Descripción: Procesa set tutorial seen y devuelve el resultado correspondiente..
      */
-    public void setTutorialSeen() { prefs.edit().putBoolean("tutorial_visto", true).apply(); }
+    public void setTutorialSeen() { prefs.edit().putBoolean("tour_foco_visto", true).apply(); }
 
     /**
      * Diseño lógico: saveRoute() --> B

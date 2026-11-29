@@ -18,6 +18,9 @@ public final class OrbAssignment {
      * Diseño lógico: data: Text --> OrbAssignment() --> Text
      * Descripción: Describe la operación realizada y su resultado.
      */
+    public final int batteryPercent;
+    public final String batteryAt;
+    public final double o3Min, o3Max, temperatureMin, temperatureMax;
     OrbAssignment(JSONObject data) throws JSONException {
         id = data.getLong("id");
         name = data.getString("nombre");

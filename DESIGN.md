@@ -264,6 +264,12 @@ El enlace secundario característico: texto verde de marca a 17 px, peso 550, si
 - **Navegación lateral (cuenta y organización):** enlaces de 15 px con radio 10 px; hover y activo sobre gris escaparate, el activo en peso 650.
 - **Migas:** 14 px en tinta suave, sobre los titulares de páginas interiores.
 
+### Mapa base
+OpenFreeMap «Positron» (datos de OpenStreetMap) mediante MapLibre: calles y nombres en grises claros, sin iconos que compitan con las zonas de ozono. Si MapLibre no está disponible, OpenStreetMap estándar atenuado a gris (`.base-muted`).
+
+### Barra del mapa
+Buscador de 460 px como máximo con sugerencias de cualquier lugar (Photon) en una lista flotante; a su derecha, «Periodo» con un control segmentado de tres opciones (24 h · 7 días · Todo) siempre a la vista. En móvil ambos ocupan el ancho completo.
+
 ### Controles flotantes del mapa
 Cajas blancas al 97 % sin borde, radio 14 px y sombra flotante sobre el mapa Leaflet: aviso de datos de demostración, zoom, ficha de la medición seleccionada (cifra a 24 px tabular) y leyenda con franja de escala. En tema oscuro pasan a un gris azulado al 96 % con texto claro.
 
@@ -271,7 +277,7 @@ Cajas blancas al 97 % sin borde, radio 14 px y sombra flotante sobre el mapa Lea
 Portátil y móvil Android dibujados en CSS que enmarcan recortes de las maquetas protegidas del mapa, con capas HTML encima que actualizan la interfaz. El móvil se superpone abajo a la derecha del portátil. Firma de la portada; no se reutiliza como decoración en otras páginas.
 
 ### Despiece del Orb
-La única animación autorada: al hacer scroll, la carcasa se abre y las cinco piezas reales se separan, con líneas guía y números circulares que se activan en verde de marca. Respeta `prefers-reduced-motion`. En móvil las etiquetas pasan a una lista bajo la imagen.
+La única animación autorada: un despiece axial sincronizado con el scroll (170 % del alto de pantalla). El Orb cerrado se abre: la tapa sube, la carcasa inferior baja y las cinco piezas reales salen de dentro y suben en línea recta por el mismo eje hasta su nivel, escalonadas y en el orden de montaje (LED RGB, tira de LEDs, SparkFun, sensor, batería), con curva ease-in-out. Después, una a una, aparecen su etiqueta (alternando izquierda y derecha), su línea guía y su número en verde de marca; con el LED RGB se enciende el logotipo. Escenario cuadrado de 680 px como máximo. Respeta `prefers-reduced-motion`. En móvil la columna es la misma y la etiqueta activa va bajo la imagen.
 
 ## Do's and Don'ts
 

@@ -16,6 +16,8 @@ public final class IBeaconParser {
      * Diseño lógico: data: N, counter: Z --> parseDiagnostic() --> Z
      * Descripción: Describe la operación realizada y su resultado.
      */
+    public static final int BATTERY_ID = 16;
+    public static final String STATUS_UUID = "e3b44c20-3f02-4d76-9cb2-bdcb3105a001";
     public static int parseDiagnostic(byte[] data, int counter) {
         if (data == null || data.length != 12 || data[0] != 1 || (data[1] & 255) != counter) return -1;
         return (data[10] & 255) << 8 | (data[11] & 255);

@@ -29,6 +29,11 @@ import static com.aeriq.app.ui.Views.*;
  * Diseño lógico: activity: Text, ui: Text --> DesignScreens() --> Text
  * Descripción: Procesa design screens y devuelve el resultado correspondiente.
  */
+public final class DesignScreens {
+    private static final Locale ES = new Locale("es", "ES");
+    private static final int FIELD = 0xfff1f4f3, PANEL_SOFT = 0xffe6efec, CHIP = 0xffeef1f0;
+    private final MainActivity activity;
+    private final Views ui;
     public DesignScreens(MainActivity activity, Views ui) {
         this.activity = activity;
         this.ui = ui;

@@ -16,6 +16,7 @@ import android.graphics.Typeface;
 import android.provider.Settings;
 import android.view.View;
 import android.view.animation.LinearInterpolator;
+import android.view.animation.PathInterpolator;
 import com.aeriq.app.R;
 import java.util.ArrayList;
 import java.util.List;
@@ -30,6 +31,18 @@ import java.util.Random;
  */
 public final class SplashView extends View {
     public static final long DURATION = 1800, STATIC_DURATION = 600;
+    /**
+     * Centro de simetría del trébol dentro de aeriq_mark.png (289 × 288 px), medido girando la imagen 120° sobre
+     * sí misma: (147,5; 162). No coincide con el centro de la imagen; si se gira sobre el centro de la imagen, el
+     * logo parece rodar sobre un aspa y subir y bajar.
+     */
+    private static final float PIVOT_X = 147.5f / 289f, PIVOT_Y = 162f / 288f;
+    /** Direcciones de las puntas de las aspas en la imagen original (grados; 0 = derecha, 270 = arriba). */
+    private static final int[] BLADE_TIPS = {270, 38, 148};
+    /** Vueltas completas: un número entero hace que termine como el logo original, con un aspa hacia arriba. */
+    private static final int TURNS = 3;
+    /** Frenado fuerte (ease-out): arranca ya girando y se asienta suave, sin la espera inicial de un ease-in. */
+    private static final PathInterpolator SPIN = new PathInterpolator(0.23f, 1f, 0.32f, 1f);
     private static final int[] PARTICLE_COLORS = {0xff0e6b5e, 0xff219c72, 0xff62d2b3, 0xff9fd9c6};
 
     private static final class Particle {
@@ -101,16 +114,15 @@ public final class SplashView extends View {
     }
 
     /**
-     * Ángulo del logo según el avance: velocidad en forma de campana (arranca, gira rápido y frena del todo).
-     * Es la integral de sin²(πt): da 3,5 vueltas en total y termina en reposo.
+     * Ángulo del logo según el avance: {@link #TURNS} vueltas con frenado fuerte. Termina en un múltiplo de 360°,
+     * es decir, en la orientación original del logo, con un aspa hacia arriba.
      */
     /**
      * Diseño lógico: t: R --> angleAt() --> R
      * Descripción: Procesa angle at y devuelve el resultado correspondiente.
      */
     private static float angleAt(float t) {
-        double turns = 3.5;
-        return (float) (360 * turns * (t - Math.sin(2 * Math.PI * t) / (2 * Math.PI)));
+        return 360f * TURNS * SPIN.getInterpolation(Math.max(0f, Math.min(1f, t)));
     }
 
     /**
@@ -119,13 +131,13 @@ public final class SplashView extends View {
      */
     private void step() {
         rotation = angleAt(progress);
-        // Las partículas salen mientras el ventilador va rápido (de 15 % a 80 % del tiempo), 3 por aspa cada 2 %.
-        if (progress > 0.15f && progress < 0.8f && progress - lastEmit > 0.02f) {
+        // Las partículas salen mientras el ventilador va rápido (el primer 45 % del tiempo), 2 por aspa cada 2 %.
+        if (progress > 0.03f && progress < 0.45f && progress - lastEmit > 0.02f) {
             lastEmit = progress;
             for (int blade = 0; blade < 3; blade++) {
                 for (int k = 0; k < 2; k++) {
                     Particle p = new Particle();
-                    p.angle = (float) Math.toRadians(rotation + blade * 120 + 20 + random.nextInt(30));
+                    p.angle = (float) Math.toRadians(rotation + BLADE_TIPS[blade] + 10 + random.nextInt(25));
                     p.radius = 0.42f;
                     p.speed = 0.55f + random.nextFloat() * 0.5f;
                     p.spin = 2.2f + random.nextFloat() * 1.5f;
@@ -160,16 +172,18 @@ public final class SplashView extends View {
         if (logo != null) {
             paint.setAlpha(255);
             float appear = Math.min(1f, progress / 0.12f);
-            float s = size * (0.85f + 0.15f * appear);
+            float s = size * (0.85f + 0.15f * appear), sh = s * logo.getHeight() / logo.getWidth();
             canvas.save();
+            // Gira sobre el centro de simetría del trébol, que se coloca exactamente en (cx, cy).
             canvas.rotate(rotation, cx, cy);
             paint.setAlpha((int) (255 * appear));
-            android.graphics.RectF box = new android.graphics.RectF(cx - s / 2, cy - s / 2, cx + s / 2, cy + s / 2);
+            float left = cx - s * PIVOT_X, top = cy - sh * PIVOT_Y;
+            android.graphics.RectF box = new android.graphics.RectF(left, top, left + s, top + sh);
             canvas.drawBitmap(logo, null, box, paint);
             canvas.restore();
         }
         // La palabra AERIQ aparece cuando el ventilador ya frena.
-        float word = reduced ? 1f : Math.max(0f, Math.min(1f, (progress - 0.55f) / 0.25f));
+        float word = reduced ? 1f : Math.max(0f, Math.min(1f, (progress - 0.4f) / 0.25f));
         if (word > 0) {
             text.setTextSize(30 * density);
             text.setAlpha((int) (255 * word));

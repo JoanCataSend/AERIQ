@@ -612,6 +612,10 @@ function aeriq_map_data(?array $access,array $query): array {
  * Diseño lógico: d: Text, key: Text, max: Z, message: Text, optional: B --> aeriq_field_text() --> Text
  * Descripción: Procesa aeriq field text y devuelve el resultado correspondiente.
  */
+const AERIQ_MAPA_MAX=10000;
+const AERIQ_PROVINCIAS=['A Coruña','Álava','Albacete','Alicante','Almería','Asturias','Ávila','Badajoz','Barcelona','Bizkaia','Burgos','Cáceres','Cádiz','Cantabria','Castellón','Ceuta','Ciudad Real','Córdoba','Cuenca','Gipuzkoa','Girona','Granada','Guadalajara','Huelva','Huesca','Illes Balears','Jaén','La Rioja','Las Palmas','León','Lleida','Lugo','Madrid','Málaga','Melilla','Murcia','Navarra','Ourense','Palencia','Pontevedra','Salamanca','Santa Cruz de Tenerife','Segovia','Sevilla','Soria','Tarragona','Teruel','Toledo','Valencia','Valladolid','Zamora','Zaragoza'];
+const AERIQ_COMMERCIAL_EMAIL_DEFAULT='codigonorte.aeriq@gmail.com';
+const AERIQ_DURACIONES=['1 semana','2 semanas','1 mes','3 meses','Más de 3 meses','A definir con Código Norte'];
 function aeriq_field_text(array $d,string $key,int $max,string $message,bool $optional=false): string {
     $v=$d[$key]??'';
     if (!is_string($v)) throw new AeriqError($message,'invalid_input',$key);

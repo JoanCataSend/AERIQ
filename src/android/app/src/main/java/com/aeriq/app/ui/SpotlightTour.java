@@ -34,6 +34,8 @@ public final class SpotlightTour extends FrameLayout {
      * Diseño lógico: tag: Text, title: Text, text: Text --> Step() --> Text
      * Descripción: Procesa step y devuelve el resultado correspondiente.
      */
+    public static final class Step {
+        final String tag, title, text;
         public Step(String tag, String title, String text) { this.tag = tag; this.title = title; this.text = text; }
     }
 

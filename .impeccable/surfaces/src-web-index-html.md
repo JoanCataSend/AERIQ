@@ -23,7 +23,7 @@ THESIS: Presentación de producto minimalista al estilo de Apple, fijada por el 
 
 OWN-WORLD: Fondo blanco y gris muy claro #f5f6f5 en tarjetas de radio 24–28 px sin borde, tinta casi negra, negro puro en «Datos claros», verde de marca #0e6b5e solo en botones y enlaces con chevron (#62d2b3 sobre negro). Hanken Grotesk 400–800, titulares 700–750 con interletraje −0,035 a −0,04 em. Cabecera fina translúcida de 56 px.
 
-STORY: Se ve primero el mapa abierto en un portátil y un móvil Android; luego el Orb por dentro, sus prestaciones, el recorrido del dato, las reglas de honestidad, las soluciones para organizaciones, quiénes somos y el cierre.
+STORY: Se ve primero el mapa abierto en un portátil y un móvil Android; luego el Orb por dentro (despiece axial), sus prestaciones, las reglas de honestidad, las soluciones para organizaciones, quiénes somos y el cierre.
 
 FIRST VIEWPORT: Fondo blanco. Titular centrado «Un mapa abierto a todos.» (hasta 96 px), entradilla gris, botón verde «Ver el mapa» y enlace «Conocer el Orb ›». Debajo, un portátil dibujado en CSS con la web del mapa y, superpuesto abajo a la derecha, un móvil Android con la app y una hoja inferior de ejemplo.
 

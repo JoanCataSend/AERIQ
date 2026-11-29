@@ -20,7 +20,14 @@ function initAeriqMap(){
   const q=s=>document.querySelector(s),status=q('#map-loading'),list=q('#map-sensor-list'),directory=q('#sensor-directory');
   if(typeof L==='undefined'){status.hidden=false;status.textContent='No se ha podido cargar la cartografía. Comprueba tu conexión.';return;}
   const campus=[38.996651,-0.166009],map=L.map(host,{zoomControl:false}).setView(campus,16),pins=L.layerGroup().addTo(map),trail=L.layerGroup().addTo(map);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
+  // Mapa base claro y sobrio: OpenFreeMap «Positron» (gratuito, sin clave; datos de OpenStreetMap), con MapLibre.
+  // Si MapLibre no está (sin WebGL o sin conexión al CDN), OpenStreetMap estándar atenuado a gris para que no compita
+  // con las zonas de ozono. Las mediciones, las zonas y las rutas no dependen del mapa base.
+  const osmBase=()=>L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,className:'base-muted',attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+  try{
+    if(typeof L.maplibreGL!=='function'||typeof maplibregl==='undefined')throw new Error('sin MapLibre');
+    L.maplibreGL({style:'https://tiles.openfreemap.org/styles/positron',attribution:'<a href="https://openfreemap.org">OpenFreeMap</a> · © <a href="https://www.openmaptiles.org/">OpenMapTiles</a> · Datos © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+  }catch(e){osmBase();}
   // Zonas en un lienzo propio, por debajo de la ruta y de los puntos; no recibe toques (la consulta de punto los necesita).
   const zonePane=map.createPane('aeriq-zonas'),routePane=map.createPane('aeriq-ruta');
   zonePane.style.zIndex='350';zonePane.style.pointerEvents='none';routePane.style.zIndex='390';routePane.style.pointerEvents='none';
@@ -106,7 +113,7 @@ function initAeriqMap(){
     // El nombre del AERIQ solo llega en el mapa de la organización, nunca en el público.
     if(r.dispositivo)lines.splice(1,0,['p',r.dispositivo]);
     for(const [tag,text] of lines){const n=document.createElement(tag);n.textContent=text;info.append(n);}
-    if(pan)map.panTo([r.latitud,r.longitud]);q('#selected-id').textContent=r.id;
+    if(pan)map.panTo([r.latitud,r.longitud]);q('#selected-id').textContent=r.id;markSelected?.();
   }
   /**
    * Diseño lógico: drawZones() --> Text
@@ -202,13 +209,8 @@ function initAeriqMap(){
          */
         const marker=L.circleMarker([r.latitud,r.longitud],{radius:6,color:'#fff',weight:2,fillColor:colors[level(r)],fillOpacity:1,bubblingMouseEvents:false}).on('click',()=>choose(r));pins.addLayer(marker);
       }
-      for(const r of rows){
-        /**
-         * Diseño lógico: ('button') → button() → resultado de la operación; según doc/frontend_business_logic_design.md.
-         * Descripción: Describe la operación realizada y su resultado.
-         */
-        const button=document.createElement('button');button.className='sensor-list-item';button.textContent=`${r.zona} · ${r.valor} ${r.unidad} · ${r.simulado?'Simulado':'Real'}`;button.onclick=()=>choose(r);list.append(button);
-      }
+      // Lista compacta: de la más reciente a la más antigua y por tandas (con 10.000 mediciones no se pintan todas).
+      listRows=[...rows].sort((a,b)=>String(b.capturada_en).localeCompare(String(a.capturada_en)));listShown=0;renderList();
       if(!q('#marker-toggle').checked)map.removeLayer(pins);else pins.addTo(map);
       baseStatus=rows.length?`${rows.length} mediciones autorizadas. Gris = datos insuficientes; sin color = sin datos.${result.truncated?' Se muestran las 10.000 más recientes.':''}`:'No hay mediciones publicadas de este origen. Las áreas permanecen sin datos.';status.textContent=baseStatus;
       if(rows.length){if(!hasFit){map.fitBounds(L.latLngBounds(rows.map(r=>[r.latitud,r.longitud])),{maxZoom:18});hasFit=true;}drawZones();const previous=rows.find(r=>r.id===previousId);if(previous)choose(previous,false);}
@@ -217,18 +219,88 @@ function initAeriqMap(){
       if(pending)query(pending);
     }catch(e){if(id===requestId){rows=[];groups=[];queried=null;truncated=false;showRadius();drawRoute();aeriqStatus(status,e.message,'error');}}
   }
+  // Mediciones visibles, por tandas de LIST_STEP. El nivel va en texto además del color (daltonismo).
+  const LIST_STEP=30,LEVEL_TEXT={bajo:'Bajo',moderado:'Moderado',alto:'Alto'};let listRows=[],listShown=0;
+  function renderList(){
+    const next=listRows.slice(listShown,listShown+LIST_STEP);
+    for(const r of next){
+      const button=document.createElement('button');button.type='button';button.className='sensor-list-item';button.dataset.id=r.id;
+      const zone=document.createElement('span');zone.className='sl-zone';zone.textContent=r.zona||'Sin zona';
+      const value=document.createElement('span');value.className='sl-value';const dot=document.createElement('i');dot.style.background=colors[level(r)]||'#686d6b';
+      value.append(dot,`${r.valor} ${r.unidad} · ${LEVEL_TEXT[level(r)]||level(r)}`);
+      const time=document.createElement('span');time.className='sl-time';time.textContent=utcLabel(r.capturada_en)+(r.dispositivo?` · ${r.dispositivo}`:'');
+      button.append(zone,value,time);button.onclick=()=>choose(r);list.append(button);
+    }
+    listShown+=next.length;
+    const more=q('#directory-more'),left=listRows.length-listShown;
+    if(more){more.hidden=left<=0;more.textContent=`Mostrar ${Math.min(LIST_STEP,left)} más`;}
+    const count=q('#directory-count');if(count)count.textContent=listRows.length?`${listShown} de ${listRows.length}`:'';
+    markSelected();
+  }
+  const markSelected=()=>{for(const b of list.querySelectorAll('.sensor-list-item'))b.setAttribute('aria-current',String(Boolean(selected)&&b.dataset.id===String(selected.id)));};
+  q('#directory-more')?.addEventListener('click',renderList);
   const range=q('#radius-range');range.min=P.radioMin;range.max=P.radioMax;
   range.oninput=()=>{radiusOverride=Math.min(P.radioMax,Math.max(P.radioMin,Number(range.value)));showRadius();redraw();};
   q('#radius-reset').onclick=()=>{radiusOverride=null;showRadius();redraw();};
   map.on('click',e=>query(e.latlng));
-  q('#simulated-toggle').onchange=()=>{hasFit=false;refresh();};q('#public-period').onchange=refresh;
+  q('#simulated-toggle').onchange=()=>{hasFit=false;refresh();};// Periodo en la barra del mapa: botones de opción única que guardan las horas en #public-period.
+  for(const b of document.querySelectorAll('#period-switch [data-hours]'))b.onclick=()=>{
+    q('#public-period').value=b.dataset.hours;
+    for(const o of document.querySelectorAll('#period-switch [data-hours]')){o.classList.toggle('selected',o===b);o.setAttribute('aria-checked',String(o===b));}
+    refresh();
+  };
   // «Mi organización» solo tiene sentido con una cuenta vinculada a una organización.
   if(typeof AeriqAuth!=='undefined')AeriqAuth.session().then(s=>{q('#source-switch').hidden=!s?.user?.organizationId;}).catch(()=>{});
   for(const button of document.querySelectorAll('[data-source]'))button.onclick=()=>{source=button.dataset.source;hasFit=false;for(const b of document.querySelectorAll('[data-source]'))b.classList.toggle('selected',b===button);refresh();};q('#heat-toggle').onchange=drawZones;
   q('#marker-toggle').onchange=e=>{if(e.target.checked)pins.addTo(map);else map.removeLayer(pins);};
   q('#route-toggle').onchange=()=>drawRoute(true);q('#route-device').onchange=()=>drawRoute(true);
   q('#zoomin-map').onclick=()=>map.zoomIn();q('#zoomout-map').onclick=()=>map.zoomOut();
-  q('#map-search').onkeydown=e=>{if(e.key!=='Enter')return;e.preventDefault();const term=e.target.value.toLowerCase();if(term.includes('playa'))map.setView([38.999,-.1589],16);else if(term.includes('grau')||term.includes('grao'))map.setView([38.9922,-.1656],15);else if(term.includes('upv')||term.includes('gand'))map.setView(campus,16);else toast('Búsqueda local: UPV, playa o Grau de Gandía.','warn');};
+  // Buscador: cualquier ciudad, pueblo o dirección del mundo (Photon, datos de OpenStreetMap), con sugerencias.
+  // Los lugares de las campañas de ejemplo de Gandia salen primero al instante.
+  const LOCAL=[{name:'Campus UPV de Gandia',detail:'Gandia, Valencia',keys:['upv','campus','gandia','gandía','politec'],center:campus,zoom:16},
+    {name:'Playa de Gandia',detail:'Gandia, Valencia',keys:['playa','platja'],center:[38.999,-.1589],zoom:16},
+    {name:'Grau de Gandia',detail:'Gandia, Valencia',keys:['grau','grao'],center:[38.9922,-.1656],zoom:15}];
+  const searchInput=q('#map-search'),results=q('#map-search-results');let found=[],active=-1,searchTimer=0,searchAbort=null;
+  const closeResults=()=>{results.hidden=true;searchInput.setAttribute('aria-expanded','false');active=-1;};
+  function go(place){
+    closeResults();searchInput.value=place.name;
+    if(place.bounds)map.fitBounds(place.bounds,{maxZoom:16});else map.setView(place.center,place.zoom||15);
+  }
+  function paint(message){
+    results.replaceChildren();
+    if(!found.length){const li=document.createElement('li');li.className='empty';li.textContent=message||'No encontramos ese lugar. Prueba con otro nombre.';results.append(li);}
+    found.forEach((place,i)=>{const li=document.createElement('li');li.role='option';li.id='place-'+i;li.setAttribute('aria-selected',String(i===active));
+      const b=document.createElement('button');b.type='button';b.tabIndex=-1;const n=document.createElement('b');n.textContent=place.name;const d=document.createElement('span');d.textContent=place.detail;
+      b.append(n,d);b.onclick=()=>go(place);li.append(b);results.append(li);});
+    results.hidden=false;searchInput.setAttribute('aria-expanded','true');
+    if(active>=0)searchInput.setAttribute('aria-activedescendant','place-'+active);else searchInput.removeAttribute('aria-activedescendant');
+  }
+  async function lookup(term){
+    const t=term.trim().toLowerCase();
+    const local=LOCAL.filter(p=>p.keys.some(k=>t.includes(k)||k.startsWith(t)));
+    found=local.slice();active=found.length?0:-1;if(t.length<2){t?paint():closeResults();return;}
+    paint('Buscando…');
+    searchAbort?.abort();searchAbort=new AbortController();
+    try{
+      const c=map.getCenter(),url=`https://photon.komoot.io/api/?q=${encodeURIComponent(term.trim())}&limit=6&lat=${c.lat.toFixed(3)}&lon=${c.lng.toFixed(3)}`;
+      const data=await (await fetch(url,{signal:searchAbort.signal})).json();
+      const remote=(data.features||[]).map(f=>{const p=f.properties||{},[lon,lat]=f.geometry.coordinates,e=p.extent;
+        const name=[p.name||p.street,p.housenumber].filter(Boolean).join(' ')||p.city||'Lugar';
+        const detail=[p.city&&p.city!==p.name?p.city:'',p.county||p.state,p.country].filter(Boolean).join(', ');
+        return {name,detail,center:[lat,lon],zoom:p.type==='house'||p.osm_key==='highway'?17:14,bounds:e?[[e[3],e[0]],[e[1],e[2]]]:null};});
+      // Fuera repetidos: mismo nombre y lugar, o «Oliva 1», «Oliva 2»… cuando ya está «Oliva».
+      const seen=new Set(),names=new Set(remote.map(r=>r.name));
+      const clean=remote.filter(r=>{const key=r.name+'|'+r.detail,base=r.name.replace(/\s+\d+$/,'');if(seen.has(key)||(base!==r.name&&names.has(base)))return false;seen.add(key);return true;});
+      found=local.concat(clean.filter(r=>!local.some(l=>l.name===r.name))).slice(0,6);active=found.length?0:-1;paint();
+    }catch(e){if(e.name!=='AbortError'){found=local;active=found.length?0:-1;paint('No se puede buscar ahora. Comprueba tu conexión.');}}
+  }
+  searchInput.addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>lookup(searchInput.value),280);});
+  searchInput.addEventListener('keydown',e=>{
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){if(results.hidden||!found.length)return;e.preventDefault();active=(active+(e.key==='ArrowDown'?1:-1)+found.length)%found.length;paint();}
+    else if(e.key==='Enter'){e.preventDefault();clearTimeout(searchTimer);if(found[active])go(found[active]);else lookup(searchInput.value);}
+    else if(e.key==='Escape')closeResults();
+  });
+  document.addEventListener('click',e=>{if(!e.target.closest('.map-search-wrap'))closeResults();});
   /**
    * Diseño lógico: ('#export-sensor') → q() → resultado de la operación; según doc/frontend_business_logic_design.md.
    * Descripción: Describe la operación realizada y su resultado.

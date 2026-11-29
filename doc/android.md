@@ -52,4 +52,4 @@ La batería no se inventa: el contrato actual no transmite ese dato y falta el f
 
 ## Escala de la interfaz
 
-`MainActivity.UI_SCALE = 0.88` reduce la densidad de la actividad un 12 % (dp y sp a la vez) para que la app se vea como el diseño de Figma (390 dp de ancho). Cambiar ese número ajusta toda la app; 1.0 es el tamaño original.
+`MainActivity` adapta la densidad al ancho del diseño de Figma (390 dp): en pantallas más estrechas encoge la interfaz (ancho ÷ 390, como mínimo `UI_SCALE_MIN = 0.88`); en pantallas de 390 dp o más se ve a tamaño normal. Antes era un 0,88 fijo y en móviles de 411 dp todo quedaba demasiado pequeño. Los campos de formulario (`Views.field`) usan etiqueta de 14 sp, texto de 16 sp y 50 dp de alto. La animación de apertura gira sobre el centro de simetría del trébol (147,5; 162 en `aeriq_mark.png`) y da 3 vueltas exactas, así termina con un aspa hacia arriba.

@@ -269,8 +269,8 @@ async function page(name,search=''){
   // Header: sin sesión «Iniciar sesión»; con sesión «Mi panel»/«Mi cuenta» según el rol y menú con tu nombre.
   globalThis.noSession=true;p=await page('index.html');let link=p.document.querySelector('#account-link');
   assert(p.document.querySelector('.site-header').hasAttribute('data-ready'));assert.equal(link.textContent,'Iniciar sesión');assert(!p.document.querySelector('.account-menu'));
-  // Sin sesión: el menú empieza por «El AERIQ» (sin «Mapa»); al mapa se va con el botón «Ver el mapa».
-  assert.deepEqual([...p.document.querySelectorAll('.main-nav a')].map(a=>a.textContent),['El AERIQ','Organizaciones','Nosotros','Contacto']);assert(!p.document.querySelector('.header-actions .btn').hidden);p.close();globalThis.noSession=false;
+  // Sin sesión: el menú empieza por «El sensor» (sin «Mapa»); al mapa se va con el botón «Ver el mapa».
+  assert.deepEqual([...p.document.querySelectorAll('.main-nav a')].map(a=>a.textContent),['El sensor','Organizaciones','Nosotros','Contacto']);assert(!p.document.querySelector('.header-actions .btn').hidden);p.close();globalThis.noSession=false;
   /**
    * Diseño lógico: ('.main-nav a') → navText() → resultado de la operación; según scripts/README.md.
    * Descripción: Describe la operación realizada y su resultado.

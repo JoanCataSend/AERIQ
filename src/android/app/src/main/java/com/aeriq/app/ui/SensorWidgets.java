@@ -15,12 +15,16 @@ import java.util.*;
  * Diseño lógico: SensorWidgets() --> Text
  * Descripción: Describe la operación realizada y su resultado.
  */
+public final class SensorWidgets {
     private SensorWidgets() {}
 
     /**
      * Diseño lógico: time: Z, value: R --> Point() --> Text
      * Descripción: Describe la operación realizada y su resultado.
      */
+    public static final class Point {
+        public final long time;
+        public final double value;
         public Point(long time, double value) { this.time = time; this.value = value; }
     }
 
@@ -28,6 +32,13 @@ import java.util.*;
      * Diseño lógico: context: Text --> DayAreaChart() --> Text
      * Descripción: Procesa day area chart y devuelve el resultado correspondiente.
      */
+    public static final class DayAreaChart extends View {
+        private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path stroke = new Path(), area = new Path();
+        private List<Point> points = new ArrayList<>();
+        private final float density;
         public DayAreaChart(Context context) {
             super(context);
             density = context.getResources().getDisplayMetrics().density;
@@ -109,6 +120,11 @@ import java.util.*;
      * Diseño lógico: context: Text --> QualityStrip() --> Text
      * Descripción: Procesa quality strip y devuelve el resultado correspondiente.
      */
+    public static final class QualityStrip extends View {
+        private static final int SEGMENTS = 13;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final int[] colors = new int[SEGMENTS];
+        private final float density;
         public QualityStrip(Context context) {
             super(context);
             density = context.getResources().getDisplayMetrics().density;
@@ -163,6 +179,14 @@ import java.util.*;
      * Diseño lógico: context: Text --> HistoryBars() --> Text
      * Descripción: Procesa history bars y devuelve el resultado correspondiente.
      */
+    public static final class HistoryBars extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private Double[] values = new Double[0];
+        private boolean[] future = new boolean[0];
+        private String[] labels = new String[0];
+        private double medium = 60, high = 100;
+        private final float density;
         public HistoryBars(Context context) {
             super(context);
             density = context.getResources().getDisplayMetrics().density;
@@ -232,6 +256,13 @@ import java.util.*;
      * Diseño lógico: context: Text --> CompareChart() --> Text
      * Descripción: Procesa compare chart y devuelve el resultado correspondiente.
      */
+    public static final class CompareChart extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final List<Double[]> series = new ArrayList<>();
+        private final List<Integer> colors = new ArrayList<>();
+        private String[] labels = new String[0];
+        private final float density;
         public CompareChart(Context context) {
             super(context);
             density = context.getResources().getDisplayMetrics().density;

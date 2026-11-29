@@ -14,6 +14,7 @@ require_once __DIR__.'/SqlGateway.php';
  * Diseño lógico: query: Text, params: Text --> execute() --> Text
  * Descripción: Describe la operación realizada y su resultado.
  */
+final class AeriqRepository {
     public static function execute(string $query,array $params=[]): mysqli_stmt { return aeriq_sql($query,$params); }
     /**
      * Diseño lógico: query: Text, params: Text --> rows() --> Text

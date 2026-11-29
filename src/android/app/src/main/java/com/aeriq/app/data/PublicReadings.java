@@ -5,6 +5,8 @@
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
+package com.aeriq.app.data;
+
 import org.json.*;
 import org.osmdroid.util.GeoPoint;
 import java.util.*;
@@ -117,6 +119,34 @@ public final class PublicReadings {
      * como mucho OWN_MAX metros, la zona toma el valor medido en ese punto.
      */
     public static final double OWN_FRACTION = 0.5, OWN_MAX = 15;
+    /** Lado (m) de la rejilla de validación de las pruebas. */
+    public static final double CELL = 10;
+    /** Puntos que {@link #raster} evalúa como máximo por pintado; si se alcanza, se avisa. */
+    public static final int MAX_EVALUATIONS = 250_000;
+    /** Estado de cada punto de {@link #raster}: sin datos, datos insuficientes y nivel bajo, moderado o alto. */
+    public static final byte ZONE_NONE = 0, ZONE_INSUFFICIENT = 1, ZONE_LOW = 2, ZONE_MEDIUM = 3, ZONE_HIGH = 4;
+    public static final double METERS_PER_DEGREE = 111320;
+
+    public enum Reason {
+        /** Hay valor estimado. */ NONE,
+        /** Radio fuera de 20–50 m. */ RADIUS,
+        /** Ninguna posición dentro del radio: sin datos. */ FAR,
+        /** Menos de MIN_POSITIONS posiciones. */ INSUFFICIENT,
+        /** Campañas, unidades u orígenes distintos. */ MIXED
+    }
+
+    public static final class Estimate {
+        /** Valor interpolado, o null si el punto queda sin datos. */
+        public final Double value;
+        /** Posiciones de soporte dentro del radio. */
+        public final int positions;
+        /** Distancia (m) a la posición más cercana; infinito si no hay ninguna. */
+        public final double nearest;
+        public final Reason reason;
+        /** Suma de pesos IDW de las posiciones dentro del radio (para combinar campañas que se solapan, T47). */
+        public final double weight;
+        /** true si el punto cae en la zona propia de la posición más cercana y el valor es el medido (T46). */
+        public final boolean own;
     /**
      * Diseño lógico: value: Text, positions: Z, nearest: R, reason: Text --> Estimate() --> Text
      * Descripción: Procesa estimate y devuelve el resultado correspondiente.
@@ -287,6 +317,11 @@ public final class PublicReadings {
         return estimate(latitude, longitude, support(rows), radius).value;
     }
 
+    /** Resultado de {@link #raster}: un estado ZONE_* por punto, fila a fila. */
+    public static final class Raster {
+        public final int rows, columns, evaluated;
+        public final byte[] states;
+        public final boolean clipped;
     /**
      * Diseño lógico: rows: Z, columns: Z, states: N, evaluated: Z, clipped: B --> Raster() --> Text
      * Descripción: Procesa raster y devuelve el resultado correspondiente.

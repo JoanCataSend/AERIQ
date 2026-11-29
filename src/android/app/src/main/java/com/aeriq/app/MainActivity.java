@@ -26,12 +26,11 @@ import java.util.function.Consumer;
 
 public final class MainActivity extends androidx.fragment.app.FragmentActivity {
     /**
-     * Escala global de la interfaz. El diseño de Figma mide 390 dp de ancho; en Android, con la
-     * densidad por defecto, todo se veía ~12 % más grande de lo deseado. Se reduce la densidad
-     * de la actividad (dp y sp a la vez), así toda la app encoge igual sin cambiar su estructura.
-     * Para ajustarlo basta con cambiar este número (1.0 = tamaño original).
+     * Escala de la interfaz. El diseño de Figma mide 390 dp de ancho. Solo se encoge en pantallas más estrechas que
+     * el diseño (ancho / 390), y como mucho hasta UI_SCALE_MIN; en móviles de 390 dp o más se ve a tamaño normal.
+     * Antes era un 0,88 fijo y en móviles de 411 dp todo quedaba pequeño (la app se dibujaba como si midiera 467 dp).
      */
-    public static final float UI_SCALE = 0.88f;
+    public static final float UI_SCALE_MIN = 0.88f, DESIGN_WIDTH_DP = 390f;
 
     /**
      * Diseño lógico: (android.content.Context base) --> attachBaseContext()
@@ -40,11 +39,13 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
     @Override protected void attachBaseContext(android.content.Context base) {
         android.content.res.Configuration config = new android.content.res.Configuration(base.getResources().getConfiguration());
         int density = config.densityDpi;
-        if (density > 0) {
-            config.densityDpi = Math.round(density * UI_SCALE);
-            if (config.screenWidthDp > 0) config.screenWidthDp = Math.round(config.screenWidthDp / UI_SCALE);
-            if (config.screenHeightDp > 0) config.screenHeightDp = Math.round(config.screenHeightDp / UI_SCALE);
-            if (config.smallestScreenWidthDp > 0) config.smallestScreenWidthDp = Math.round(config.smallestScreenWidthDp / UI_SCALE);
+        float scale = config.screenWidthDp > 0
+            ? Math.max(UI_SCALE_MIN, Math.min(1f, config.screenWidthDp / DESIGN_WIDTH_DP)) : 1f;
+        if (density > 0 && scale < 1f) {
+            config.densityDpi = Math.round(density * scale);
+            if (config.screenWidthDp > 0) config.screenWidthDp = Math.round(config.screenWidthDp / scale);
+            if (config.screenHeightDp > 0) config.screenHeightDp = Math.round(config.screenHeightDp / scale);
+            if (config.smallestScreenWidthDp > 0) config.smallestScreenWidthDp = Math.round(config.smallestScreenWidthDp / scale);
             base = base.createConfigurationContext(config);
         }
         super.attachBaseContext(base);
@@ -58,6 +59,36 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
      * Diseño lógico: run()
      * Descripción: Describe la operación realizada y su resultado.
      */
+    private static final EnumSet<Screen> SENSOR_SCREENS = EnumSet.of(Screen.SENSOR, Screen.LINK, Screen.HISTORY, Screen.CONFIG);
+    private static final EnumSet<Screen> NOTICE_SCREENS = EnumSet.of(Screen.NOTICES, Screen.NOTICE, Screen.NOTICE_NEW);
+    private static final EnumSet<Screen> PUBLIC = EnumSet.of(
+        Screen.LOGIN, Screen.FORGOT, Screen.RESET, Screen.MAP, Screen.LEARN, Screen.COMPARE);
+    private static final int BLE_PERMISSION = 1, ENABLE_BLUETOOTH = 2, GPS_CAPTURE = 3, GPS_MAP = 4, EXPORT = 5, EXPORT_PDF = 6;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final ExecutorService maps = Executors.newSingleThreadExecutor();
+    private Screen current = Screen.LOGIN;
+    private Views ui;
+    private AeriqAuthManager auth;
+    private AppPrefs prefs;
+    private BiometricAccessStore biometricAccess;
+    private AeriqFieldClient field;
+    private AeriqBleController ble;
+    private ForegroundCaptureLocation location;
+    private PublicMapScreen mapScreen;
+    private LinearLayout root, body, header, navigation;
+    private FrameLayout stage; // contenedor a pantalla completa (mapa)
+    private ScrollView scroll;
+    private boolean sharing, started, restoring = true;
+    private long lastSyncAt;
+    private List<OrbAssignment> assignments = Collections.emptyList();
+    private List<StoredReading> history = Collections.emptyList();
+    private String assignmentStatus = "Esperando cuenta autorizada";
+    private String historyStatus = "Consulta el historial de tu campaña";
+    private String serverStatus = "Envío desactivado";
+    private List<StoredReading> exportRows;
+    private String exportTitle = "";
+    private Runnable updateLive;
+    private final Runnable tick = new Runnable() {
         @Override public void run() {
             if (updateLive != null) updateLive.run();
             long now = android.os.SystemClock.elapsedRealtime();
@@ -1280,6 +1311,9 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
      * Diseño lógico: text: Text --> message()
      * Descripción: Procesa message y devuelve el resultado correspondiente..
      */
+    public static final int TONE_INFO = 0, TONE_OK = 1, TONE_WARN = 2, TONE_ERROR = 3;
+    private TextView notice;
+    private final Runnable hideNotice = () -> { if (notice != null) notice.animate().alpha(0).setDuration(200).withEndAction(() -> notice.setVisibility(View.GONE)).start(); };
     public void message(String text) { message(text, TONE_INFO); }
 
     /**

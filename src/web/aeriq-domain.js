@@ -355,6 +355,7 @@
    * Diseño lógico: values: Text, min: Text, max: Text --> span() --> Text
    * Descripción: Procesa span y devuelve el resultado correspondiente.
    */
+  const ZONA=Object.freeze({sinDatos:0,insuficiente:1,bajo:2,moderado:3,alto:4});
   function span(values,min,max){
     /**
      * Diseño lógico: n() --> Text

@@ -18,6 +18,9 @@ import java.util.List;
  * Diseño lógico: event: Text, payload: Text --> Entry() --> Text
  * Descripción: Describe la operación realizada y su resultado.
  */
+public final class ReadingOutbox extends SQLiteOpenHelper {
+    public static final class Entry {
+        public final String event, payload;
         Entry(String event, String payload) { this.event = event; this.payload = payload; }
     }
 

@@ -5,6 +5,7 @@
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
+package com.aeriq.app.ui;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
@@ -312,7 +313,7 @@ public final class Views {
      * Descripción: Procesa field y devuelve el resultado correspondiente.
      */
     public EditText field(LinearLayout parent, String label, String value, int type) {
-        TextView caption = text(label, 13, true, INK);
+        TextView caption = text(label, 14, true, INK);
         caption.setPadding(0, 0, 0, dp(10));
         parent.addView(caption);
         LinearLayout row = row();
@@ -322,14 +323,14 @@ public final class Views {
         input.setSingleLine(true);
         input.setInputType(type);
         input.setTypeface(Typeface.DEFAULT);
-        input.setTextSize(15);
+        input.setTextSize(16);
         input.setTextColor(INK);
         input.setHintTextColor(MUTED);
         input.setText(value);
         input.setHint(label);
-        input.setPadding(dp(14), dp(11), dp(14), dp(11));
+        input.setPadding(dp(16), dp(13), dp(16), dp(13));
         input.setBackground(null);
-        input.setMinimumHeight(dp(44));
+        input.setMinimumHeight(dp(50));
         caption.setLabelFor(input.getId());
         weighted(row, input);
         if ((type & InputType.TYPE_MASK_VARIATION) == InputType.TYPE_TEXT_VARIATION_PASSWORD) {

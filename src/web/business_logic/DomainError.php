@@ -12,14 +12,15 @@ declare(strict_types=1);
  * Diseño lógico: mensaje: Text, categoria: Text, campo?: Text --> DomainError() --> error: DomainError
  * Descripción: Describe la operación realizada y su resultado.
  */
+class DomainError extends RuntimeException {
     /**
      * Diseño lógico: message: Text, category: Text, field: Text --> __construct() --> Text
      * Descripción: Describe la operación realizada y su resultado.
      */
     public function __construct(
         string $message,
-        public readonly string $category = 'invalid_input',
-        public readonly ?string $field = null
+        public string $category = 'invalid_input',
+        public ?string $field = null
     ) {
         parent::__construct($message);
     }

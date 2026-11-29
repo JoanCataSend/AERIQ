@@ -5,6 +5,7 @@
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
+package com.aeriq.app.data;
 import org.json.JSONObject;
 import org.json.JSONException;
 

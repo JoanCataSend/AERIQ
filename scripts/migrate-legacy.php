@@ -10,6 +10,11 @@
  * Diseño lógico: file: Text --> open_database() --> Text
  * Descripción: Describe la operación realizada y su resultado.
  */
+declare(strict_types=1);
+if (PHP_SAPI!=='cli') {http_response_code(404);exit;}
+$opt=getopt('',['source:','target:','apply']);
+if (!isset($opt['source'],$opt['target'])) {fwrite(STDERR,"Uso: php migrate-legacy.php --source=CONFIG_ORIGEN.php --target=CONFIG_DESTINO.php [--apply]\nSin --apply solo muestra el inventario.\n");exit(1);}
+mysqli_report(MYSQLI_REPORT_ERROR|MYSQLI_REPORT_STRICT);
 function open_database(string $file): array {
     $cfg=require $file;
     $db=new mysqli($cfg['host'],$cfg['user'],$cfg['password'],$cfg['database'],(int)$cfg['port']);

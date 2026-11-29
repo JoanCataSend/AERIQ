@@ -29,6 +29,10 @@ public final class Notices {
      * Diseño lógico: data: Text --> Summary() --> Text
      * Descripción: Procesa summary y devuelve el resultado correspondiente.
      */
+    public static final class Summary {
+        public final long id;
+        public final String subject, state, stateName, updatedAt, withName, withRole, last;
+        public final boolean fresh, closed;
         Summary(JSONObject data) throws JSONException {
             id = data.getLong("id");
             subject = data.optString("asunto");
@@ -47,6 +51,9 @@ public final class Notices {
      * Diseño lógico: data: Text --> Contact() --> Text
      * Descripción: Procesa contact y devuelve el resultado correspondiente.
      */
+    public static final class Contact {
+        public final long id;
+        public final String name, role, campaign;
         Contact(JSONObject data) throws JSONException {
             id = data.getLong("id");
             name = data.optString("nombre");
@@ -129,6 +136,11 @@ public final class Notices {
      * Diseño lógico: data: Text --> Conversation() --> Text
      * Descripción: Procesa conversation y devuelve el resultado correspondiente.
      */
+    public static final class Conversation {
+        public final long id;
+        public final String subject, state, stateName, createdAt, withName, withRole;
+        public final boolean closed;
+        public final List<Message> messages;
         Conversation(JSONObject data) throws JSONException {
             JSONObject notice = data.getJSONObject("notice");
             id = notice.getLong("id");

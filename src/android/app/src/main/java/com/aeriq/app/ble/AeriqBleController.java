@@ -50,6 +50,19 @@ public final class AeriqBleController {
      * Diseño lógico: context: Text, onReading: Text --> AeriqBleController() --> Text
      * Descripción: Procesa aeriq ble controller y devuelve el resultado correspondiente.
      */
+    public int batteryPercent = -1;
+    public long batteryAt;
+    public java.util.function.BiConsumer<String, Integer> onBattery;
+    public LiveMeasurement lastO3, lastTemperature;
+    public String preferredAddress;
+    public Runnable onAutoSelect;
+    private final Context context;
+    private final Consumer<LiveMeasurement> onReading;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final Map<String, FoundDevice> devices = new HashMap<>();
+    private final Map<String, Integer> counters = new HashMap<>();
+    private BluetoothLeScanner scanner;
+    private ScanCallback callback;
     public AeriqBleController(Context context, Consumer<LiveMeasurement> onReading) {
         this.context = context;
         this.onReading = onReading;

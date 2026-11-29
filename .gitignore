@@ -32,3 +32,6 @@
 *.iml
 __pycache__/
 *.pyc
+
+# Capturas temporales de Playwright
+.playwright-mcp/

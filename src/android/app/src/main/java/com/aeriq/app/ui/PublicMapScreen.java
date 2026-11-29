@@ -94,6 +94,18 @@ public final class PublicMapScreen {
      * Diseño lógico: activity: Text, ui: Text, stage: Text, worker: Text --> PublicMapScreen() --> Text
      * Descripción: Procesa public map screen y devuelve el resultado correspondiente.
      */
+    private int radiusOverride;
+    private int hours = 24;
+    private View historyAction, historyGap;
+    private GeoPoint queried;
+    private int request, searchRequest;
+    private boolean closed, suppressSuggestions;
+    private Marker locationMarker;
+    private GeoPoint here;
+    private String placeLabel = "";
+    private int placeRequest, warningLevel;
+    private boolean autoLocated;
+    private Runnable pendingSearch;
     public PublicMapScreen(MainActivity activity, Views ui, FrameLayout stage, ExecutorService worker) {
         this.activity = activity;
         this.ui = ui;

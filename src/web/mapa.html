@@ -5,8 +5,6 @@
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
 -->
->
->
 <!doctype html>
 <html lang="es">
 <head>
@@ -34,7 +32,7 @@
   <div class="container header-inner" style="width:auto;max-width:none;margin-inline:var(--gutter)">
     <a aria-label="AERIQ, inicio" class="brand" href="index.html"><img alt="AERIQ" src="assets/aeriq_logo.png" width="926" height="288"></a>
     <nav aria-label="Principal" class="main-nav" id="primary-navigation">
-      <a href="sensor.html">El AERIQ</a>
+      <a href="sensor.html">El sensor</a>
       <a href="index.html#planes">Organizaciones</a>
       <a href="index.html#nosotros">Nosotros</a>
       <a href="index.html#contacto">Contacto</a>
@@ -83,7 +81,13 @@
         <p class="help" id="radius-note">Se aplica el radio configurado en cada campaña.</p>
         <button class="radius-reset" hidden id="radius-reset" type="button">Usar el radio de cada campaña</button>
       </div>
-      <p class="help">Cada medición alcanza un círculo del radio elegido (20 a 50 m). Una zona solo se colorea donde se juntan al menos tres posiciones medidas. Gris: hay mediciones cerca, pero no bastan. Sin color: sin datos, no aire limpio. Pulsa el mapa para consultar un punto.</p>
+      <details class="map-help"><summary>¿Cómo se colorean las zonas?</summary><p class="help">Cada medición alcanza un círculo del radio elegido (20 a 50 m). Una zona solo se colorea donde se juntan al menos tres posiciones medidas. Gris: hay mediciones cerca, pero no bastan. Sin color: sin datos, no aire limpio. Pulsa el mapa para consultar un punto.</p></details>
+    </section>
+
+    <section class="side-group sensor-directory" aria-labelledby="g-lista" id="sensor-directory" hidden>
+      <div class="directory-head"><h2 id="g-lista">Mediciones visibles</h2><span class="directory-count" id="directory-count"></span></div>
+      <div class="sensor-list" id="map-sensor-list"></div>
+      <button class="list-more" id="directory-more" type="button" hidden>Mostrar más</button>
     </section>
 
     <section class="side-group" aria-labelledby="g-export">
@@ -91,20 +95,13 @@
       <div class="selected-box"><span>Medición seleccionada</span><strong>#<span id="selected-id">—</span></strong></div>
       <button class="btn btn-primary btn-block" id="export-sensor" type="button"><svg aria-hidden="true"><use href="#i-download"/></svg>Descargar CSV</button>
     </section>
-
-    <section class="side-group sensor-directory" aria-labelledby="g-lista" id="sensor-directory" hidden>
-      <h2 id="g-lista">Mediciones visibles</h2>
-      <div id="map-sensor-list"></div>
-    </section>
     <p class="map-credit">© 2026 AERIQ · Código Norte</p>
   </aside>
 
   <section class="map-main" aria-label="Mapa">
     <div class="map-toolbar">
-      <label class="map-search"><svg aria-hidden="true"><use href="#i-search"/></svg><span class="visually-hidden">Buscar lugar</span><input id="map-search" type="search" placeholder="Buscar: campus UPV, playa, Grau…" enterkeyhint="search" autocomplete="off"></label>
-      <div class="map-toolbar-actions">
-        <select class="select map-period" id="public-period" aria-label="Periodo"><option value="24">Últimas 24 h</option><option value="168">Últimos 7 días</option><option value="0">Todo el histórico</option></select>
-      </div>
+      <div class="map-search-wrap"><label class="map-search"><svg aria-hidden="true"><use href="#i-search"/></svg><span class="visually-hidden">Buscar lugar</span><input id="map-search" type="search" placeholder="Busca una ciudad, pueblo o dirección" enterkeyhint="search" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="map-search-results"></label><ul class="map-search-results" id="map-search-results" role="listbox" aria-label="Lugares encontrados" hidden></ul></div>
+      <div class="map-toolbar-actions"><span class="period-label" id="period-label">Periodo</span><div class="segmented period-switch" role="radiogroup" aria-labelledby="period-label" id="period-switch"><button type="button" role="radio" aria-checked="true" class="selected" data-hours="24">24 h</button><button type="button" role="radio" aria-checked="false" data-hours="168">7 días</button><button type="button" role="radio" aria-checked="false" data-hours="0">Todo</button></div><input type="hidden" id="public-period" value="24"></div>
     </div>
     <div class="map-visual">
       <div aria-label="Mapa de calles del campus UPV de Gandia y su entorno" class="real-gandia-map" id="real-gandia-map" role="application"></div>
@@ -129,6 +126,9 @@
 <script defer src="pbio-client.js"></script>
 <script defer src="aeriq-client.js"></script>
 <script defer src="aeriq-domain.js"></script>
+<link crossorigin="anonymous" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" rel="stylesheet">
+<script defer crossorigin="anonymous" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script defer crossorigin="anonymous" integrity="sha384-4CB9Vtol9LN6lGgBCvmPLbUEZwilrqIvPieSRurgAXAB7FVJaLS9n8WyAIA5wjQ+" src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js"></script>
 <script defer src="public-map.js"></script>
 <script defer src="app.js"></script>
 <script src="precarga-3d.js" defer></script>
