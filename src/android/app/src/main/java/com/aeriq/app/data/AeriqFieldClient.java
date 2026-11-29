@@ -105,7 +105,7 @@ public final class AeriqFieldClient implements AutoCloseable {
             return;
         }
         if (assignment.simulated) {
-            done.accept("No guardado: selecciona un sensor real");
+            done.accept("No guardado: selecciona un Orb real");
             return;
         }
         // Persistir no espera a la red: un timeout HTTP no retrasa la captura BLE.

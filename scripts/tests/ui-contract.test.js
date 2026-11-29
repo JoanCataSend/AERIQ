@@ -84,7 +84,7 @@ async function page(name,search=''){
   assert.equal(explode.querySelectorAll('.explode-labels li h3 + p').length,5);assert.equal(explode.querySelectorAll('.explode-part').length,5);
   assert([...explode.querySelectorAll('img')].every(img=>img.hasAttribute('alt')));assert(!explode.classList.contains('is-animated'));
   assert(!/Plan personal|Premium|3,99/.test(p.document.body.textContent));assert(p.document.querySelectorAll('#planes a[href*="solicitar"]').length===3);assert(!/Ya tengo cuenta/.test(p.document.querySelector('#contacto').textContent));assert(p.document.querySelector('#contacto a[href="solicitar.html"]'));assert.deepEqual(p.errors,[]);p.close();
-  p=await page('sensor.html');assert(p.document.querySelector('model-viewer[camera-controls]'));assert(!p.document.querySelector('[data-qty-plus]'));assert.equal(p.document.querySelector('.purchase-actions a[href="solicitar.html?interes=kits"]').textContent,'Solicitar este kit');assert.deepEqual(p.errors,[]);p.close();
+  p=await page('sensor.html');assert(p.document.querySelector('model-viewer[camera-controls]'));assert(!p.document.querySelector('[data-qty-plus]'));assert.equal(p.document.querySelector('.purchase-actions a[href="solicitar.html?interes=kits"]').textContent,'Solicitar presupuesto');assert.deepEqual(p.errors,[]);p.close();
   p=await page('perfil.html');assert(p.document.querySelector('.main-nav a[href="portal.html"]'));assert(!p.document.querySelector('[data-logout]'));assert(!p.document.querySelector('#logout'),'Cerrar sesión solo en la burbuja');assert.deepEqual(p.errors,[]);p.close();
   p=await page('portal.html');assert(!p.document.querySelector('.workspace-nav #logout'),'el panel no tiene su propio Cerrar sesión');assert.deepEqual(p.errors,[]);p.close();
   user.permissions=[...ADMIN_CAMPANA];// La flota la edita el admin de campaña.
@@ -115,13 +115,13 @@ async function page(name,search=''){
   // El admin principal consulta la flota pero no registra ni edita Orb.
   p=await page('portal.html');p.document.querySelector('[data-workspace-view="devices"]').click();await wait();assert(p.document.querySelector('#add-device').hidden);assert(!p.document.querySelector('#fleet .devices-table .text-link'));assert.deepEqual(p.errors,[]);p.close();
   p=await page('portal.html');assert(!p.document.querySelector('[data-view="overview"]').hidden);p.document.querySelector('[data-workspace-view="workers"]').click();assert(!p.document.querySelector('#worker-form').closest('section').hidden);const shown=sel=>!p.document.querySelector(sel).hidden&&!p.document.querySelector(sel).closest('[hidden]');
-  // Admin principal: Resumen, Campañas, Admins de campaña, AERIQ por campaña y Solicitudes. Sin informes, CSV ni registro de Orb.
+  // Admin principal: Resumen, Campañas, Admins de campaña, Orb por campaña y Solicitudes. Sin informes, CSV ni registro de Orb.
   /**
    * Diseño lógico: ('.workspace-nav a') → navShown() → resultado de la operación; según scripts/README.md.
    * Descripción: Describe la operación realizada y su resultado.
    */
   const navShown=[...p.document.querySelectorAll('.workspace-nav a')].filter(a=>!a.hidden).map(a=>a.firstChild.textContent.trim());
-  assert.deepEqual(navShown,['Resumen','Campañas','Admins de campaña','AERIQ por campaña','Solicitudes','Avisos']);
+  assert.deepEqual(navShown,['Resumen','Campañas','Admins de campaña','Orb por campaña','Solicitudes','Avisos']);
   assert.equal(p.document.querySelector('#notices-badge').textContent,'1');assert(!p.document.querySelector('#notices-badge').hidden);
   // Avisos (HU36): bandeja con filtro, punto en los nuevos, conversación, respuesta y aviso nuevo con destinatario del servidor.
   p.document.querySelector('[data-workspace-view="notices"]').click();await wait();assert(!p.document.querySelector('#notices-panel').hidden);
@@ -197,7 +197,7 @@ async function page(name,search=''){
   p.document.querySelector('[data-workspace-view="campaigns"]').click();assert(!p.document.querySelector('[data-view="campaign"]').hidden);
   // Equipo del admin de campaña: sus operadores con su Orb y acciones (editar, reenviar invitación).
   p.document.querySelector('[data-workspace-view="workers"]').click();const team=p.document.querySelector('#workers-list');
-  assert.equal(p.document.querySelector('#workers-title').textContent,'Operadores de tu campaña');assert([...team.querySelectorAll('th')].some(th=>th.textContent==='AERIQ'));
+  assert.equal(p.document.querySelector('#workers-title').textContent,'Operadores de tu campaña');assert([...team.querySelectorAll('th')].some(th=>th.textContent==='Orb'));
   /**
    * Diseño lógico: ('.row-actions button') → buttons() → resultado de la operación; según scripts/README.md.
    * Descripción: Describe la operación realizada y su resultado.
@@ -269,16 +269,16 @@ async function page(name,search=''){
   // Header: sin sesión «Iniciar sesión»; con sesión «Mi panel»/«Mi cuenta» según el rol y menú con tu nombre.
   globalThis.noSession=true;p=await page('index.html');let link=p.document.querySelector('#account-link');
   assert(p.document.querySelector('.site-header').hasAttribute('data-ready'));assert.equal(link.textContent,'Iniciar sesión');assert(!p.document.querySelector('.account-menu'));
-  // Sin sesión: el menú empieza por «El sensor» (sin «Mapa»); al mapa se va con el botón «Ver el mapa».
-  assert.deepEqual([...p.document.querySelectorAll('.main-nav a')].map(a=>a.textContent),['El sensor','Organizaciones','Nosotros','Contacto']);assert(!p.document.querySelector('.header-actions .btn').hidden);p.close();globalThis.noSession=false;
+  // Sin sesión: el mismo menú de páginas en toda la web (sin anclas) y la acción «Solicitar presupuesto»; la página actual queda marcada.
+  assert.deepEqual([...p.document.querySelectorAll('.main-nav a')].map(a=>a.textContent),['Mapa','El Orb','Organizaciones','Nosotros','Solicitar presupuesto']);assert(![...p.document.querySelectorAll('.main-nav a')].some(a=>a.getAttribute('href').includes('#')),'sin anclas en la cabecera');assert(!p.document.querySelector('.header-actions .btn').hidden);p.close();globalThis.noSession=false;
   /**
    * Diseño lógico: ('.main-nav a') → navText() → resultado de la operación; según scripts/README.md.
    * Descripción: Describe la operación realizada y su resultado.
    */
   const navText=p=>[...p.document.querySelectorAll('.main-nav a')].map(a=>a.textContent);
-  for(const [perms,page_,items] of [[ADMIN,'index.html',['Inicio','Mapa','Mi panel']],[ADMIN_CAMPANA,'solicitar.html',['Inicio','Mapa','Mi campaña']],[['mapa.organizacion','mediciones.registrar'],'mapa.html',['Inicio','Mapa','Mi campaña']]]){
+  for(const [perms,page_,items] of [[ADMIN,'index.html',['Mapa','El Orb','Organizaciones','Nosotros','Mi panel']],[ADMIN_CAMPANA,'solicitar.html',['Mapa','El Orb','Organizaciones','Nosotros','Mi campaña']],[['mapa.organizacion','mediciones.registrar'],'mapa.html',['Mapa','El Orb','Organizaciones','Nosotros','Mi campaña']]]){
     user.permissions=[...perms];p=await page(page_);link=p.document.querySelector('#account-link');
-    // Con sesión: menú central privado, sin el enlace de acceso ni el botón «Ver el mapa».
+    // Con sesión: el mismo menú más el acceso al panel, sin el enlace de acceso ni el botón «Solicitar presupuesto».
     assert.deepEqual(navText(p),items,page_);assert(link.hidden);assert([...p.document.querySelectorAll('.header-actions .btn')].every(b=>b.hidden));
     assert.equal(p.document.documentElement.dataset.session,'user');
     if(items.includes('Mi panel'))assert(p.document.querySelector('.main-nav a[href="portal.html"]'));

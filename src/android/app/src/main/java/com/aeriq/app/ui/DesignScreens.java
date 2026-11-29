@@ -103,6 +103,18 @@ public final class DesignScreens {
      * Diseño lógico: label: Text, background: Z, color: Z --> chip() --> Text
      * Descripción: Procesa chip y devuelve el resultado correspondiente.
      */
+    /** Punto de estado dibujado (no un carácter): color 0 lo quita. */
+    private void statusDot(TextView view, int color) {
+        if (color == 0) { view.setCompoundDrawablesRelative(null, null, null, null); return; }
+        GradientDrawable dot = new GradientDrawable();
+        dot.setShape(GradientDrawable.OVAL);
+        dot.setColor(color);
+        dot.setSize(ui.dp(8), ui.dp(8));
+        dot.setBounds(0, 0, ui.dp(8), ui.dp(8));
+        view.setCompoundDrawablesRelative(dot, null, null, null);
+        view.setCompoundDrawablePadding(ui.dp(6));
+    }
+
     private TextView chip(String label, int background, int color) {
         TextView chip = ui.text(label, 13, true, color);
         chip.setPadding(ui.dp(12), ui.dp(5), ui.dp(12), ui.dp(5));
@@ -285,7 +297,7 @@ public final class DesignScreens {
         LinearLayout others = panel(body, 18);
         text(others, "Otros contaminantes", 18, true, INK, 0);
         String[][] rows = {
-            {"Ozono (O₃)", "Lo mide tu sensor AERIQ", "Gas oxidante que se forma con la luz del sol. Es el contaminante que mide tu sensor."},
+            {"Ozono (O₃)", "Lo mide tu Orb", "Gas oxidante que se forma con la luz del sol. Es el contaminante que mide el Orb."},
             {"Dióxido de nitrógeno (NO₂)", "Procede sobre todo del tráfico", "Lo emiten los motores de combustión. Irrita las vías respiratorias y ayuda a formar ozono."},
             {"Partículas (PM10 y PM2,5)", "Se pueden inhalar en profundidad", "Polvo y hollín microscópicos. Las PM2,5 llegan hasta los pulmones y la sangre."},
             {"Monóxido de carbono (CO)", "Combustión incompleta", "Gas sin olor que reduce el transporte de oxígeno en la sangre."}};
@@ -565,8 +577,9 @@ public final class DesignScreens {
     public void details(LinearLayout body, AeriqBleController ble, OrbAssignment sensor, boolean locationAllowed) {
         LinearLayout state = panel(body, 18);
         LinearLayout head = ui.row();
-        head.addView(ui.text("Estado del sensor", 18, true, INK), new LinearLayout.LayoutParams(0, -2, 1));
-        TextView connected = chip("● Conectado", PANEL_SOFT, GREEN);
+        head.addView(ui.text("Estado del Orb", 18, true, INK), new LinearLayout.LayoutParams(0, -2, 1));
+        TextView connected = chip("Conectado", PANEL_SOFT, GREEN);
+        statusDot(connected, GREEN);
         head.addView(connected);
         state.addView(head, new LinearLayout.LayoutParams(-1, -2));
         TextView connection = infoRow(state, "Conexión", "Bluetooth LE", true);
@@ -605,8 +618,9 @@ public final class DesignScreens {
         activity.updateLive(() -> {
             long age = System.currentTimeMillis() - ble.lastAdvertisementAt;
             boolean live = sensor != null && ble.lastAdvertisementAt > 0 && age <= 15_000;
-            connected.setText(live ? "● Conectado" : sensor == null ? "Sin sensor" : "● Sin conexión");
+            connected.setText(live ? "Conectado" : sensor == null ? "Sin Orb" : "Sin conexión");
             connected.setTextColor(live ? GREEN : MUTED);
+            statusDot(connected, sensor == null ? 0 : live ? GREEN : MUTED);
             connected.setBackground(ui.shape(live ? PANEL_SOFT : CHIP, 16, 0));
             connection.setText(ble.bluetoothEnabled() ? "Bluetooth LE" : "Bluetooth desactivado");
             battery.setText(ble.batteryPercent >= 0 ? ble.batteryPercent + " %"
@@ -858,12 +872,12 @@ public final class DesignScreens {
             () -> activity.go(Screen.EDIT_PROFILE));
         if (user.collects()) {
             data.addView(divider(), new LinearLayout.LayoutParams(-1, ui.dp(1)));
-            menuRow(data, R.drawable.figma_nav_chip, GREEN, PANEL_SOFT, "Mi sensor",
+            menuRow(data, R.drawable.figma_nav_chip, GREEN, PANEL_SOFT, "Mi Orb",
                 INK, sensor == null ? "Sin Orb conectado" : activity.sensorName(sensor) + " · Conectado", chevron(),
                 () -> activity.go(Screen.SENSOR));
         } else if (user.manages()) {
             data.addView(divider(), new LinearLayout.LayoutParams(-1, ui.dp(1)));
-            menuRow(data, R.drawable.ic_sliders, GREEN, PANEL_SOFT, "Panel", INK, "La gestión se hace en la web", chevron(),
+            menuRow(data, R.drawable.ic_sliders, GREEN, PANEL_SOFT, "Panel", INK, "Asignar Orb, avisos y panel web", chevron(),
                 () -> activity.go(Screen.PANEL));
         }
 

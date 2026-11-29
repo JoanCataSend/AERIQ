@@ -51,7 +51,7 @@ public final class WorkScreens {
         deviceRow.addView(photo, new LinearLayout.LayoutParams(ui.dp(66), ui.dp(66)));
         LinearLayout identity = ui.column();
         identity.setPadding(ui.dp(16), 0, ui.dp(8), 0);
-        TextView name = ui.text(selected == null ? "Sin sensor vinculado" : activity.sensorName(selected), 19, true, INK);
+        TextView name = ui.text(selected == null ? "Sin Orb vinculado" : activity.sensorName(selected), 19, true, INK);
         name.setSingleLine(true);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         identity.addView(name);
@@ -164,10 +164,10 @@ public final class WorkScreens {
 
         // ---- Estado y configuración
         LinearLayout shortcuts = ui.row();
-        shortcuts.addView(shortcut(R.drawable.ic_pulse, "Estado del sensor", true,
+        shortcuts.addView(shortcut(R.drawable.ic_pulse, "Estado del Orb", true,
             () -> sensorStatus(ble, selected)), new LinearLayout.LayoutParams(0, ui.dp(132), 1));
         shortcuts.addView(new android.view.View(activity), new LinearLayout.LayoutParams(ui.dp(12), 1));
-        shortcuts.addView(shortcut(R.drawable.ic_sliders, "Detalles del sensor", false,
+        shortcuts.addView(shortcut(R.drawable.ic_sliders, "Detalles del Orb", false,
             () -> activity.go(Screen.CONFIG)), new LinearLayout.LayoutParams(0, ui.dp(132), 1));
         ui.add(body, shortcuts);
 
@@ -189,7 +189,7 @@ public final class WorkScreens {
         share.addView(shareTexts, new LinearLayout.LayoutParams(0, -2, 1));
         ui.add(body, share);
         if (selected == null) {
-            ui.button(body, "Vincular un sensor", () -> activity.go(Screen.LINK));
+            ui.button(body, "Vincular un Orb", () -> activity.go(Screen.LINK));
             ui.note(body, assignmentStatus);
         }
 
@@ -374,7 +374,7 @@ public final class WorkScreens {
         int[] softs = {0xffeff3f1, Quality.soft(0), Quality.soft(1), Quality.soft(2)};
         String[] headlines = {"Sin datos del sensor", "Funciona correctamente", "Revisa el sensor", "El sensor tiene un fallo"};
 
-        AppSheet sheet = new AppSheet(activity, ui, "Estado del sensor",
+        AppSheet sheet = new AppSheet(activity, ui, "Estado del Orb",
             selected == null ? "Ningún sensor seleccionado" : activity.sensorName(selected) + " · " + selected.campaign);
 
         LinearLayout summary = ui.row();
@@ -618,8 +618,8 @@ public final class WorkScreens {
             place.setPadding(0, ui.dp(4), 0, 0);
             who.addView(place);
         }
-        TextView intro = ui.text("La gestión se hace en el panel web de AERIQ. La app es para quien mide con el Orb; "
-            + "desde aquí también puedes consultar el mapa público y Aprende.", 14, false, MUTED);
+        TextView intro = ui.text("Desde la app puedes asignar Orb con el móvil y responder avisos. Las campañas, los operadores "
+            + "y los informes se gestionan en el panel web, con el mismo correo y contraseña.", 14, false, MUTED);
         intro.setPadding(0, ui.dp(12), 0, 0);
         intro.setLineSpacing(ui.dp(2), 1);
         who.addView(intro);
@@ -811,20 +811,24 @@ public final class WorkScreens {
      * Descripción: Procesa services y devuelve el resultado correspondiente..
      */
     public void services(LinearLayout body) {
-        section(body, "Tu campaña, a tu medida.", "Código Norte desarrolla AERIQ y el sensor Orb. La consulta del mapa público es gratuita.");
-        service(body, "Kits para administraciones", "Para campañas municipales y estudios del territorio.", "administracion");
-        service(body, "Kits para empresas", "Sensores, trabajadores y campañas de tu organización.", "empresa");
-        service(body, "Estudios ambientales", "Código Norte realiza el estudio sin que tengas que comprar sensores.", "estudio");
-        ui.note(body, "Los presupuestos se preparan al revisar las necesidades.");
-        // HU33: el tutorial de la primera vez también se vuelve a ver desde Ayuda.
+        // Ayuda primero: lo que se busca al tocar «Ayuda y contacto».
         LinearLayout help = section(body, "¿Cómo funciona la app?", "Vuelve a ver la introducción: el mapa, tu cuenta, el Orb y los permisos.");
         ui.button(help, "Ver el tutorial de la app", activity::showTutorial);
+        if (activity.noticesAvailable()) {
+            LinearLayout contact = section(body, "¿Algo no funciona?", "Escribe un aviso a tu admin o a tu equipo: lo verán en la web y en la app, y podréis seguir la conversación.");
+            ui.button(contact, "Escribir un aviso", () -> activity.go(Screen.NOTICES));
+        } else {
+            LinearLayout contact = section(body, "¿Tienes una pregunta?", "Escríbenos desde la web de AERIQ y el equipo de Código Norte te responde.");
+            ui.button(contact, "Escribir a Código Norte", () -> activity.open(ApiRoutes.BASE + "solicitar.html?interes=asesoramiento"));
+        }
+        // Después, las soluciones para organizaciones (para quien aún no tiene kit).
+        ui.label(body, "Para tu organización", 17, true, INK);
+        service(body, "Kits para administraciones", "Para campañas municipales y estudios del territorio.", "administracion");
+        service(body, "Kits para empresas", "Orb, operadores y campañas de tu organización.", "empresa");
+        service(body, "Estudios ambientales", "Código Norte realiza el estudio sin que tengas que comprar Orb.", "estudio");
+        ui.note(body, "Los presupuestos se preparan al revisar las necesidades. La consulta del mapa público es gratuita.");
     }
 
-    /**
-     * Diseño lógico: body: Text, title: Text, description: Text, kind: Text --> service()
-     * Descripción: Procesa service y devuelve el resultado correspondiente..
-     */
     private void service(LinearLayout body, String title, String description, String kind) {
         LinearLayout card = section(body, title, description);
         ui.button(card, "Solicitar información", () -> activity.open(ApiRoutes.BASE + "solicitar.html?service=" + kind));

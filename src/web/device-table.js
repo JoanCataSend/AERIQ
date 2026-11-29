@@ -9,7 +9,7 @@
 'use strict';
 /*
  * Tabla de dispositivos AERIQ con paneles, filtros y orden por columna (T43, T44, T45).
- * La usan «Dispositivos AERIQ» (admin de campaña, fleet.js) y «AERIQ por campaña» (admin principal, portal.js).
+ * La usan «Dispositivos AERIQ» (admin de campaña, fleet.js) y «Orb por campaña» (admin principal, portal.js).
  * Todo se calcula en el navegador con los datos de portal.php?action=dashboard: no cambia la API.
  */
 /**
@@ -61,7 +61,7 @@ const AeriqDeviceTable=(()=>{
     const columns=opts.columns,state={q:'',estado:'',actividad:'',operador:'',campana:'',sort:'nombre',dir:1};
     let devices=[];
     host.replaceChildren();host.classList.add('device-table');
-    // Paneles (T45): cuentan sobre todos los AERIQ y, al pulsarlos, filtran la tabla.
+    // Paneles (T45): cuentan sobre todos los Orb y, al pulsarlos, filtran la tabla.
     const panels=create('div',null,'stats-grid device-panels');
     const PANELS=[['En servicio','estado','alta'],['Dados de baja','estado','baja'],['Recibiendo ahora','actividad','recibiendo'],['Sin uso en más de 30 días','actividad','sin_uso']];
     /**
@@ -154,7 +154,7 @@ const AeriqDeviceTable=(()=>{
         return (x<y?-1:x>y?1:0)*state.dir||a.nombre.localeCompare(b.nombre,'es');});
       tbody.replaceChildren();
       for(const d of shown){const tr=create('tr');for(const c of columns)tr.append(cell(d,c));if(opts.action){const td=create('td');const n=opts.action(d);if(n)td.append(n);tr.append(td);}tbody.append(tr);}
-      if(!shown.length){const tr=create('tr'),td=create('td',devices.length?'No hay dispositivos que coincidan con los filtros.':(opts.empty||'Todavía no hay dispositivos AERIQ.'));td.colSpan=columns.length+(opts.action?1:0);tr.append(td);tbody.append(tr);}
+      if(!shown.length){const tr=create('tr'),td=create('td',devices.length?'No hay dispositivos que coincidan con los filtros.':(opts.empty||'Todavía no hay Orb.'));td.colSpan=columns.length+(opts.action?1:0);tr.append(td);tbody.append(tr);}
       for(const h of headers){const on=state.sort===h.c;h.th.setAttribute('aria-sort',on?(state.dir>0?'ascending':'descending'):'none');h.b.querySelector('.sort-arrow').textContent=on?(state.dir>0?'▲':'▼'):'';
         h.b.setAttribute('aria-label',`Ordenar por ${COLUMNS[h.c].label}`+(on?(state.dir>0?', ahora ascendente':', ahora descendente'):''));}
       /**
@@ -163,7 +163,7 @@ const AeriqDeviceTable=(()=>{
        */
       const counts={alta:devices.filter(d=>Number(d.activo)).length,baja:devices.filter(d=>!Number(d.activo)).length,recibiendo:devices.filter(d=>activity(d)==='recibiendo').length,sin_uso:devices.filter(d=>activity(d)==='sin_uso').length};
       for(const p of panelButtons)p.b.querySelector('strong').textContent=counts[p.value];
-      bottom.textContent=`${shown.length} de ${devices.length} AERIQ · «Recibiendo ahora» = ha enviado datos en los últimos 15 minutos.`;
+      bottom.textContent=`${shown.length} de ${devices.length} Orb · «Recibiendo ahora» = ha enviado datos en los últimos 15 minutos.`;
       clear.hidden=!(state.q||state.estado||state.actividad||state.operador||state.campana);
     }
     /**

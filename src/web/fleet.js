@@ -39,7 +39,7 @@ async function initFleet(){
   // «En servicio»: solo al editar. Apagado = dado de baja (deja de aceptar lecturas; las que tiene se conservan).
   const active=create('input');active.name='active';active.type='checkbox';active.setAttribute('role','switch');
   const service=create('label');service.className='switch-row';const knob=create('span');knob.className='switch';knob.setAttribute('aria-hidden','true');
-  const txt=create('span');txt.append(create('strong','En servicio'),create('small','Si lo apagas, el AERIQ queda dado de baja: deja de aceptar lecturas y conserva las que ya tiene.'));
+  const txt=create('span');txt.append(create('strong','En servicio'),create('small','Si lo apagas, el Orb queda dado de baja: deja de aceptar lecturas y conserva las que ya tiene.'));
   service.append(active,knob,txt);form.insertBefore(service,form.querySelector('.button-pair'));
   /**
    * Diseño lógico: (v,{seconds:true}) → when() → resultado de la operación; según doc/frontend_business_logic_design.md.
@@ -55,7 +55,7 @@ async function initFleet(){
    * Diseño lógico: d: Text --> edit() --> Text
    * Descripción: Procesa edit y devuelve el resultado correspondiente.
    */
-  function edit(d){current=d;form.reset();name.value=d?.nombre??'';address.value=d?.direccion_ble??'';worker.value=d?.trabajador_id??'';active.checked=d?Boolean(Number(d.activo)):true;service.hidden=!d;modal.querySelector('h2').textContent=d?'Editar AERIQ':'Registrar AERIQ';modal.showModal();}
+  function edit(d){current=d;form.reset();name.value=d?.nombre??'';address.value=d?.direccion_ble??'';worker.value=d?.trabajador_id??'';active.checked=d?Boolean(Number(d.activo)):true;service.hidden=!d;modal.querySelector('h2').textContent=d?'Editar Orb':'Registrar Orb';modal.showModal();}
   // Tabla con paneles, filtros y orden por columna (device-table.js).
   /**
    * Diseño lógico: mountTable() --> Text
@@ -71,7 +71,7 @@ async function initFleet(){
   async function refresh(){const data=await Aeriq.consultar_panel('resumen');devices=data.devices;workers=data.workers;campaigns=data.campaigns;selectOptions(worker,workers.filter(w=>Number(w.puede_medir)&&(Number(w.activo)||Number(w.cambiar_clave))),w=>w.nombre+' '+w.apellidos);if(!view)mountTable();view.set(devices);}
   $f('#device-modal-close').onclick=()=>modal.close();
   $f('#add-device').onclick=()=>edit(null);
-  form.onsubmit=async e=>{e.preventDefault();const button=form.querySelector('[type="submit"]');button.disabled=true;try{await Aeriq.portal('device',{...(current?{id:current.id}:{}),name:name.value,address:address.value,worker:worker.value,active:current?active.checked:true,simulated:current?Boolean(Number(current.simulado)):false});modal.close();await refresh();window.dispatchEvent(new Event('aeriq:fleet-changed'));say('AERIQ guardado en tu campaña.','ok');}catch(error){say(error.message,'error');}finally{button.disabled=false;}};
+  form.onsubmit=async e=>{e.preventDefault();const button=form.querySelector('[type="submit"]');button.disabled=true;try{await Aeriq.portal('device',{...(current?{id:current.id}:{}),name:name.value,address:address.value,worker:worker.value,active:current?active.checked:true,simulated:current?Boolean(Number(current.simulado)):false});modal.close();await refresh();window.dispatchEvent(new Event('aeriq:fleet-changed'));say('Orb guardado en tu campaña.','ok');}catch(error){say(error.message,'error');}finally{button.disabled=false;}};
   try{const {user}=await AeriqAuth.session();if(!user){location.href='login.html';return;}if(user.mustChangePassword){location.href='cambiar-clave.html';return;}admin=(user.permissions||[]).includes('equipo.gestionar');$f('#add-device').hidden=!admin;await refresh();}
   catch(error){host.replaceChildren(create('p',error.message));}
 }

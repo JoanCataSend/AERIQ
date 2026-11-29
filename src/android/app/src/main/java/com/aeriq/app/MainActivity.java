@@ -205,7 +205,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         if (auth.user != null && auth.user.mustChangePassword) destination = Screen.CHANGE_PASSWORD;
         else if (auth.user == null && !PUBLIC.contains(destination)) {
             destination = Screen.LOGIN;
-            message("Inicia sesión con la cuenta de tu organización para acceder al sensor.", TONE_WARN);
+            message("Inicia sesión con la cuenta de tu organización para usar tu Orb.", TONE_WARN);
         } else if (auth.user != null && !auth.user.collects() && SENSOR_SCREENS.contains(destination)) {
             // Los administradores no miden: su pestaña es Panel (gestión en la web).
             destination = Screen.PANEL;
@@ -275,11 +275,11 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
                 design.learn(body);
                 break;
             case SENSOR:
-                title("Mi sensor", null);
+                title("Mi Orb", null);
                 work.sensor(body, ble, assignments, assignmentStatus, serverStatus, sharing, history);
                 break;
             case LINK:
-                title("Vincular sensor", Screen.SENSOR);
+                title("Vincular Orb", Screen.SENSOR);
                 work.link(body, ble, assignments);
                 break;
             case HISTORY:
@@ -287,7 +287,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
                 design.history(body, history, historyStatus, selected());
                 break;
             case CONFIG:
-                title("Detalles del sensor", Screen.SENSOR);
+                title("Detalles del Orb", Screen.SENSOR);
                 design.details(body, ble, selected(), location.allowed());
                 break;
             case COMPARE:
@@ -295,7 +295,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
                 design.compare(body, maps);
                 break;
             case SERVICES:
-                title("Soluciones AERIQ", Screen.ACCOUNT);
+                title("Ayuda y contacto", Screen.ACCOUNT);
                 work.services(body);
                 break;
             case PANEL:
@@ -368,7 +368,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         // La segunda pestaña depende de los permisos: quien mide ve «Mi sensor»; quien gestiona, «Panel».
         boolean manager = auth.user != null && !auth.user.collects() && auth.user.manages();
         Screen[] routes = {Screen.MAP, manager ? Screen.PANEL : Screen.SENSOR, Screen.LEARN, Screen.ACCOUNT};
-        String[] labels = {"Mapa", manager ? "Panel" : "Mi sensor", "Aprende", "Cuenta"};
+        String[] labels = {"Mapa", manager ? "Panel" : "Mi Orb", "Aprende", "Cuenta"};
         int[] icons = {R.drawable.figma_nav_map, manager ? R.drawable.ic_sliders : R.drawable.figma_nav_chip,
             R.drawable.figma_nav_book, R.drawable.figma_nav_user};
         Screen active = current;
@@ -777,7 +777,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
      */
     public void selectOrb(String address) {
         if (assigned(address) == null) {
-            message("Asigna primero el sensor a tu cuenta.", TONE_WARN);
+            message("Tu admin todavía no te ha asignado este Orb.", TONE_WARN);
             return;
         }
         if (!address.equalsIgnoreCase(ble.selectedAddress)) setSharing(false);
@@ -1210,7 +1210,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
                     bold.setTextSize(9); bold.setColor(0xff17201d);
                     canvas.drawText("Fecha (hora local)", 40, y, bold);
                     canvas.drawText("Valor", 160, y, bold);
-                    canvas.drawText("Sensor", 220, y, bold);
+                    canvas.drawText("Orb", 220, y, bold);
                     canvas.drawText("Zona", 390, y, bold);
                     y += 14;
                     normal.setTextSize(9);

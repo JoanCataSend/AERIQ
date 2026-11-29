@@ -260,7 +260,7 @@ El enlace secundario característico: texto verde de marca a 17 px, peso 550, si
 - **Selects:** misma caja con chevron SVG en línea a la derecha. Controles segmentados sobre bandeja gris con la opción activa en blanco y apoyo leve.
 
 ### Navigation
-- **Cabecera:** fija, 56 px, blanco al 82 % con desenfoque y saturación, línea inferior al 8 % de negro. Logotipo a 24 px, enlaces de 14 px peso 500 en tinta media; la página actual pasa a tinta y peso 650. Por debajo de 860 px, menú desplegable a ancho completo con sombra flotante.
+- **Cabecera:** fija, 56 px, blanco al 82 % con desenfoque y saturación, línea inferior al 8 % de negro. Logotipo de AERIQ a 24 px en todas las páginas. Menú idéntico en toda la web y solo con páginas, nunca anclas: «Mapa · El Orb · Organizaciones · Nosotros», más el botón «Solicitar presupuesto» (con sesión, el mismo menú más «Mi panel» o «Mi campaña» y sin botón). Enlaces de 14 px peso 500 en tinta media; la página actual (marcada por `auth-client.js`) pasa a tinta y peso 650. Por debajo de 860 px, menú desplegable a ancho completo con sombra flotante que incluye «Solicitar presupuesto».
 - **Navegación lateral (cuenta y organización):** enlaces de 15 px con radio 10 px; hover y activo sobre gris escaparate, el activo en peso 650.
 - **Migas:** 14 px en tinta suave, sobre los titulares de páginas interiores.
 

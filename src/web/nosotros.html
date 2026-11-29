@@ -1,0 +1,69 @@
+<!--
+ * Fichero: nosotros.html
+ * Autor: Codigo Norte
+ * Descripción: Archivo fuente de src/web.
+ * Fecha: 2026-09-25
+ * Copyright (c) 2026 Codigo Norte
+-->
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<meta name="description" content="Código Norte desarrolla AERIQ en la Universitat Politècnica de València (campus de Gandia): el Orb, la app Android y el mapa del ozono.">
+<title>Quiénes somos · AERIQ</title>
+<link rel="icon" href="assets/aeriq_mark.png">
+<link rel="stylesheet" href="aeriq.css">
+<script src="auth-client.js"></script>
+</head>
+<body data-page="nosotros">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+</svg>
+<header class="site-header">
+  <div class="container header-inner">
+    <a href="index.html" class="brand" aria-label="AERIQ, inicio"><img src="assets/aeriq_logo.png" alt="AERIQ" width="926" height="288"></a>
+    <nav class="main-nav" id="primary-navigation" aria-label="Principal"><a href="mapa.html">Mapa</a><a href="sensor.html">El Orb</a><a href="organizaciones.html">Organizaciones</a><a href="nosotros.html">Nosotros</a><a class="nav-cta" href="solicitar.html">Solicitar presupuesto</a></nav>
+    <div class="header-actions">
+      <a href="login.html" class="link-login" id="account-link">Iniciar sesión</a>
+      <a href="solicitar.html" class="btn btn-primary btn-sm">Solicitar presupuesto</a>
+    </div>
+    <button class="mobile-toggle" type="button" data-menu-toggle aria-controls="primary-navigation" aria-expanded="false" aria-label="Abrir menú"><svg aria-hidden="true"><use href="#i-menu"/></svg></button>
+  </div>
+</header>
+<main>
+<section class="section page-intro" aria-labelledby="nosotros-title">
+  <div class="container center narrow">
+    <h1 id="nosotros-title" class="display-1">Quiénes somos.</h1>
+    <img class="partner-logo" src="assets/codigo-norte-logo.svg" alt="Código Norte" width="240" height="80" decoding="async">
+    <p class="sub">AERIQ es el proyecto de Código Norte para medir el ozono a pie de calle. Nace en la Universitat Politècnica de València, en el campus de Gandia.</p>
+    <p class="body-lg">La construimos por partes: el Orb, un sensor de ozono que cabe en un llavero; una app Android que recibe sus lecturas por Bluetooth, y una web para explorar los datos en un mapa. Participar es voluntario: cada persona decide si comparte sus mediciones y cada organización decide qué publica.</p>
+    <p class="body-lg">Código Norte desarrolla AERIQ y ofrece kits para organizaciones y estudios ambientales. Las mediciones son complementarias, requieren validación y no sustituyen a las estaciones oficiales ni constituyen un diagnóstico de exposición personal.</p>
+  </div>
+</section>
+
+  <section class="section closing" aria-labelledby="contacto-title">
+    <div class="container center narrow">
+      <h2 id="contacto-title" class="display-2">¿Quieres medir el ozono en tu zona?</h2>
+      <p class="sub">Cuéntanos qué necesitas. Tu solicitud queda registrada y el equipo de Código Norte la revisa.</p>
+      <div class="hero-actions"><a class="btn btn-primary" href="solicitar.html">Solicitar presupuesto</a></div>
+    </div>
+  </section>
+</main>
+<footer class="footer">
+  <div class="container">
+    <div class="footer-top">
+      <a href="index.html" class="footer-brand"><img src="assets/codigo-norte-logo.svg?v=2" alt="Código Norte" width="220" height="41"><span>Medir para comprender.</span></a>
+      <nav aria-label="Pie de página"><a href="mapa.html">Mapa</a><a href="sensor.html">El Orb</a><a href="organizaciones.html">Organizaciones</a><a href="nosotros.html">Nosotros</a><a href="solicitar.html">Solicitar presupuesto</a></nav>
+    </div>
+    <div class="footer-bottom"><span>© 2026 AERIQ · Código Norte</span></div>
+  </div>
+</footer>
+<div class="toast" role="status" aria-live="polite" id="toast"></div>
+<script src="app.js" defer></script>
+</body>
+</html>

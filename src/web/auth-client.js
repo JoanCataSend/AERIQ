@@ -84,7 +84,11 @@ const AeriqAuth = (() => {
     if(nav&&!publicNav)publicNav=[...nav.children].map(n=>n.cloneNode(true));
     header.querySelector('.account-menu')?.remove();
     const priv=Boolean(user&&!user.mustChangePassword&&link);
-    if(nav)nav.replaceChildren(...(priv?[]:publicNav.map(n=>n.cloneNode(true))));
+    // El menú es el mismo con y sin sesión (solo páginas, nunca anclas); con sesión se añade el acceso al panel.
+    // La página actual se marca aquí, nunca a mano en el HTML.
+    const here=location.pathname.split('/').pop()||'index.html';
+    const mark=a=>{if((a.getAttribute('href')||'').split('#')[0]===here)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');return a;};
+    if(nav)nav.replaceChildren(...(publicNav||[]).filter(n=>!(priv&&n.classList?.contains('nav-cta'))).map(n=>mark(n.cloneNode(true))));
     for(const b of header.querySelectorAll('.header-actions .btn'))b.hidden=priv;
     if(link){link.hidden=priv;link.href=user?.mustChangePassword?'cambiar-clave.html':'login.html';link.textContent=user?.mustChangePassword?'Elegir contraseña':'Iniciar sesión';}
     if(priv){
@@ -98,8 +102,7 @@ const AeriqAuth = (() => {
       // Admin principal: «Mi panel». Admin de campaña y operador: «Mi campaña». «Mi cuenta» va solo en la burbuja.
       const perms=user.permissions||[],ownCampaign=perms.includes('equipo.gestionar')||(perms.includes('mediciones.registrar')&&!perms.includes('informes.ver'));
       const panelText=ownCampaign?'Mi campaña':'Mi panel',panelHref=ownCampaign?'portal.html#campaign':'portal.html';
-      const items=[['Inicio','index.html'],['Mapa','mapa.html'],...(panel?[[panelText,panelHref]]:[])];
-      if(nav)nav.append(...items.map(([text,href])=>{const a=el('a','',text);a.href=href;if(page===href.split('#')[0])a.setAttribute('aria-current','page');return a;}));
+      if(nav&&panel){const a=el('a','',panelText);a.href=panelHref;nav.append(mark(a));}
       const menu=el('details','account-menu'),summary=el('summary'),list=el('div','account-menu-list');
       summary.append(el('span','account-avatar',((user.name||'')[0]||'')+((user.last||'')[0]||'')),el('span','account-name',user.name||user.email));
       summary.setAttribute('aria-label','Menú de la cuenta');

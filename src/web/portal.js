@@ -110,7 +110,7 @@ async function refresh(){
   const pick=document.querySelector('#report-device');
   if(pick){const keep=new Set([...pick.querySelectorAll('input:checked')].map(i=>i.value));pick.replaceChildren();
     for(const d of dashboard.devices){const l=el('label');l.className='check-pill';const i=el('input');i.type='checkbox';i.value=d.id;i.checked=keep.has(String(d.id));l.append(i,el('span',d.nombre));pick.append(l);}
-    if(!dashboard.devices.length)pick.append(el('small','Todavía no hay AERIQ registrados.'));}
+    if(!dashboard.devices.length)pick.append(el('small','Todavía no hay Orb registrados.'));}
   // Una sola campaña o zona: el selector no aporta nada y se oculta.
   for(const [id,n] of [['report-campaign',dashboard.campaigns.length],['report-zone',(dashboard.zones||[]).length]]){const l=document.getElementById(id)?.closest('label');if(l)l.hidden=n<=1;}
   table(document.querySelector('#campaigns-list'),['Campaña','Zona','Fechas','Estado','Admin','Mapa público'],dashboard.campaigns.map(c=>({cells:[c.nombre,c.zona,c.inicio+' — '+c.fin,statePill(c),c.admin_nombre||'Sin admin',Number(c.publicar)?'Sí':'No'],source:c})),can(me,'campanas.gestionar')?c=>{const f=document.querySelector('#campaign-form');f.reset();fill(f,{id:c.id,name:c.nombre,zone:c.zona,start:c.inicio,end:c.fin});campaignMode(c);f.scrollIntoView({behavior:'smooth',block:'center'});}:null);
@@ -146,10 +146,10 @@ function renderWorkers(){
   const manages=can(me,'campanas.gestionar')?'admin_campana':can(me,'equipo.gestionar')?'trabajador':null;
   document.querySelector('#workers-title').textContent=manages==='trabajador'?'Operadores de tu campaña':'Admins de campaña';
   const t=el('table');t.className='devices-table';const head=el('tr');
-  for(const h of ['Nombre','Contacto',...(manages==='trabajador'?['AERIQ']:['Campaña']),'Acceso',...(manages?['Acciones']:[])])head.append(el('th',h));t.append(head);
+  for(const h of ['Nombre','Contacto',...(manages==='trabajador'?['Orb']:['Campaña']),'Acceso',...(manages?['Acciones']:[])])head.append(el('th',h));t.append(head);
   // El admin de campaña ve solo a sus operadores (no a sí mismo).
   for(const w of dashboard.workers.filter(w=>!manages||w.rol===manages)){
-    const tr=el('tr');for(const v of [w.nombre+' '+w.apellidos,contact(w),...(manages==='trabajador'?[w.orb||'Sin AERIQ']:[w.campana||'Sin campaña']),accessText(w)])tr.append(el('td',v));
+    const tr=el('tr');for(const v of [w.nombre+' '+w.apellidos,contact(w),...(manages==='trabajador'?[w.orb||'Sin Orb']:[w.campana||'Sin campaña']),accessText(w)])tr.append(el('td',v));
     if(manages){
       const td=el('td');td.className='row-actions';
       if(w.rol===manages){
@@ -217,9 +217,9 @@ async function myCampaign(){
   const d=await Aeriq.portal('my-campaign'),c=d.campaign,set=(id,text)=>{document.getElementById(id).textContent=text;};
   set('op-campaign-name',c.nombre);set('op-campaign-state',stateText(c));
   set('op-campaign-meta',`${c.zona} · del ${AeriqDomain.when(c.inicio,{hour:false})} al ${AeriqDomain.when(c.fin,{hour:false})}`);progress(c,'op-campaign');
-  // Tu AERIQ: nombre, si está enviando, batería y fechas.
+  // Tu Orb: nombre, si está enviando, batería y fechas.
   const o=d.orb,last=d.readings[0]?.capturada_en,recent=last&&Date.now()-Date.parse(String(last).replace(' ','T')+'Z')<9e5;
-  set('op-orb',o?o.nombre:'Sin AERIQ asignado');
+  set('op-orb',o?o.nombre:'Sin Orb asignado');
   const status=document.getElementById('op-status');status.textContent=!o?'Tu admin de campaña te lo asignará.':recent?'Enviando lecturas':'Sin lecturas en los últimos 15 minutos';status.className='op-status'+(o&&recent?' on':'');
   const pct=o&&o.bateria_pct!=null?Number(o.bateria_pct):null,fill=document.getElementById('op-battery-fill');
   fill.style.width=(pct??0)+'%';fill.className=pct==null?'':pct>60?'high':pct>=20?'mid':'low';
@@ -239,9 +239,9 @@ async function myCampaign(){
    */
   const lvl=r=>{if(r.unidad!=='ppb')return '—';const k=AeriqDomain.level(Number(r.valor),mid,high),s=el('span',k[0].toUpperCase()+k.slice(1));s.className='level-tag '+k;return s;};
   table(document.querySelector('#op-readings'),['Fecha','Magnitud','Valor','Nivel'],d.readings.map(r=>({cells:[AeriqDomain.when(r.capturada_en,{seconds:true}),r.magnitud,`${r.valor} ${r.unidad}`,lvl(r)]})));
-  if(!d.readings.length)document.querySelector('#op-readings').replaceChildren(el('p','Todavía no hay lecturas de tu AERIQ en esta campaña.'));
+  if(!d.readings.length)document.querySelector('#op-readings').replaceChildren(el('p','Todavía no hay lecturas de tu Orb en esta campaña.'));
 }
-// Admin principal: resumen de campañas y AERIQ por campaña (solo consulta).
+// Admin principal: resumen de campañas y Orb por campaña (solo consulta).
 /**
  * Diseño lógico: summary() --> Text
  * Descripción: Procesa summary y devuelve el resultado correspondiente.
@@ -255,10 +255,10 @@ function summary(){
   set('sum-campaigns',dashboard.campaigns.filter(c=>c.estado==='activa').length);
   set('sum-admins',dashboard.workers.filter(w=>w.rol==='admin_campana'&&Number(w.activo)).length);
   set('sum-orbs',dashboard.campaigns.reduce((n,c)=>n+Number(c.orbs_en_uso||0),0));
-  table(document.querySelector('#campaigns-summary'),['Campaña','Admin','Operadores','AERIQ en uso','Estado'],dashboard.campaigns.map(c=>({cells:[c.nombre,c.admin_nombre||'Sin admin',String(c.operadores),String(c.orbs_en_uso),statePill(c)]})));
+  table(document.querySelector('#campaigns-summary'),['Campaña','Admin','Operadores','Orb en uso','Estado'],dashboard.campaigns.map(c=>({cells:[c.nombre,c.admin_nombre||'Sin admin',String(c.operadores),String(c.orbs_en_uso),statePill(c)]})));
   const host=document.querySelector('#orbs-by-campaign');if(!host||typeof AeriqDeviceTable==='undefined')return;
   // Una sola tabla con la campaña como columna: se filtra por campaña, estado, actividad y operador y se ordena por columna.
-  orbsTable||=AeriqDeviceTable.mount(host,{columns:['nombre','campana','operador','actividad','ultima','bateria'],campaigns:true,empty:'Todavía no hay AERIQ registrados en la organización.'});
+  orbsTable||=AeriqDeviceTable.mount(host,{columns:['nombre','campana','operador','actividad','ultima','bateria'],campaigns:true,empty:'Todavía no hay Orb registrados en la organización.'});
   orbsTable.set(dashboard.devices);
 }
 let orbsTable=null;
@@ -445,7 +445,7 @@ function discardedBlock(rows){
   const box=el('section');box.className='report-block report-discarded';
   box.append(el('h3',`Mediciones descartadas · ${rows.length}`),el('p','Se guardan como no válidas para dejar constancia. No salen en el mapa, en este informe, en el historial ni en el CSV.'));
   const wrap=el('div');wrap.className='table-scroll';box.append(wrap);
-  table(wrap,['Fecha','AERIQ','Valor','Motivo','Origen'],rows.map(r=>({cells:[AeriqDomain.when(r.capturada_en,{seconds:true}),r.dispositivo,`${r.valor} ${r.unidad}`,discardReason(r),originOf(r)]})));
+  table(wrap,['Fecha','Orb','Valor','Motivo','Origen'],rows.map(r=>({cells:[AeriqDomain.when(r.capturada_en,{seconds:true}),r.dispositivo,`${r.valor} ${r.unidad}`,discardReason(r),originOf(r)]})));
   return box;
 }
 /**
@@ -481,7 +481,7 @@ function renderReport(rows,group,info,discarded=[]){
     block.append(el('p',thermal?'Temperatura del módulo en °C. No se aplican los umbrales de ozono.':`${stats.exceedances.length} lecturas alcanzan o superan el umbral medio de su campaña.`));
     if(stats.exceedances.length){const exceed=el('div');exceed.className='table-scroll report-exceedances';block.append(exceed);table(exceed,['Fecha del suceso','Origen','Valor','Unidad','Umbral medio','Umbral alto','Nivel'],stats.exceedances.map(r=>({cells:[AeriqDomain.when(r.capturada_en,{seconds:true}),originOf(r),r.valor,r.unidad,r.umbral_medio,r.umbral_alto,levelOf(r)]})));}
     const detail=el('div');detail.className='table-scroll';block.append(detail);
-    table(detail,['Fecha','AERIQ','Zona','Valor','Unidad','Nivel','Origen','Coordenadas'],set.map(r=>({cells:[AeriqDomain.when(r.capturada_en,{seconds:true}),r.dispositivo,r.zona,r.valor,r.unidad,thermal?'—':levelOf(r),originOf(r),r.latitud===null?'Sin ubicación':Number(r.latitud).toFixed(5)+', '+Number(r.longitud).toFixed(5)]})));
+    table(detail,['Fecha','Orb','Zona','Valor','Unidad','Nivel','Origen','Coordenadas'],set.map(r=>({cells:[AeriqDomain.when(r.capturada_en,{seconds:true}),r.dispositivo,r.zona,r.valor,r.unidad,thermal?'—':levelOf(r),originOf(r),r.latitud===null?'Sin ubicación':Number(r.latitud).toFixed(5)+', '+Number(r.longitud).toFixed(5)]})));
   }
   if(info)host.prepend(reportHeader(lastReport));
   lastReport.discarded=discarded||[];
@@ -607,7 +607,7 @@ function printReport(){
     sec.append(h('h3',{},'Evolución temporal'),tableOf(['Periodo',`Mínimo (${unit})`,`Máximo (${unit})`,`Media (${unit})`],st.series.map(x=>[AeriqDomain.when(x.date,{hour:s.group==='hour'}),x.min,x.max,x.mean.toFixed(2)])));
     if(!s.thermal){
       sec.append(h('h3',{},'Superaciones de umbral'));
-      if(st.exceedances.length)sec.append(tableOf(['Fecha','AERIQ','Origen','Valor','Umbral medio','Umbral alto','Nivel'],st.exceedances.map(r=>[AeriqDomain.when(r.capturada_en,{seconds:true}),r.dispositivo,s.simulated?'Simulado':'Real',`${r.valor} ${r.unidad}`,r.umbral_medio,r.umbral_alto,levelOf(r)]),(c,col)=>col===6?String(c):col===2&&c==='Simulado'?'sim':undefined));
+      if(st.exceedances.length)sec.append(tableOf(['Fecha','Orb','Origen','Valor','Umbral medio','Umbral alto','Nivel'],st.exceedances.map(r=>[AeriqDomain.when(r.capturada_en,{seconds:true}),r.dispositivo,s.simulated?'Simulado':'Real',`${r.valor} ${r.unidad}`,r.umbral_medio,r.umbral_alto,levelOf(r)]),(c,col)=>col===6?String(c):col===2&&c==='Simulado'?'sim':undefined));
       else sec.append(h('p',{class:'note'},'Ninguna lectura alcanza el umbral medio de su campaña en este periodo.'));
     }
     sec.append(h('h3',{},'Anexo: lecturas'));
@@ -616,11 +616,11 @@ function printReport(){
      * Descripción: Describe la operación realizada y su resultado.
      */
     const rows=s.set.slice(0,ANNEX_MAX).map(r=>[AeriqDomain.when(r.capturada_en,{seconds:true}),r.dispositivo,`${r.campana} / ${r.zona}`,`${r.valor} ${r.unidad}`,s.thermal?'—':levelOf(r),s.simulated?'Simulado':'Real']);
-    sec.append(tableOf(['Fecha','AERIQ','Campaña / zona','Valor','Nivel','Origen'],rows,(c,col)=>col===4&&['alto','moderado'].includes(c)?c:col===5&&c==='Simulado'?'sim':undefined));
+    sec.append(tableOf(['Fecha','Orb','Campaña / zona','Valor','Nivel','Origen'],rows,(c,col)=>col===4&&['alto','moderado'].includes(c)?c:col===5&&c==='Simulado'?'sim':undefined));
     if(s.set.length>ANNEX_MAX)sec.append(h('p',{class:'note'},`Se muestran las primeras ${ANNEX_MAX} de ${s.set.length} lecturas. El listado completo está en «Descargar CSV».`));
   });
   if(report.discarded?.length){const sec=h('section',{});body.append(sec);sec.append(h('h2',{},`Mediciones descartadas · ${report.discarded.length}`),h('p',{class:'note'},'Guardadas como no válidas: no se usan en ningún cálculo de este informe.'),
-    tableOf(['Fecha','AERIQ','Valor','Motivo','Origen'],report.discarded.map(r=>[AeriqDomain.when(r.capturada_en,{seconds:true}),r.dispositivo,`${r.valor} ${r.unidad}`,discardReason(r),originOf(r)])));}
+    tableOf(['Fecha','Orb','Valor','Motivo','Origen'],report.discarded.map(r=>[AeriqDomain.when(r.capturada_en,{seconds:true}),r.dispositivo,`${r.valor} ${r.unidad}`,discardReason(r),originOf(r)])));}
   body.append(h('p',{class:'footer'},'AERIQ · Código Norte. Ozono en ppb y temperatura en °C. Solo se incluyen lecturas válidas autorizadas para esta cuenta; los datos simulados se identifican como tales.'));
   /**
    * Diseño lógico: win() --> Text
@@ -823,7 +823,7 @@ document.addEventListener('click',e=>{for(const m of document.querySelectorAll('
   // El operador ve «Mi campaña» (de consulta) y «Avisos»: el resto de enlaces se ocultan por sus permisos.
   if(operator){await myCampaign();}
   else {await refresh();if(can(user,'solicitudes.gestionar'))await commercial();
-  // La flota (sección «Dispositivos AERIQ») se carga aparte; al guardar un AERIQ se refrescan los contadores.
+  // La flota (sección «Dispositivos Orb») se carga aparte; al guardar un AERIQ se refrescan los contadores.
   if(typeof initFleet==='function'&&can(user,'equipo.gestionar')){void initFleet();addEventListener('aeriq:fleet-changed',()=>void refresh());}}
   aeriqStatus(portalFeedback,'Sesión autorizada · '+(user.roleName||user.role));
   showWorkspace(location.hash.slice(1));
