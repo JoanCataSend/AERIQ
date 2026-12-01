@@ -12,7 +12,9 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.RadialGradient;
 import android.graphics.Typeface;
+import android.graphics.Shader;
 import android.provider.Settings;
 import android.view.View;
 import android.view.animation.LinearInterpolator;
@@ -52,6 +54,7 @@ public final class SplashView extends View {
 
     private final Bitmap logo;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final List<Particle> particles = new ArrayList<>();
     private final Random random = new Random(7);
@@ -156,6 +159,18 @@ public final class SplashView extends View {
         super.onDraw(canvas);
         float w = getWidth(), h = getHeight(), cx = w / 2f, cy = h * 0.44f;
         float size = Math.min(w, h) * 0.34f, density = getResources().getDisplayMetrics().density;
+        // Halo verde tenue: entra con el giro y se apaga mientras el logo frena.
+        float glowIn = Math.min(1f, Math.max(0f, (progress - 0.06f) / 0.28f));
+        float glowOut = 1f - Math.min(1f, Math.max(0f, (progress - 0.38f) / 0.38f));
+        float glowAlpha = glowIn * glowOut;
+        if (glowAlpha > 0f && logo != null) {
+            float radius = size * 0.9f;
+            glow.setShader(new RadialGradient(cx, cy, radius,
+                new int[] {0x5520b879, 0x2820b879, 0x0020b879}, new float[] {0f, 0.52f, 1f}, Shader.TileMode.CLAMP));
+            glow.setAlpha((int) (255 * glowAlpha));
+            canvas.drawCircle(cx, cy, radius, glow);
+            glow.setShader(null);
+        }
         // Partículas: salen girando (como el aire de un ventilador) y se desvanecen al alejarse.
         for (Particle p : particles) {
             float age = progress - p.born;
