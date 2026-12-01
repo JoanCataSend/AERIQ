@@ -30,7 +30,7 @@ import java.util.Random;
  * termina al instante: la app nunca se queda bloqueada en esta pantalla.
  */
 public final class SplashView extends View {
-    public static final long DURATION = 1800, STATIC_DURATION = 600;
+    public static final long DURATION = 1900, STATIC_DURATION = 600;
     /**
      * Centro de simetría del trébol dentro de aeriq_mark.png (289 × 288 px), medido girando la imagen 120° sobre
      * sí misma: (147,5; 162). No coincide con el centro de la imagen; si se gira sobre el centro de la imagen, el
@@ -40,9 +40,9 @@ public final class SplashView extends View {
     /** Direcciones de las puntas de las aspas en la imagen original (grados; 0 = derecha, 270 = arriba). */
     private static final int[] BLADE_TIPS = {270, 38, 148};
     /** Vueltas completas: un número entero hace que termine como el logo original, con un aspa hacia arriba. */
-    private static final int TURNS = 3;
-    /** Frenado fuerte (ease-out): arranca ya girando y se asienta suave, sin la espera inicial de un ease-in. */
-    private static final PathInterpolator SPIN = new PathInterpolator(0.23f, 1f, 0.32f, 1f);
+    private static final int TURNS = 2;
+    /** Aceleración corta y frenado progresivo, como un ventilador que se pone en marcha y se detiene. */
+    private static final PathInterpolator SPIN = new PathInterpolator(0.32f, 0.02f, 0.22f, 1f);
     private static final int[] PARTICLE_COLORS = {0xff0e6b5e, 0xff219c72, 0xff62d2b3, 0xff9fd9c6};
 
     private static final class Particle {
@@ -131,21 +131,19 @@ public final class SplashView extends View {
      */
     private void step() {
         rotation = angleAt(progress);
-        // Las partículas salen mientras el ventilador va rápido (el primer 45 % del tiempo), 2 por aspa cada 2 %.
-        if (progress > 0.03f && progress < 0.45f && progress - lastEmit > 0.02f) {
+        // Unas pocas partículas salen mientras el ventilador coge velocidad.
+        if (progress > 0.05f && progress < 0.42f && progress - lastEmit > 0.035f) {
             lastEmit = progress;
             for (int blade = 0; blade < 3; blade++) {
-                for (int k = 0; k < 2; k++) {
-                    Particle p = new Particle();
-                    p.angle = (float) Math.toRadians(rotation + BLADE_TIPS[blade] + 10 + random.nextInt(25));
-                    p.radius = 0.42f;
-                    p.speed = 0.55f + random.nextFloat() * 0.5f;
-                    p.spin = 2.2f + random.nextFloat() * 1.5f;
-                    p.size = 2.5f + random.nextFloat() * 4f;
-                    p.color = PARTICLE_COLORS[random.nextInt(PARTICLE_COLORS.length)];
-                    p.born = progress;
-                    particles.add(p);
-                }
+                Particle p = new Particle();
+                p.angle = (float) Math.toRadians(rotation + BLADE_TIPS[blade] + 10 + random.nextInt(25));
+                p.radius = 0.42f;
+                p.speed = 0.55f + random.nextFloat() * 0.5f;
+                p.spin = 2.2f + random.nextFloat() * 1.5f;
+                p.size = 1.8f + random.nextFloat() * 2.2f;
+                p.color = PARTICLE_COLORS[random.nextInt(PARTICLE_COLORS.length)];
+                p.born = progress;
+                particles.add(p);
             }
         }
     }
@@ -199,7 +197,7 @@ public final class SplashView extends View {
         if (finished) return;
         finished = true;
         if (animator != null) animator.cancel();
-        animate().alpha(0f).setDuration(reduced ? 0 : 220).withEndAction(() -> { if (done != null) done.run(); }).start();
+        animate().alpha(0f).setDuration(reduced ? 0 : 300).withEndAction(() -> { if (done != null) done.run(); }).start();
     }
 
     /**
