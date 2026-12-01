@@ -162,7 +162,7 @@ public final class SplashView extends View {
         // Halo verde tenue: entra con el giro y se apaga mientras el logo frena.
         float glowIn = Math.min(1f, Math.max(0f, (progress - 0.06f) / 0.28f));
         float glowOut = 1f - Math.min(1f, Math.max(0f, (progress - 0.38f) / 0.38f));
-        float glowAlpha = glowIn * glowOut;
+        float glowAlpha = reduced ? 0f : glowIn * glowOut;
         if (glowAlpha > 0f && logo != null) {
             float radius = size * 0.9f;
             glow.setShader(new RadialGradient(cx, cy, radius,
