@@ -1,5 +1,7 @@
 # Base de datos de AERIQ
 
+Esta carpeta define la estructura y los datos de AERIQ en MariaDB. Incluye la instalación inicial, una actualización para bases anteriores y datos simulados opcionales para probar campañas, dispositivos, mediciones y solicitudes.
+
 Para instalar la base hacen falta dos archivos, y sirven en cualquier ordenador o servidor (Plesk, XAMPP, MariaDB local…):
 
 | Archivo | Qué hace | ¿Obligatorio? |
@@ -67,3 +69,19 @@ Cada cuenta, salvo el admin principal, pertenece a una sola campaña (`usuarios.
 ## Cambiar la estructura
 
 Edita `1-instalar.sql`, que es la única definición de la base. Si cambias la estructura de una base que ya tiene datos que quieres conservar, escribe el `ALTER TABLE` a mano y apúntalo en el mensaje del commit.
+
+---
+
+## Autoría y copyright
+
+Proyecto académico realizado para la asignatura **Proyecto de Biometría y Medio Ambiente** del **Grado en Tecnologías Interactivas de la Universitat Politècnica de València (UPV)**.
+
+Desarrollado por:
+
+- **Joan Catalá**
+- **Matilde Calleja**
+- **Lucía Díaz**
+- **Enrique Buerbaum**
+- **Sergio García**
+
+© 2026 Joan Catalá, Matilde Calleja, Lucía Díaz, Enrique Buerbaum y Sergio García. Año de realización: 2026.

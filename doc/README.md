@@ -1,5 +1,7 @@
 # Documentación AERIQ
 
+Este índice reúne la documentación técnica y funcional del sistema: arquitectura, app Android, web, firmware, base de datos, API, despliegue, pruebas e historias de usuario. Usa los enlaces para profundizar en el componente o proceso que necesites.
+
 | Documento | Contenido |
 | --- | --- |
 | [Especificación del sprint](especificacion-sprint.md) | Texto recibido: 15 historias y 18 tareas |
@@ -25,3 +27,19 @@
 | [Histórico](historico/README.md) | Notas y esquema de versiones anteriores |
 
 La documentación vigente describe esta revisión del 3 de noviembre de 2026. El histórico puede contener nombres/rutas y funciones sustituidas; se conserva como referencia, no como instrucción de instalación.
+
+---
+
+## Autoría y copyright
+
+Proyecto académico realizado para la asignatura **Proyecto de Biometría y Medio Ambiente** del **Grado en Tecnologías Interactivas de la Universitat Politècnica de València (UPV)**.
+
+Desarrollado por:
+
+- **Joan Catalá**
+- **Matilde Calleja**
+- **Lucía Díaz**
+- **Enrique Buerbaum**
+- **Sergio García**
+
+© 2026 Joan Catalá, Matilde Calleja, Lucía Díaz, Enrique Buerbaum y Sergio García. Año de realización: 2026.
