@@ -56,8 +56,9 @@ function initAeriqMap(){
   const P=AeriqDomain.INTERPOLACION,Z=AeriqDomain.ZONA;
   // Rejilla de pantalla: se evalúa un punto cada PASO píxeles y la imagen se amplía suavizada,
   // así el borde de cada zona sigue el radio (redondo) en vez de formar cuadrados.
-  // Misma transparencia para los tres niveles (T47): ningún color «pesa» más que otro donde se juntan zonas.
-  const PASO=4,ALFA=92,RGBA={[Z.insuficiente]:[104,109,107,48],[Z.bajo]:[33,156,114,ALFA],[Z.moderado]:[238,162,45,ALFA],[Z.alto]:[227,91,93,ALFA]};
+  // Datos insuficientes: gris. Con datos suficientes se conserva el nivel de la leyenda.
+  // La rejilla resuelve los solapes antes de pintar, así cada píxel recibe un único tono translúcido.
+  const PASO=4,ALFA=82,RGBA={[Z.insuficiente]:[104,109,107,76],[Z.bajo]:[33,156,114,ALFA],[Z.moderado]:[238,162,45,ALFA],[Z.alto]:[227,91,93,ALFA]};
   const routeColor=getComputedStyle(document.documentElement).getPropertyValue('--route').trim()||'#24508f';
   let groups=[],radiusOverride=null,queried=null,baseStatus='';
   // El control del mapa sustituye al radio de la campaña solo en esta vista; no se guarda ni se envía.
@@ -151,7 +152,9 @@ function initAeriqMap(){
         ctx.imageSmoothingEnabled=true;ctx.drawImage(buffer,0,0,cols*PASO,lines*PASO);
       }
     }
-    if(baseStatus)status.textContent=baseStatus+(clipped?' Zonas recortadas por rendimiento: acerca el mapa para verlas completas.':'');
+    if(baseStatus){status.hidden=false;status.textContent=baseStatus+(clipped?' Zonas recortadas por rendimiento: acerca el mapa para verlas completas.':'');}
+    else if(clipped){status.hidden=false;status.textContent='Zonas recortadas por rendimiento: acerca el mapa para verlas completas.';}
+    else status.hidden=true;
   }
   // Ruta del AERIQ (solo «Mi organización»): sus posiciones en orden de captura, partidas cuando hay un hueco largo.
   /**
@@ -212,7 +215,7 @@ function initAeriqMap(){
       // Lista compacta: de la más reciente a la más antigua y por tandas (con 10.000 mediciones no se pintan todas).
       listRows=[...rows].sort((a,b)=>String(b.capturada_en).localeCompare(String(a.capturada_en)));listShown=0;renderList();
       if(!q('#marker-toggle').checked)map.removeLayer(pins);else pins.addTo(map);
-      baseStatus=rows.length?`${rows.length} mediciones autorizadas. Gris = datos insuficientes; sin color = sin datos.${result.truncated?' Se muestran las 10.000 más recientes.':''}`:'No hay mediciones publicadas de este origen. Las áreas permanecen sin datos.';status.textContent=baseStatus;
+      baseStatus=rows.length?(result.truncated?'Se muestran las 10.000 mediciones más recientes.':''):'No hay mediciones publicadas de este origen. Las áreas permanecen sin datos.';status.textContent=baseStatus;status.hidden=rows.length>0&&!result.truncated;
       if(rows.length){if(!hasFit){map.fitBounds(L.latLngBounds(rows.map(r=>[r.latitud,r.longitud])),{maxZoom:18});hasFit=true;}drawZones();const previous=rows.find(r=>r.id===previousId);if(previous)choose(previous,false);}
       drawRoute();
       // La consulta de un punto se mantiene tras recargar los datos.
