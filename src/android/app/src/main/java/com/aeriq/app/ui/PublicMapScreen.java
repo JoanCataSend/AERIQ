@@ -15,6 +15,7 @@ import android.graphics.Point;
 import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.Drawable;
 import android.location.Location;
 import android.os.Handler;
 import android.os.Looper;
@@ -137,14 +138,14 @@ public final class PublicMapScreen {
              * Diseño lógico: (ScrollEvent event) → onScroll() → boolean; según doc/android_design.md.
              * Descripción: Describe la operación realizada y su resultado.
              */
-            @Override public boolean onScroll(ScrollEvent event) { refreshZones(); return false; }
+            @Override public boolean onScroll(ScrollEvent event) { draw(); return false; }
             /**
              * Diseño lógico: (ZoomEvent event) → onZoom() → boolean; según doc/android_design.md.
              * Descripción: Describe la operación realizada y su resultado.
              */
-            @Override public boolean onZoom(ZoomEvent event) { refreshZones(); return false; }
+            @Override public boolean onZoom(ZoomEvent event) { draw(); return false; }
         }, 150));
-        map.addOnFirstLayoutListener((view, left, top, right, bottom) -> refreshZones());
+        map.addOnFirstLayoutListener((view, left, top, right, bottom) -> draw());
 
         // Buscador (cualquier ciudad, pueblo o dirección del mundo)
         LinearLayout searchBar = ui.row();
@@ -726,26 +727,110 @@ public final class PublicMapScreen {
         }));
         if (zones.isChecked()) map.getOverlays().add(zoneOverlay);
         refreshZones();
-        // Un punto por posición: la lectura más reciente de cada sitio, la misma con la que se pinta la zona (T46).
-        if (markers.isChecked()) for (List<Reading> group : groups) for (Reading reading : group) {
-            Marker marker = new Marker(map);
-            marker.setPosition(reading.position());
-            marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER);
-            GradientDrawable icon = new GradientDrawable();
-            icon.setShape(GradientDrawable.OVAL);
-            icon.setColor(reading.color(reading.value));
-            icon.setStroke(ui.dp(3), Color.WHITE);
-            icon.setSize(ui.dp(18), ui.dp(18));
-            marker.setIcon(icon);
-            marker.setOnMarkerClickListener((selected, view) -> {
-                showZone(reading.zone, null, reading.position());
-                setExpanded(true);
-                return true;
-            });
-            map.getOverlays().add(marker);
-        }
+        // Las muestras cercanas se agrupan para que una chincheta no tape las demás.
+        if (markers.isChecked()) drawSampleMarkers();
         if (locationMarker != null) map.getOverlays().add(locationMarker);
         map.invalidate();
+    }
+
+    /** Agrupa las muestras que se pisan en pantalla; al tocar un grupo, acerca el mapa para separarlas. */
+    private void drawSampleMarkers() {
+        Projection projection = map.getProjection();
+        int spacing = ui.dp(22);
+        HashMap<Long, ArrayList<SampleCluster>> buckets = new HashMap<>();
+        ArrayList<SampleCluster> clusters = new ArrayList<>();
+        Point screen = new Point();
+        for (List<Reading> group : groups) for (Reading reading : group) {
+            projection.toPixels(reading.position(), screen);
+            int x = screen.x, y = screen.y, bx = Math.floorDiv(x, spacing), by = Math.floorDiv(y, spacing);
+            SampleCluster found = null;
+            for (int dx = -1; dx <= 1 && found == null; dx++) for (int dy = -1; dy <= 1 && found == null; dy++) {
+                ArrayList<SampleCluster> candidates = buckets.get(clusterBucket(bx + dx, by + dy));
+                if (candidates == null) continue;
+                for (SampleCluster candidate : candidates) {
+                    int ddx = x - candidate.anchorX, ddy = y - candidate.anchorY;
+                    if (ddx * ddx + ddy * ddy < spacing * spacing) { found = candidate; break; }
+                }
+            }
+            if (found == null) {
+                found = new SampleCluster(x, y);
+                clusters.add(found);
+                long key = clusterBucket(bx, by);
+                if (!buckets.containsKey(key)) buckets.put(key, new ArrayList<>());
+                buckets.get(key).add(found);
+            }
+            found.add(reading, x, y);
+        }
+        for (SampleCluster cluster : clusters) {
+            IGeoPoint projected = projection.fromPixels((int) Math.round(cluster.centerX()), (int) Math.round(cluster.centerY()));
+            GeoPoint displayPoint = new GeoPoint(projected.getLatitude(), projected.getLongitude());
+            Marker marker = new Marker(map);
+            marker.setPosition(displayPoint);
+            marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER);
+            if (cluster.readings.size() > 1) {
+                marker.setIcon(new SampleCountDrawable(cluster.readings.size(), ui.dp(34)));
+                marker.setTitle(cluster.readings.size() + " muestras cercanas. Toca para acercar el mapa.");
+                marker.setOnMarkerClickListener((selected, view) -> {
+                    double zoom = map.getZoomLevelDouble();
+                    if (zoom < 19.5) {
+                        map.getController().animateTo(displayPoint);
+                        map.getController().setZoom(Math.min(20.0, zoom + 2.0));
+                    } else {
+                        Reading reading = cluster.readings.get(0);
+                        showZone(reading.zone, null, reading.position());
+                        setExpanded(true);
+                    }
+                    return true;
+                });
+            } else {
+                Reading reading = cluster.readings.get(0);
+                GradientDrawable icon = new GradientDrawable();
+                icon.setShape(GradientDrawable.OVAL);
+                icon.setColor(reading.color(reading.value));
+                icon.setStroke(ui.dp(3), Color.WHITE);
+                icon.setSize(ui.dp(18), ui.dp(18));
+                marker.setIcon(icon);
+                marker.setOnMarkerClickListener((selected, view) -> {
+                    showZone(reading.zone, null, reading.position());
+                    setExpanded(true);
+                    return true;
+                });
+            }
+            map.getOverlays().add(marker);
+        }
+    }
+
+    private static long clusterBucket(int x, int y) { return ((long) x << 32) ^ (y & 0xffffffffL); }
+
+    private static final class SampleCluster {
+        final int anchorX, anchorY;
+        final ArrayList<Reading> readings = new ArrayList<>();
+        double sumX, sumY;
+        SampleCluster(int x, int y) { anchorX = x; anchorY = y; }
+        void add(Reading reading, int x, int y) { readings.add(reading); sumX += x; sumY += y; }
+        double centerX() { return sumX / readings.size(); }
+        double centerY() { return sumY / readings.size(); }
+    }
+
+    private static final class SampleCountDrawable extends Drawable {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final int size;
+        private final String count;
+        SampleCountDrawable(int count, int size) { this.count = count > 99 ? "99+" : String.valueOf(count); this.size = size; }
+        @Override public void draw(Canvas canvas) {
+            Rect bounds = getBounds();
+            float cx = bounds.exactCenterX(), cy = bounds.exactCenterY(), radius = Math.min(bounds.width(), bounds.height()) * .48f;
+            paint.setColor(0xff208e69); paint.setStyle(Paint.Style.FILL); canvas.drawCircle(cx, cy, radius, paint);
+            paint.setColor(Color.WHITE); paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(Math.max(2, size * .09f)); canvas.drawCircle(cx, cy, radius, paint);
+            paint.setStyle(Paint.Style.FILL); paint.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+            paint.setTextAlign(Paint.Align.CENTER); paint.setTextSize(size * (count.length() > 2 ? .31f : .38f));
+            canvas.drawText(count, cx, cy - (paint.ascent() + paint.descent()) / 2, paint);
+        }
+        @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }
+        @Override public void setColorFilter(android.graphics.ColorFilter filter) { paint.setColorFilter(filter); }
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+        @Override public int getIntrinsicWidth() { return size; }
+        @Override public int getIntrinsicHeight() { return size; }
     }
 
     /**
