@@ -39,7 +39,7 @@ httpdocs/
 
 ## Base de datos
 
-Se instala con dos archivos de [src/database](src/database/README.md): `1-instalar.sql` (obligatorio) y `2-simulacion.sql` (datos de prueba, opcional). Se importan desde phpMyAdmin en la base que tengas seleccionada, sea cual sea su nombre. Tiene 26 tablas y cuatro vistas. El diseño y sus decisiones están en [Modelo de datos](doc/base-de-datos.md).
+Se instala con dos archivos de [src/database](src/database/README.md): `1-instalar.sql` (obligatorio) y `2-simulacion.sql` (datos de prueba, opcional). Se importan desde phpMyAdmin en la base que tengas seleccionada, sea cual sea su nombre. Tiene 29 tablas y cuatro vistas. El diseño y sus decisiones están en [Modelo de datos](doc/base-de-datos.md).
 
 Para llevar una base con datos reales a otro ordenador, usa **Exportar** e **Importar** de phpMyAdmin (ver el [README de datos](src/database/README.md)).
 

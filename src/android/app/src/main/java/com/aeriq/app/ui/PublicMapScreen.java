@@ -68,9 +68,14 @@ public final class PublicMapScreen {
     private static final int ZONE_STEP_DP = 4;
     /**
      * Color ARGB de cada estado de PublicReadings.raster: sin datos, insuficiente, bajo, moderado y alto.
-     * Los tres niveles con la misma transparencia (T47), igual que la web.
+     * Los niveles usan los mismos tonos de Quality que la leyenda, con transparencia para leer el mapa base.
      */
-    private static final int[] ZONE_COLORS = {0x00000000, 0x30686d6b, 0x5c219c72, 0x5ceea22d, 0x5ce35b5d};
+    private static final int[] ZONE_COLORS = {
+        0x00000000, 0x50686d6b,
+        (0x78 << 24) | (Quality.LOW & 0x00ffffff),
+        (0x78 << 24) | (Quality.MEDIUM & 0x00ffffff),
+        (0x78 << 24) | (Quality.HIGH & 0x00ffffff)
+    };
     /** T54: celdas de margen fuera de la vista, para que el difuminado no se corte en el borde del mapa. */
     private static final int ZONE_MARGIN = 4;
     /** T53: distancia (m) a partir de la cual dos mediciones se cuentan como lugares distintos. */
@@ -124,6 +129,8 @@ public final class PublicMapScreen {
         frame.setBackgroundColor(SOFT);
         map = new MapView(activity);
         map.setTileSource(TileSourceFactory.MAPNIK);
+        // Atenúa el estilo Mapnik para acercarlo al Positron claro de la web sin apagar las capas de datos.
+        map.getOverlayManager().getTilesOverlay().setColorFilter(lightMapFilter());
         map.setMultiTouchControls(true);
         map.getZoomController().setVisibility(org.osmdroid.views.CustomZoomButtonsController.Visibility.NEVER);
         map.setTilesScaledToDpi(true);
@@ -240,8 +247,7 @@ public final class PublicMapScreen {
         campaignRadius = ui.toggle(true);
         dark.setOnCheckedChangeListener((button, checked) -> {
             map.getOverlayManager().getTilesOverlay().setColorFilter(checked
-                ? new ColorMatrixColorFilter(new float[]{-.65f,0,0,0,175, 0,-.65f,0,0,185, 0,0,-.65f,0,183, 0,0,0,1,0})
-                : null);
+                ? darkMapFilter() : lightMapFilter());
             map.invalidate();
         });
         zones.setOnCheckedChangeListener((button, checked) -> draw());
@@ -917,6 +923,21 @@ public final class PublicMapScreen {
     }
 
     private static long clusterBucket(int x, int y) { return ((long) x << 32) ^ (y & 0xffffffffL); }
+
+    /** Convierte las teselas base a grises claros sin alterar las capas de datos del mapa. */
+    private static ColorMatrixColorFilter lightMapFilter() {
+        return new ColorMatrixColorFilter(new float[]{
+            .096f,.322f,.032f,0,125, .096f,.322f,.032f,0,125,
+            .096f,.322f,.032f,0,125, 0,0,0,1,0
+        });
+    }
+
+    /** Aplica el tema oscuro solo a las teselas base. */
+    private static ColorMatrixColorFilter darkMapFilter() {
+        return new ColorMatrixColorFilter(new float[]{
+            -.65f,0,0,0,175, 0,-.65f,0,0,185, 0,0,-.65f,0,183, 0,0,0,1,0
+        });
+    }
 
     private static final class SampleCluster {
         final int anchorX, anchorY;
