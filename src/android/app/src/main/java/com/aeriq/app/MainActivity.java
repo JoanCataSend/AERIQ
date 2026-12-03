@@ -365,12 +365,22 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
      * Descripción: Procesa show navigation y devuelve el resultado correspondiente..
      */
     private void showNavigation() {
-        // La segunda pestaña depende de los permisos: quien mide ve «Mi sensor»; quien gestiona, «Panel».
+        // La segunda pestaña depende de los permisos: quien mide ve «Mi Orb»; quien gestiona, «Panel».
+        // Sin cuenta no hay segunda pestaña (T55): solo el mapa público, Aprende y Cuenta (para entrar).
         boolean manager = auth.user != null && !auth.user.collects() && auth.user.manages();
-        Screen[] routes = {Screen.MAP, manager ? Screen.PANEL : Screen.SENSOR, Screen.LEARN, Screen.ACCOUNT};
-        String[] labels = {"Mapa", manager ? "Panel" : "Mi Orb", "Aprende", "Cuenta"};
-        int[] icons = {R.drawable.figma_nav_map, manager ? R.drawable.ic_sliders : R.drawable.figma_nav_chip,
-            R.drawable.figma_nav_book, R.drawable.figma_nav_user};
+        Screen[] routes;
+        String[] labels;
+        int[] icons;
+        if (auth.user == null) {
+            routes = new Screen[]{Screen.MAP, Screen.LEARN, Screen.ACCOUNT};
+            labels = new String[]{"Mapa", "Aprende", "Cuenta"};
+            icons = new int[]{R.drawable.figma_nav_map, R.drawable.figma_nav_book, R.drawable.figma_nav_user};
+        } else {
+            routes = new Screen[]{Screen.MAP, manager ? Screen.PANEL : Screen.SENSOR, Screen.LEARN, Screen.ACCOUNT};
+            labels = new String[]{"Mapa", manager ? "Panel" : "Mi Orb", "Aprende", "Cuenta"};
+            icons = new int[]{R.drawable.figma_nav_map, manager ? R.drawable.ic_sliders : R.drawable.figma_nav_chip,
+                R.drawable.figma_nav_book, R.drawable.figma_nav_user};
+        }
         Screen active = current;
         if (EnumSet.of(Screen.LINK, Screen.CONFIG, Screen.HISTORY).contains(current)) active = Screen.SENSOR;
         if (current == Screen.COMPARE) active = Screen.MAP;
@@ -1453,10 +1463,11 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         steps.add(new SpotlightTour.Step("tour:search", "Busca cualquier sitio",
             "Escribe una ciudad o una dirección para ver cómo está el ozono en esa zona."));
         steps.add(new SpotlightTour.Step("tour:legend", "Qué significan los colores",
-            "Cada punto es una medición. Verde es ozono bajo, naranja moderado y rojo alto. En gris hay pocas mediciones "
-                + "para dar un nivel, y sin color no hay datos (no significa aire limpio)."));
+            "El color difuminado de cada zona es el ozono estimado: verde bajo, naranja moderado y rojo alto. En gris hay "
+                + "pocas mediciones para dar un nivel, y sin color no hay datos (no significa aire limpio)."));
         steps.add(new SpotlightTour.Step("tour:layers", "Capas del mapa",
-            "Elige el periodo (últimas 24 h, 7 días o todo) y qué ver: zonas, puntos o el radio de cada zona."));
+            "Elige el periodo (últimas 24 h, 7 días o todo) y qué ver. «Zonas con mediciones» marca dónde hay datos aunque "
+                + "estés lejos; los puntos de medición se activan aquí."));
         steps.add(new SpotlightTour.Step("tour:locate", "Tu ubicación",
             "Centra el mapa donde estás. La app te pedirá permiso de ubicación solo cuando toques este botón."));
         steps.add(new SpotlightTour.Step("tour:tab:" + Screen.SENSOR.name(), "Tu Orb",

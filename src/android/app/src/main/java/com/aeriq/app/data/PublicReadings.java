@@ -473,6 +473,131 @@ public final class PublicReadings {
             + " Sin datos no significa aire limpio."};
     }
 
+    /** T53: un lugar con mediciones, para marcar dónde hay datos aunque la vista esté lejos. */
+    public static final class Place {
+        public final double latitude, longitude, south, north, west, east;
+        public final int count;
+        public final String name;
+
+        Place(double latitude, double longitude, double south, double north, double west, double east, int count, String name) {
+            this.latitude = latitude;
+            this.longitude = longitude;
+            this.south = south;
+            this.north = north;
+            this.west = west;
+            this.east = east;
+            this.count = count;
+            this.name = name;
+        }
+    }
+
+    /**
+     * Zonas con mediciones (T53), igual que AeriqDomain.coverage en la web: agrupa las mediciones en lugares
+     * separados por más de join metros. Cada lugar lleva su centro (media de las posiciones), sus límites, el
+     * número de mediciones y el nombre de zona más repetido. De más a menos mediciones.
+     */
+    /**
+     * Diseño lógico: rows: [ Reading ], join: R --> coverage() --> [ Place ]
+     * Descripción: Agrupa las mediciones por cercanía y devuelve un resumen de cada lugar con datos.
+     */
+    public static List<Place> coverage(List<Reading> rows, double join) {
+        final class Acc {
+            double lat, lon, sumLat, sumLon, south, north, west, east;
+            int count;
+            final Map<String, Integer> names = new HashMap<>();
+        }
+        List<Acc> places = new ArrayList<>();
+        for (Reading reading : rows) {
+            if (!isFinite(reading.latitude) || !isFinite(reading.longitude)) continue;
+            Acc place = null;
+            for (Acc candidate : places) {
+                if (distance(candidate.lat, candidate.lon, reading.latitude, reading.longitude) <= join) { place = candidate; break; }
+            }
+            if (place == null) {
+                place = new Acc();
+                place.south = place.north = reading.latitude;
+                place.west = place.east = reading.longitude;
+                places.add(place);
+            }
+            place.count++;
+            place.sumLat += reading.latitude;
+            place.sumLon += reading.longitude;
+            place.lat = place.sumLat / place.count;
+            place.lon = place.sumLon / place.count;
+            place.south = Math.min(place.south, reading.latitude);
+            place.north = Math.max(place.north, reading.latitude);
+            place.west = Math.min(place.west, reading.longitude);
+            place.east = Math.max(place.east, reading.longitude);
+            String name = reading.zone == null ? "" : reading.zone.trim();
+            if (!name.isEmpty()) place.names.merge(name, 1, Integer::sum);
+        }
+        List<Place> out = new ArrayList<>();
+        for (Acc place : places) {
+            String name = "Zona con mediciones";
+            int best = 0;
+            for (Map.Entry<String, Integer> entry : place.names.entrySet()) {
+                if (entry.getValue() > best || (entry.getValue() == best && entry.getKey().compareTo(name) < 0)) {
+                    best = entry.getValue();
+                    name = entry.getKey();
+                }
+            }
+            out.add(new Place(place.lat, place.lon, place.south, place.north, place.west, place.east, place.count, name));
+        }
+        out.sort((a, b) -> b.count - a.count);
+        return out;
+    }
+
+    /**
+     * Difumina la imagen de las zonas (T54) para que no tengan bordes duros: dos pasadas de media móvil en horizontal
+     * y en vertical (casi una gaussiana) sobre los colores premultiplicados, así el borde se desvanece hacia
+     * transparente sin oscurecerse. Fuera de la imagen cuenta como transparente. Devuelve una imagen nueva.
+     */
+    /**
+     * Diseño lógico: argb: [ Z ], width: Z, height: Z, radius: Z --> soften() --> [ Z ]
+     * Descripción: Difumina una imagen ARGB con un radio en píxeles y devuelve el resultado.
+     */
+    public static int[] soften(int[] argb, int width, int height, int radius) {
+        int n = width * height;
+        if (radius <= 0 || width <= 0 || height <= 0 || argb.length < n) return argb.clone();
+        float[][] channels = new float[4][n];
+        for (int k = 0; k < n; k++) {
+            int c = argb[k];
+            float alpha = (c >>> 24) / 255f;
+            channels[0][k] = alpha;
+            channels[1][k] = ((c >> 16) & 255) * alpha;
+            channels[2][k] = ((c >> 8) & 255) * alpha;
+            channels[3][k] = (c & 255) * alpha;
+        }
+        float[] line = new float[Math.max(width, height)];
+        for (int pass = 0; pass < 2; pass++) for (float[] channel : channels) {
+            for (int y = 0; y < height; y++) boxBlur(channel, y * width, 1, width, radius, line);
+            for (int x = 0; x < width; x++) boxBlur(channel, x, width, height, radius, line);
+        }
+        int[] out = new int[n];
+        for (int k = 0; k < n; k++) {
+            float alpha = channels[0][k];
+            if (alpha < .5f / 255f) continue;
+            int r = Math.min(255, Math.round(channels[1][k] / alpha));
+            int g = Math.min(255, Math.round(channels[2][k] / alpha));
+            int b = Math.min(255, Math.round(channels[3][k] / alpha));
+            out[k] = Math.min(255, Math.round(alpha * 255)) << 24 | r << 16 | g << 8 | b;
+        }
+        return out;
+    }
+
+    /** Media móvil de 2·radius+1 valores sobre una fila o columna (start, stride, length) de data. */
+    private static void boxBlur(float[] data, int start, int stride, int length, int radius, float[] line) {
+        for (int i = 0; i < length; i++) line[i] = data[start + i * stride];
+        float window = 0, size = 2 * radius + 1;
+        for (int i = 0; i <= radius && i < length; i++) window += line[i];
+        for (int i = 0; i < length; i++) {
+            data[start + i * stride] = window / size;
+            int enter = i + radius + 1, leave = i - radius;
+            if (enter < length) window += line[enter];
+            if (leave >= 0) window -= line[leave];
+        }
+    }
+
     /**
      * Diseño lógico: value: R --> isFinite() --> B
      * Descripción: Procesa is finite y devuelve el resultado correspondiente.

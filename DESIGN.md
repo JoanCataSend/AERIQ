@@ -1,6 +1,6 @@
 ---
 name: AERIQ
-description: Ozono a pie de calle, medido con el Orb y publicado en un mapa abierto.
+description: Mide en cualquier lugar con el Orb, un sensor que cabe en un llavero.
 colors:
   brand: "#0e6b5e"
   brand-hover: "#0a594e"
@@ -277,7 +277,7 @@ Cajas blancas al 97 % sin borde, radio 14 px y sombra flotante sobre el mapa Lea
 Portátil y móvil Android dibujados en CSS que enmarcan recortes de las maquetas protegidas del mapa, con capas HTML encima que actualizan la interfaz. El móvil se superpone abajo a la derecha del portátil. Firma de la portada; no se reutiliza como decoración en otras páginas.
 
 ### Despiece del Orb
-La única animación autorada: un despiece axial sincronizado con el scroll (170 % del alto de pantalla). El Orb cerrado se abre: la tapa sube, la carcasa inferior baja y las cinco piezas reales salen de dentro y suben en línea recta por el mismo eje hasta su nivel, escalonadas y en el orden de montaje (LED RGB, tira de LEDs, SparkFun, sensor, batería), con curva ease-in-out. Después, una a una, aparecen su etiqueta (alternando izquierda y derecha), su línea guía y su número en verde de marca; con el LED RGB se enciende el logotipo. Escenario cuadrado de 680 px como máximo. Respeta `prefers-reduced-motion`. En móvil la columna es la misma y la etiqueta activa va bajo la imagen.
+La única animación autorada: una vista explosionada 3D sincronizada con el scroll (`orb-explode.js`, GSAP + ScrollTrigger, unos 1200 px de recorrido con la sección fijada). El Orb cerrado empieza centrado; al bajar se abre la tapa, la carcasa baja y las piezas reales salen de dentro mientras la escena (CSS 3D, con perspectiva) se inclina y gira a una vista de tres cuartos. Orden de montaje de arriba abajo: tapa, SparkFun, batería, sensor (en el fondo, sobre la rejilla) y carcasa. Cada pieza recibe su etiqueta 01–05 en una columna a la derecha, con una línea fina que se dibuja hasta un punto de anclaje; las etiquetas siguen a su pieza y nunca se solapan. Pasar el cursor, tocar o enfocar una pieza la aísla (las demás se atenúan y desenfocan, las vecinas se separan con un muelle; la línea y el número pasan a verde de marca). Un tirón de scroll separa algo más las piezas y vuelven con un muelle. En móvil, la escena ocupa el ancho y una leyenda bajo ella muestra la pieza actual, con cinco puntos para elegirla. Con `prefers-reduced-motion` o sin GSAP, el Orb se muestra abierto y quieto; sin JS, una columna de piezas con sus textos.
 
 ## Do's and Don'ts
 

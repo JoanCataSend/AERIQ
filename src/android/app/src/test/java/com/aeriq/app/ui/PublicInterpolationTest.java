@@ -520,4 +520,45 @@ public final class PublicInterpolationTest {
         assertTrue("la zona común muestra un valor intermedio", medium);
         assertTrue(low && high);
     }
+
+    /** T53: lugares separados por más de 1 km son zonas distintas; los mismos casos que aeriq-domain.test.js. */
+    @Test public void coverageGroupsReadingsByPlace() {
+        List<Reading> rows = Arrays.asList(
+            new Reading("1", "c", "Campus UPV", 38.9966, -0.1660, 40, "ppb", "d", false, 30, 60, 100),
+            new Reading("2", "c", "Campus UPV", 38.9970, -0.1655, 40, "ppb", "d", false, 30, 60, 100),
+            new Reading("3", "c", "Playa", 38.9975, -0.1650, 40, "ppb", "d", false, 30, 60, 100),
+            new Reading("4", "c", "Valencia", 39.4699, -0.3763, 40, "ppb", "d", false, 30, 60, 100),
+            new Reading("5", "c", "Sin posición", Double.NaN, Double.NaN, 40, "ppb", "d", false, 30, 60, 100));
+        List<PublicReadings.Place> places = PublicReadings.coverage(rows, 1000);
+        assertEquals(2, places.size());
+        assertEquals(3, places.get(0).count);
+        assertEquals("Campus UPV", places.get(0).name);
+        assertEquals("Valencia", places.get(1).name);
+        assertEquals((38.9966 + 38.9970 + 38.9975) / 3, places.get(0).latitude, 1e-9);
+        assertTrue(places.get(0).south <= 38.9966 && places.get(0).north >= 38.9975);
+        assertTrue(places.get(0).west <= -0.1660 && places.get(0).east >= -0.1650);
+        assertTrue(PublicReadings.coverage(Collections.<Reading>emptyList(), 1000).isEmpty());
+        assertEquals("Zona con mediciones", PublicReadings.coverage(Collections.singletonList(
+            new Reading("6", "c", " ", 38.99, -0.16, 40, "ppb", "d", false, 30, 60, 100)), 1000).get(0).name);
+    }
+
+    /** T54: el difuminado suaviza el borde hacia transparente sin cambiar el color ni oscurecerlo. */
+    @Test public void softenFadesEdgesWithoutDarkening() {
+        int size = 11, green = 0x5c219c72;
+        int[] image = new int[size * size];
+        for (int y = 3; y < 8; y++) for (int x = 3; x < 8; x++) image[y * size + x] = green;
+        int[] soft = PublicReadings.soften(image, size, size, 1);
+        int centre = soft[5 * size + 5], edge = soft[5 * size + 3], outside = soft[5 * size + 1], far = soft[0];
+        assertEquals(green >>> 24, centre >>> 24);
+        assertTrue("el borde pierde opacidad", (edge >>> 24) < (green >>> 24));
+        assertTrue("fuera del borde aparece un halo", (outside >>> 24) > 0);
+        assertEquals("lejos sigue transparente", 0, far);
+        for (int c : soft) {
+            if ((c >>> 24) == 0) continue;
+            assertEquals(0x21, (c >> 16) & 255, 2);
+            assertEquals(0x9c, (c >> 8) & 255, 2);
+            assertEquals(0x72, c & 255, 2);
+        }
+        assertArrayEquals(image, PublicReadings.soften(image, size, size, 0));
+    }
 }

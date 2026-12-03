@@ -40,11 +40,12 @@
   </div>
 </header>
 
-<main class="map-page">
+<!-- T55: sin sesión (is-guest) solo se ve el mapa con mediciones reales; la barra lateral aparece al confirmar una cuenta (public-map.js). -->
+<main class="map-page is-guest">
   <aside class="map-sidebar" aria-label="Opciones del mapa">
     <div>
       <h1>Mapa de ozono</h1>
-      <p class="intro">Toca un punto para ver su valor, hora y origen.</p>
+      <p class="intro">Toca el mapa para ver el valor estimado de una zona.</p>
     </div>
 
     <section class="side-group" aria-labelledby="g-datos">
@@ -55,13 +56,17 @@
         <button data-source="mine" type="button">Mi organización</button>
       </div>
       <label class="check"><input id="simulated-toggle" type="checkbox">Ver mediciones simuladas</label>
+      <!-- T53: marca dónde hay mediciones aunque la vista esté lejos; sin cuenta (public-map.js). -->
+      <label class="check"><input id="coverage-toggle" type="checkbox" aria-describedby="coverage-note">Zonas con mediciones</label>
+      <p class="help" id="coverage-note">Marca en el mapa los lugares que tienen datos en el periodo elegido. Pulsa uno para ir.</p>
+      <ul class="coverage-list" id="coverage-list" aria-label="Lugares con mediciones" hidden></ul>
     </section>
 
     <section class="side-group" aria-labelledby="g-capas">
       <h2 id="g-capas">Capas</h2>
       <div class="map-layer-options" id="map-layer-options">
         <label class="check"><input checked id="heat-toggle" type="checkbox">Zonas estimadas (interpolación)</label>
-        <label class="check"><input checked id="marker-toggle" type="checkbox">Puntos de medición</label>
+        <label class="check"><input id="marker-toggle" type="checkbox">Puntos de medición</label>
       </div>
       <!-- Solo con «Mi organización»: el mapa público no lleva el AERIQ de cada medición (public-map.js). -->
       <div class="route-control" id="route-control" hidden>
@@ -77,7 +82,7 @@
         <p class="help" id="radius-note">Se aplica el radio configurado en cada campaña.</p>
         <button class="radius-reset" hidden id="radius-reset" type="button">Usar el radio de cada campaña</button>
       </div>
-      <details class="map-help"><summary>¿Cómo se colorean las zonas?</summary><p class="help">Cada medición alcanza un círculo del radio elegido (20 a 50 m). Una zona solo se colorea donde se juntan al menos tres posiciones medidas. Gris: hay mediciones cerca, pero no bastan. Sin color: sin datos, no aire limpio. Pulsa el mapa para consultar un punto.</p></details>
+      <details class="map-help"><summary>¿Cómo se colorean las zonas?</summary><p class="help">Cada medición alcanza un círculo del radio elegido (20 a 50 m). Una zona solo se colorea donde se juntan al menos tres posiciones medidas, y su borde se difumina. Gris: hay mediciones cerca, pero no bastan. Sin color: sin datos, no aire limpio. Pulsa el mapa para consultar un punto; los puntos de medición se activan en «Capas».</p></details>
     </section>
 
     <section class="side-group sensor-directory" aria-labelledby="g-lista" id="sensor-directory" hidden>
@@ -102,6 +107,7 @@
     <div class="map-visual">
       <div aria-label="Mapa de calles del campus UPV de Gandia y su entorno" class="real-gandia-map" id="real-gandia-map" role="application"></div>
       <div class="map-float map-loading" id="map-loading" role="status">Preparando el mapa…</div>
+      <div class="map-float map-coverage-hint" id="coverage-hint" hidden><span id="coverage-hint-text"></span><button class="btn btn-primary btn-sm" id="coverage-hint-action" type="button"></button></div>
       <div class="map-float" id="map-info" hidden aria-live="polite"></div>
       <div class="map-float map-zoom"><button aria-label="Acercar el mapa" id="zoomin-map" type="button"><svg aria-hidden="true"><use href="#i-plus"/></svg></button><button aria-label="Alejar el mapa" id="zoomout-map" type="button"><svg aria-hidden="true"><use href="#i-minus"/></svg></button></div>
       <div class="map-float map-legend">
@@ -111,6 +117,7 @@
         <ul class="legend-states">
           <li><span aria-hidden="true" class="legend-swatch legend-partial"></span>Datos insuficientes</li>
           <li><span aria-hidden="true" class="legend-swatch legend-empty"></span>Sin color: sin datos</li>
+          <li hidden id="legend-coverage"><span aria-hidden="true" class="legend-swatch legend-coverage"></span>Lugar con mediciones</li>
           <li hidden id="legend-route"><span aria-hidden="true" class="legend-swatch legend-route"></span>Ruta del AERIQ</li>
         </ul>
         <p>Umbrales fijados por cada campaña, no oficiales. Prototipo: no sustituye a las estaciones de vigilancia.</p>

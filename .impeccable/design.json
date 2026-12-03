@@ -51,7 +51,7 @@
       { "name": "ease-out", "value": "cubic-bezier(.16,1,.3,1)", "purpose": "Desplazamiento del icono de botones y chevrons, aviso." },
       { "name": "state", "value": "0.2s", "purpose": "Cambios de color, borde y fondo en hover." },
       { "name": "press", "value": "scale(.98)", "purpose": "Botón pulsado." },
-      { "name": "explode", "value": "scroll-driven (product-explode.js)", "purpose": "Despiece del Orb, única animación autorada; respeta prefers-reduced-motion." }
+      { "name": "explode", "value": "scroll-driven 3D (orb-explode.js, GSAP ScrollTrigger)", "purpose": "Despiece del Orb, única animación autorada; respeta prefers-reduced-motion." }
     ],
     "breakpoints": [
       { "name": "wide", "value": "1050px" },

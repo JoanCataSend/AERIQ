@@ -70,6 +70,10 @@ public final class PublicMapScreen {
      * Los tres niveles con la misma transparencia (T47), igual que la web.
      */
     private static final int[] ZONE_COLORS = {0x00000000, 0x30686d6b, 0x5c219c72, 0x5ceea22d, 0x5ce35b5d};
+    /** T54: celdas de margen fuera de la vista, para que el difuminado no se corte en el borde del mapa. */
+    private static final int ZONE_MARGIN = 4;
+    /** T53: distancia (m) a partir de la cual dos mediciones se cuentan como lugares distintos. */
+    private static final double PLACE_JOIN_METERS = 1000;
     private final ZoneOverlay zoneOverlay = new ZoneOverlay();
     private final MainActivity activity;
     private final Views ui;
@@ -81,7 +85,8 @@ public final class PublicMapScreen {
     private final LinearLayout suggestions;
     private final LinearLayout warning;
     private final TextView warningText;
-    private final Switch markers, zones, dark, campaignRadius;
+    private final Switch markers, zones, dark, campaignRadius, coverage;
+    private final TextView coverageHint;
     private final SeekBar radiusSeek;
     private final TextView radiusValue, radiusLabel, legend;
     // Ficha inferior
@@ -104,7 +109,7 @@ public final class PublicMapScreen {
     private GeoPoint here;
     private String placeLabel = "";
     private int placeRequest, warningLevel;
-    private boolean autoLocated;
+    private boolean autoLocated, loaded;
     private Runnable pendingSearch;
     public PublicMapScreen(MainActivity activity, Views ui, FrameLayout stage, ExecutorService worker) {
         this.activity = activity;
@@ -198,6 +203,9 @@ public final class PublicMapScreen {
         controls.addView(locateButton);
         View layersButton = control(R.drawable.ic_layers, "Capas del mapa", this::showLayers);
         layersButton.setTag("tour:layers");
+        // T55: sin cuenta solo se ve el mapa con las mediciones reales; las capas son para quien tiene cuenta.
+        // El aviso de vista vacía sigue llevando a las zonas con mediciones.
+        if (!activity.signedIn()) layersButton.setVisibility(View.GONE);
         controls.addView(layersButton);
         controls.addView(control(R.drawable.ic_refresh, "Actualizar mediciones", this::load));
 
@@ -224,7 +232,9 @@ public final class PublicMapScreen {
         // ---------- Capas ----------
         // Los controles se crean una vez (conservan su estado) y se muestran en una hoja de la app.
         zones = ui.toggle(true);
-        markers = ui.toggle(true);
+        // T54: los puntos no salen al abrir el mapa; se activan en Capas.
+        markers = ui.toggle(false);
+        coverage = ui.toggle(false);
         dark = ui.toggle(false);
         campaignRadius = ui.toggle(true);
         dark.setOnCheckedChangeListener((button, checked) -> {
@@ -235,6 +245,11 @@ public final class PublicMapScreen {
         });
         zones.setOnCheckedChangeListener((button, checked) -> draw());
         markers.setOnCheckedChangeListener((button, checked) -> draw());
+        // Al activar «Zonas con mediciones» sin ninguna en la vista, el mapa se aleja hasta verlas todas.
+        coverage.setOnCheckedChangeListener((button, checked) -> {
+            draw();
+            if (checked && !readings.isEmpty() && !anyInView()) showAllPlaces();
+        });
         // Radio de interpolación: por defecto el de cada campaña; el control lo sustituye solo en esta vista.
         radiusValue = ui.text("", 17, true, GREEN);
         radiusLabel = ui.text("", 12, false, MUTED);
@@ -364,7 +379,20 @@ public final class PublicMapScreen {
         disclaimer.setPadding(0, ui.dp(14), 0, 0);
         sheet.addView(disclaimer);
 
+        // T53: aviso cuando la vista no tiene mediciones (o el periodo no tiene ninguna), con la acción para verlas.
+        coverageHint = ui.text("", 14, true, WHITE);
+        coverageHint.setGravity(Gravity.CENTER);
+        coverageHint.setBackground(ui.shape(DARK, 22, 0));
+        coverageHint.setElevation(ui.dp(4));
+        coverageHint.setPadding(ui.dp(18), ui.dp(11), ui.dp(18), ui.dp(11));
+        coverageHint.setMinHeight(ui.dp(44));
+        coverageHint.setVisibility(View.GONE);
+        LinearLayout.LayoutParams hintParams = new LinearLayout.LayoutParams(-2, -2);
+        hintParams.gravity = Gravity.CENTER_HORIZONTAL;
+        hintParams.bottomMargin = ui.dp(10);
+
         bottom = ui.column();
+        bottom.addView(coverageHint, hintParams);
         bottom.addView(floating, new LinearLayout.LayoutParams(-1, -2));
         bottom.addView(sheet, new LinearLayout.LayoutParams(-1, -2));
         frame.addView(bottom, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
@@ -628,7 +656,8 @@ public final class PublicMapScreen {
         });
         sheet.section("Mostrar en el mapa");
         LinearLayout show = sheet.group();
-        sheet.toggle(show, "Zonas estimadas", "Color alrededor de cada medición (interpolación)", zones);
+        sheet.toggle(show, "Zonas con mediciones", "Marca los lugares con datos del periodo. Toca uno para ir", coverage);
+        sheet.toggle(show, "Zonas estimadas", "Color difuminado alrededor de cada medición (interpolación)", zones);
         sheet.toggle(show, "Puntos de medición", "Cada lectura publicada", markers);
         sheet.toggle(show, "Mapa oscuro", null, dark);
         sheet.section("Radio de interpolación");
@@ -671,6 +700,7 @@ public final class PublicMapScreen {
                 activity.runOnUiThread(() -> {
                     if (closed || generation != request) return;
                     readings = result.rows;
+                    loaded = true;
                     GeoPoint pending = queried;
                     Map<String, List<Reading>> byKey = new LinkedHashMap<>();
                     for (Reading reading : readings) {
@@ -744,8 +774,94 @@ public final class PublicMapScreen {
             });
             map.getOverlays().add(marker);
         }
+        if (coverage.isChecked()) for (PublicReadings.Place place : PublicReadings.coverage(readings, PLACE_JOIN_METERS)) {
+            Marker marker = new Marker(map);
+            marker.setPosition(new GeoPoint(place.latitude, place.longitude));
+            marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER);
+            marker.setIcon(new android.graphics.drawable.BitmapDrawable(activity.getResources(), placeBadge(place.count)));
+            marker.setTitle(place.name + " · " + place.count + (place.count == 1 ? " medición" : " mediciones"));
+            marker.setOnMarkerClickListener((selected, view) -> {
+                goTo(place);
+                return true;
+            });
+            map.getOverlays().add(marker);
+        }
         if (locationMarker != null) map.getOverlays().add(locationMarker);
+        updateCoverageHint();
         map.invalidate();
+    }
+
+    /** Marca de un lugar con mediciones: círculo verde de marca con el número de mediciones (1,2k a partir de mil). */
+    private Bitmap placeBadge(int count) {
+        String label = count > 999 ? Math.round(count / 100.0) / 10.0 + "k" : String.valueOf(count);
+        label = label.replace('.', ',');
+        int size = ui.dp(count > 99 ? 40 : 34), halo = ui.dp(5), full = size + 2 * halo;
+        Bitmap bitmap = Bitmap.createBitmap(full, full, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setColor(0x330e6b5e);
+        canvas.drawCircle(full / 2f, full / 2f, full / 2f, paint);
+        paint.setColor(GREEN);
+        canvas.drawCircle(full / 2f, full / 2f, size / 2f, paint);
+        paint.setColor(Color.WHITE);
+        paint.setTextAlign(Paint.Align.CENTER);
+        paint.setTypeface(Typeface.DEFAULT_BOLD);
+        paint.setTextSize(ui.dp(label.length() > 3 ? 11 : 13));
+        canvas.drawText(label, full / 2f, full / 2f - (paint.descent() + paint.ascent()) / 2f, paint);
+        return bitmap;
+    }
+
+    /** Acerca el mapa hasta las mediciones de un lugar. */
+    private void goTo(PublicReadings.Place place) {
+        double pad = 0.0015;
+        map.zoomToBoundingBox(new BoundingBox(place.north + pad, place.east + pad, place.south - pad, place.west - pad),
+            true, ui.dp(48), 17.0, 600L);
+        showZone(place.name, null, new GeoPoint(place.latitude, place.longitude));
+    }
+
+    /** Aleja el mapa hasta ver todos los lugares con mediciones. */
+    private void showAllPlaces() {
+        if (readings.isEmpty()) return;
+        double north = -90, south = 90, east = -180, west = 180;
+        for (Reading reading : readings) {
+            north = Math.max(north, reading.latitude);
+            south = Math.min(south, reading.latitude);
+            east = Math.max(east, reading.longitude);
+            west = Math.min(west, reading.longitude);
+        }
+        double pad = 0.002;
+        map.zoomToBoundingBox(new BoundingBox(north + pad, east + pad, south - pad, west - pad), true, ui.dp(64), 16.0, 600L);
+    }
+
+    /** True si alguna medición cae dentro de la vista actual del mapa. */
+    private boolean anyInView() {
+        if (map.getWidth() == 0 || map.getHeight() == 0) return true;
+        BoundingBox box = map.getBoundingBox();
+        for (Reading reading : readings) if (box.contains(reading.latitude, reading.longitude)) return true;
+        return false;
+    }
+
+    /**
+     * Aviso de vista vacía (T53): sin mediciones en el periodo, ofrece ver todo el periodo; con mediciones fuera de
+     * la vista, ofrece activar «Zonas con mediciones». Así nadie piensa que el mapa no funciona.
+     */
+    private void updateCoverageHint() {
+        if (coverageHint == null) return;
+        if (!loaded) { coverageHint.setVisibility(View.GONE); return; }
+        if (readings.isEmpty() && hours != 0) {
+            coverageHint.setText("Sin mediciones en este periodo · Ver todo");
+            coverageHint.setContentDescription("No hay mediciones en este periodo. Ver todo el periodo");
+            coverageHint.setOnClickListener(view -> { hours = 0; load(); });
+            coverageHint.setVisibility(View.VISIBLE);
+        } else if (!readings.isEmpty() && !anyInView()) {
+            coverageHint.setText("Sin mediciones aquí · Ver zonas con mediciones");
+            coverageHint.setContentDescription("No hay mediciones en esta vista. Ver zonas con mediciones");
+            coverageHint.setOnClickListener(view -> {
+                if (coverage.isChecked()) showAllPlaces();
+                else coverage.setChecked(true);
+            });
+            coverageHint.setVisibility(View.VISIBLE);
+        } else coverageHint.setVisibility(View.GONE);
     }
 
     /**
@@ -767,10 +883,12 @@ public final class PublicMapScreen {
             // Rejilla de pantalla: un punto cada ZONE_STEP_DP. En Web Mercator la latitud solo depende de la
             // fila y la longitud de la columna, así que basta con convertir una fila y una columna.
             Projection projection = map.getProjection();
-            int step = Math.max(2, ui.dp(ZONE_STEP_DP)), columns = (width + step - 1) / step, rows = (height + step - 1) / step;
+            // La rejilla cubre la vista y ZONE_MARGIN celdas más por cada lado: el difuminado no se corta en el borde.
+            int step = Math.max(2, ui.dp(ZONE_STEP_DP)), margin = ZONE_MARGIN * step;
+            int columns = (width + 2 * margin + step - 1) / step, rows = (height + 2 * margin + step - 1) / step;
             double[] lats = new double[rows], lons = new double[columns];
-            for (int i = 0; i < rows; i++) lats[i] = projection.fromPixels(0, i * step + step / 2).getLatitude();
-            for (int j = 0; j < columns; j++) lons[j] = projection.fromPixels(j * step + step / 2, 0).getLongitude();
+            for (int i = 0; i < rows; i++) lats[i] = projection.fromPixels(0, i * step + step / 2 - margin).getLatitude();
+            for (int j = 0; j < columns; j++) lons[j] = projection.fromPixels(j * step + step / 2 - margin, 0).getLongitude();
             int[] radii = new int[groups.size()];
             for (int g = 0; g < radii.length; g++) radii[g] = groups.get(g).isEmpty() ? 0 : radiusOf(groups.get(g));
             PublicReadings.Raster grid = PublicReadings.raster(groups, radii, lats, lons, PublicReadings.MAX_EVALUATIONS);
@@ -778,13 +896,27 @@ public final class PublicMapScreen {
             if (grid.evaluated > 0) {
                 int[] pixels = new int[grid.states.length];
                 for (int k = 0; k < pixels.length; k++) pixels[k] = ZONE_COLORS[grid.states[k]];
-                IGeoPoint northWest = projection.fromPixels(0, 0), southEast = projection.fromPixels(columns * step, rows * step);
+                // T54: zonas difuminadas, sin bordes duros. El radio del difuminado sigue al de la zona en pantalla.
+                pixels = PublicReadings.soften(pixels, columns, rows, softenCells(projection, width, height, step));
+                IGeoPoint northWest = projection.fromPixels(-margin, -margin),
+                    southEast = projection.fromPixels(columns * step - margin, rows * step - margin);
                 zoneOverlay.set(Bitmap.createBitmap(pixels, columns, rows, Bitmap.Config.ARGB_8888),
                     new BoundingBox(northWest.getLatitude(), southEast.getLongitude(), southEast.getLatitude(), northWest.getLongitude()));
             }
         }
         legend.setText(legendText(clipped));
+        updateCoverageHint();
         map.invalidate();
+    }
+
+    /** Radio del difuminado en celdas: un tercio del radio de la zona en pantalla, entre 1 y 3 celdas. */
+    private int softenCells(Projection projection, int width, int height, int step) {
+        IGeoPoint left = projection.fromPixels(0, height / 2), right = projection.fromPixels(Math.max(1, width), height / 2);
+        double metersPerPixel = PublicReadings.distance(left.getLatitude(), left.getLongitude(),
+            right.getLatitude(), right.getLongitude()) / Math.max(1, width);
+        int radius = radiusOverride != 0 ? radiusOverride : PublicReadings.RADIUS_DEFAULT;
+        double radiusCells = radius / Math.max(1e-6, metersPerPixel) / step;
+        return (int) Math.max(1, Math.min(3, Math.round(radiusCells * .35)));
     }
 
     /**

@@ -19,7 +19,7 @@ function initAeriqMap(){
    */
   const q=s=>document.querySelector(s),status=q('#map-loading'),list=q('#map-sensor-list'),directory=q('#sensor-directory');
   if(typeof L==='undefined'){status.hidden=false;status.textContent='No se ha podido cargar la cartografía. Comprueba tu conexión.';return;}
-  const campus=[38.996651,-0.166009],map=L.map(host,{zoomControl:false}).setView(campus,16),pins=L.layerGroup().addTo(map),trail=L.layerGroup().addTo(map);
+  const campus=[38.996651,-0.166009],map=L.map(host,{zoomControl:false}).setView(campus,16),pins=L.layerGroup().addTo(map),trail=L.layerGroup().addTo(map),coverageLayer=L.layerGroup();
   // Mapa base claro y sobrio: OpenFreeMap «Positron» (gratuito, sin clave; datos de OpenStreetMap), con MapLibre.
   // Si MapLibre no está (sin WebGL o sin conexión al CDN), OpenStreetMap estándar atenuado a gris para que no compita
   // con las zonas de ozono. Las mediciones, las zonas y las rutas no dependen del mapa base.
@@ -34,7 +34,7 @@ function initAeriqMap(){
   const canvas=document.createElement('canvas'),buffer=document.createElement('canvas');
   canvas.className='map-zones leaflet-zoom-hide';zonePane.append(canvas);
   const ctx=canvas.getContext('2d'),bufferCtx=buffer.getContext('2d');
-  let rows=[],selected=null,requestId=0,source='all',hasFit=false,truncated=false;
+  let rows=[],selected=null,requestId=0,source='all',hasFit=false,truncated=false,loaded=false;
   const colors={bajo:'#219c72',moderado:'#eea22d',alto:'#e35b5d'};
   /**
    * Diseño lógico: (Number(r.valor),Number(r.umbral_medio),Number(r.umbral_alto)) → level() → resultado de la operación; según doc/frontend_business_logic_design.md.
@@ -57,7 +57,9 @@ function initAeriqMap(){
   // Rejilla de pantalla: se evalúa un punto cada PASO píxeles y la imagen se amplía suavizada,
   // así el borde de cada zona sigue el radio (redondo) en vez de formar cuadrados.
   // Misma transparencia para los tres niveles (T47): ningún color «pesa» más que otro donde se juntan zonas.
-  const PASO=4,ALFA=92,RGBA={[Z.insuficiente]:[104,109,107,48],[Z.bajo]:[33,156,114,ALFA],[Z.moderado]:[238,162,45,ALFA],[Z.alto]:[227,91,93,ALFA]};
+  // T54: el lienzo se difumina (CSS blur) para que las zonas no tengan bordes duros. Se calcula con un MARGEN fuera
+  // de la vista para que el difuminado no se corte en el borde del mapa.
+  const PASO=4,MARGEN=PASO*4,ALFA=92,RGBA={[Z.insuficiente]:[104,109,107,48],[Z.bajo]:[33,156,114,ALFA],[Z.moderado]:[238,162,45,ALFA],[Z.alto]:[227,91,93,ALFA]};
   const routeColor=getComputedStyle(document.documentElement).getPropertyValue('--route').trim()||'#24508f';
   let groups=[],radiusOverride=null,queried=null,baseStatus='';
   // El control del mapa sustituye al radio de la campaña solo en esta vista; no se guarda ni se envía.
@@ -120,25 +122,26 @@ function initAeriqMap(){
    * Descripción: Procesa draw zones y devuelve el resultado correspondiente.
    */
   function drawZones(){
-    let clipped=false;const size=map.getSize();
-    // El lienzo cubre la vista actual; al arrastrar se mueve con el mapa y al terminar se vuelve a calcular.
-    canvas.width=size.x;canvas.height=size.y;canvas.style.width=`${size.x}px`;canvas.style.height=`${size.y}px`;
-    L.DomUtil.setPosition(canvas,map.containerPointToLayerPoint([0,0]));
-    if(ctx){ctx.clearRect(0,0,size.x,size.y);}
+    let clipped=false;const size=map.getSize(),width=size.x+2*MARGEN,height=size.y+2*MARGEN;
+    // El lienzo cubre la vista actual y un margen; al arrastrar se mueve con el mapa y al terminar se vuelve a calcular.
+    canvas.width=width;canvas.height=height;canvas.style.width=`${width}px`;canvas.style.height=`${height}px`;
+    canvas.style.filter=`blur(${blurPx(size)}px)`;
+    L.DomUtil.setPosition(canvas,map.containerPointToLayerPoint([-MARGEN,-MARGEN]));
+    if(ctx){ctx.clearRect(0,0,width,height);}
     if(ctx&&bufferCtx&&q('#heat-toggle').checked&&rows.length&&size.x>0&&size.y>0){
       // Color: tres o más posiciones dentro del radio. Gris: hay mediciones cerca pero no bastan. Sin pintar: sin datos.
       // En Web Mercator la latitud solo depende de la fila y la longitud de la columna.
-      const cols=Math.ceil(size.x/PASO),lines=Math.ceil(size.y/PASO);
+      const cols=Math.ceil(width/PASO),lines=Math.ceil(height/PASO);
       /**
        * Diseño lógico: ({length:lines},(_,i)=>map.containerPointToLatLng([0,(i+.5)
        * Descripción: Describe la operación realizada y su resultado.
        */
-      const lats=Array.from({length:lines},(_,i)=>map.containerPointToLatLng([0,(i+.5)*PASO]).lat);
+      const lats=Array.from({length:lines},(_,i)=>map.containerPointToLatLng([0,(i+.5)*PASO-MARGEN]).lat);
       /**
        * Diseño lógico: ({length:cols},(_,j)=>map.containerPointToLatLng([(j+.5)
        * Descripción: Describe la operación realizada y su resultado.
        */
-      const lngs=Array.from({length:cols},(_,j)=>map.containerPointToLatLng([(j+.5)*PASO,0]).lng);
+      const lngs=Array.from({length:cols},(_,j)=>map.containerPointToLatLng([(j+.5)*PASO-MARGEN,0]).lng);
       /**
        * Diseño lógico: (groups.map(g=>({...g,radius:radiusOf(g)})),lats,lngs) → grid() → resultado de la operación; según doc/frontend_business_logic_design.md.
        * Descripción: Describe la operación realizada y su resultado.
@@ -152,6 +155,44 @@ function initAeriqMap(){
       }
     }
     if(baseStatus)status.textContent=baseStatus+(clipped?' Zonas recortadas por rendimiento: acerca el mapa para verlas completas.':'');
+  }
+  // Difuminado proporcional al radio en pantalla: suaviza el borde sin borrar las zonas pequeñas al alejar el mapa.
+  function blurPx(size){
+    if(typeof map.distance!=='function')return 4;
+    const y=size.y/2,metersPerPx=map.distance(map.containerPointToLatLng([0,y]),map.containerPointToLatLng([100,y]))/100;
+    const radiusPx=(radiusOverride??P.radio)/(metersPerPx||1);
+    return Math.round(Math.max(1,Math.min(10,radiusPx*.35))*10)/10;
+  }
+  // T53: zonas con mediciones. Marca cada lugar con datos (AeriqDomain.coverage) a cualquier zoom, con su número de
+  // mediciones; pulsarlo, en el mapa o en la lista, lleva hasta él. Sin cuenta: usa las mismas mediciones del mapa.
+  const countText=n=>`${n.toLocaleString('es-ES')} ${n===1?'medición':'mediciones'}`;
+  const goPlace=p=>map.fitBounds(L.latLngBounds([[p.south,p.west],[p.north,p.east]]),{maxZoom:17,padding:[48,48]});
+  const inView=()=>{if(typeof map.getBounds!=='function')return true;const b=map.getBounds();return rows.some(r=>b.contains([Number(r.latitud),Number(r.longitud)]));};
+  const fitAll=()=>{if(rows.length)map.fitBounds(L.latLngBounds(rows.map(r=>[r.latitud,r.longitud])),{maxZoom:16,padding:[48,48]});};
+  function drawCoverage(){
+    coverageLayer.clearLayers();
+    const on=q('#coverage-toggle').checked,list=q('#coverage-list'),places=on?AeriqDomain.coverage(rows):[];
+    list.replaceChildren();list.hidden=!on;q('#legend-coverage').hidden=!places.length;
+    if(!on){map.removeLayer(coverageLayer);updateHint();return;}
+    coverageLayer.addTo(map);
+    if(!places.length){const li=document.createElement('li');li.className='empty';li.textContent=loaded?'No hay mediciones en este periodo. Prueba con «Todo».':'Consultando mediciones…';list.append(li);}
+    for(const p of places){
+      const label=`${p.name} · ${countText(p.count)}`,size=p.count>999?44:p.count>99?38:32;
+      L.marker([p.lat,p.lng],{icon:L.divIcon({className:'coverage-mark',html:`<span>${p.count>999?Math.round(p.count/1000)+'k':p.count}</span>`,iconSize:[size,size]}),keyboard:false,title:label,bubblingMouseEvents:false})
+        .bindTooltip(label,{direction:'top',offset:[0,-size/2]}).on('click',()=>goPlace(p)).addTo(coverageLayer);
+      const li=document.createElement('li'),b=document.createElement('button'),name=document.createElement('span'),count=document.createElement('span');
+      b.type='button';name.textContent=p.name;count.className='coverage-count';count.textContent=countText(p.count);b.append(name,count);b.onclick=()=>goPlace(p);li.append(b);list.append(li);
+    }
+    updateHint();
+  }
+  // Si la vista no tiene mediciones, el mapa lo dice y ofrece ir a donde las hay (o ampliar el periodo si no hay ninguna).
+  function updateHint(){
+    const hint=q('#coverage-hint'),text=q('#coverage-hint-text'),action=q('#coverage-hint-action');if(!hint)return;
+    let show=false;
+    if(loaded&&!rows.length&&q('#public-period').value!=='0'){show=true;text.textContent='No hay mediciones en este periodo.';action.textContent='Ver todo el periodo';action.onclick=()=>setPeriod('0');}
+    else if(loaded&&rows.length&&!inView()){show=true;text.textContent='No hay mediciones en esta vista.';action.textContent='Ver zonas con mediciones';
+      action.onclick=()=>{q('#coverage-toggle').checked=true;drawCoverage();fitAll();};}
+    hint.hidden=!show;
   }
   // Ruta del AERIQ (solo «Mi organización»): sus posiciones en orden de captura, partidas cuando hay un hueco largo.
   /**
@@ -195,7 +236,7 @@ function initAeriqMap(){
    * Descripción: Procesa refresh y devuelve el resultado correspondiente.
    */
   async function refresh(){
-    const id=++requestId,previousId=selected?.id,pending=queried;status.hidden=false;baseStatus='';status.textContent='Consultando mediciones autorizadas…';selected=null;q('#map-info').hidden=true;q('#selected-id').textContent='—';pins.clearLayers();trail.clearLayers();if(ctx)ctx.clearRect(0,0,canvas.width,canvas.height);list.replaceChildren();directory.hidden=true;
+    const id=++requestId,previousId=selected?.id,pending=queried;loaded=false;q('#coverage-hint').hidden=true;status.hidden=false;baseStatus='';status.textContent='Consultando mediciones autorizadas…';selected=null;q('#map-info').hidden=true;q('#selected-id').textContent='—';pins.clearLayers();trail.clearLayers();if(ctx)ctx.clearRect(0,0,canvas.width,canvas.height);list.replaceChildren();directory.hidden=true;
     try{
       // Reales y simuladas nunca se mezclan: la casilla elige uno u otro origen.
       const mode=q('#simulated-toggle').checked?'simulated':'real';
@@ -214,10 +255,10 @@ function initAeriqMap(){
       if(!q('#marker-toggle').checked)map.removeLayer(pins);else pins.addTo(map);
       baseStatus=rows.length?`${rows.length} mediciones autorizadas. Gris = datos insuficientes; sin color = sin datos.${result.truncated?' Se muestran las 10.000 más recientes.':''}`:'No hay mediciones publicadas de este origen. Las áreas permanecen sin datos.';status.textContent=baseStatus;
       if(rows.length){if(!hasFit){map.fitBounds(L.latLngBounds(rows.map(r=>[r.latitud,r.longitud])),{maxZoom:18});hasFit=true;}drawZones();const previous=rows.find(r=>r.id===previousId);if(previous)choose(previous,false);}
-      drawRoute();
+      drawRoute();loaded=true;drawCoverage();
       // La consulta de un punto se mantiene tras recargar los datos.
       if(pending)query(pending);
-    }catch(e){if(id===requestId){rows=[];groups=[];queried=null;truncated=false;showRadius();drawRoute();aeriqStatus(status,e.message,'error');}}
+    }catch(e){if(id===requestId){rows=[];groups=[];queried=null;truncated=false;showRadius();drawRoute();drawCoverage();aeriqStatus(status,e.message,'error');}}
   }
   // Mediciones visibles, por tandas de LIST_STEP. El nivel va en texto además del color (daltonismo).
   const LIST_STEP=30,LEVEL_TEXT={bajo:'Bajo',moderado:'Moderado',alto:'Alto'};let listRows=[],listShown=0;
@@ -244,13 +285,23 @@ function initAeriqMap(){
   q('#radius-reset').onclick=()=>{radiusOverride=null;showRadius();redraw();};
   map.on('click',e=>query(e.latlng));
   q('#simulated-toggle').onchange=()=>{hasFit=false;refresh();};// Periodo en la barra del mapa: botones de opción única que guardan las horas en #public-period.
-  for(const b of document.querySelectorAll('#period-switch [data-hours]'))b.onclick=()=>{
-    q('#public-period').value=b.dataset.hours;
-    for(const o of document.querySelectorAll('#period-switch [data-hours]')){o.classList.toggle('selected',o===b);o.setAttribute('aria-checked',String(o===b));}
+  function setPeriod(hours){
+    q('#public-period').value=hours;
+    for(const o of document.querySelectorAll('#period-switch [data-hours]')){const on=o.dataset.hours===hours;o.classList.toggle('selected',on);o.setAttribute('aria-checked',String(on));}
     refresh();
-  };
+  }
+  for(const b of document.querySelectorAll('#period-switch [data-hours]'))b.onclick=()=>setPeriod(b.dataset.hours);
+  // Al activar «Zonas con mediciones» sin ninguna en la vista, el mapa se aleja hasta verlas todas.
+  q('#coverage-toggle').onchange=e=>{drawCoverage();if(e.target.checked&&rows.length&&!inView())fitAll();};
   // «Mi organización» solo tiene sentido con una cuenta vinculada a una organización.
-  if(typeof AeriqAuth!=='undefined')AeriqAuth.session().then(s=>{q('#source-switch').hidden=!s?.user?.organizationId;}).catch(()=>{});
+  // T55: sin cuenta solo se ve el mapa con las mediciones reales, sin la barra lateral (ni simuladas, ni capas, ni CSV).
+  // La página empieza como invitado; con una sesión válida aparece la barra y el mapa recalcula su tamaño.
+  const page=host.closest('.map-page');
+  const asGuest=()=>{page?.classList.add('is-guest');if(q('#simulated-toggle').checked){q('#simulated-toggle').checked=false;hasFit=false;refresh();}};
+  if(typeof AeriqAuth!=='undefined')AeriqAuth.session().then(s=>{
+    if(!s?.user){asGuest();return;}
+    page?.classList.remove('is-guest');q('#source-switch').hidden=!s.user.organizationId;map.invalidateSize?.();
+  }).catch(asGuest);
   for(const button of document.querySelectorAll('[data-source]'))button.onclick=()=>{source=button.dataset.source;hasFit=false;for(const b of document.querySelectorAll('[data-source]'))b.classList.toggle('selected',b===button);refresh();};q('#heat-toggle').onchange=drawZones;
   q('#marker-toggle').onchange=e=>{if(e.target.checked)pins.addTo(map);else map.removeLayer(pins);};
   q('#route-toggle').onchange=()=>drawRoute(true);q('#route-device').onchange=()=>drawRoute(true);
@@ -307,7 +358,7 @@ function initAeriqMap(){
    */
   q('#export-sensor').onclick=()=>{if(!selected){toast('Selecciona una medición pública.','warn');return;}const r=selected;const csv=AeriqDomain.csv([{...r,dispositivo:'Medición pública #'+r.id,campana:r.campaignId}]);const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='AERIQ-medicion-publica.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);};
   // Sin espera: tras un zoom el lienzo anterior quedaría a otra escala. Calcular la vista cuesta pocos milisegundos.
-  map.on('moveend',drawZones);map.on('resize',drawZones);
+  map.on('moveend',()=>{drawZones();updateHint();});map.on('resize',drawZones);
   refresh();
   /**
    * Diseño lógico: (()=>{if(!document.hidden)refresh();},30000) → timer() → resultado de la operación; según doc/frontend_business_logic_design.md.

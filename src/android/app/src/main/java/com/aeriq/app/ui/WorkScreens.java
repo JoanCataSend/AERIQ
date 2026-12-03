@@ -459,7 +459,7 @@ public final class WorkScreens {
         LinearLayout shopTexts = ui.column();
         shopTexts.setPadding(ui.dp(16), 0, ui.dp(12), 0);
         shopTexts.addView(ui.text("¿Tu organización aún no tiene Orb?", 17, true, INK));
-        TextView shopText = ui.text("Los Orb se venden en kits para ayuntamientos y empresas, con cuentas para su equipo. "
+        TextView shopText = ui.text("Los Orb se venden en kits para ayuntamientos y empresas, con una cuenta de la app para cada persona del equipo. "
             + "Solicita información en la web.", 14, false, MUTED);
         shopText.setPadding(0, ui.dp(4), 0, 0);
         shopTexts.addView(shopText);
@@ -821,12 +821,16 @@ public final class WorkScreens {
             LinearLayout contact = section(body, "¿Tienes una pregunta?", "Escríbenos desde la web de AERIQ y el equipo de Código Norte te responde.");
             ui.button(contact, "Escribir a Código Norte", () -> activity.open(ApiRoutes.BASE + "solicitar.html?interes=asesoramiento"));
         }
-        // Después, las soluciones para organizaciones (para quien aún no tiene kit).
-        ui.label(body, "Para tu organización", 17, true, INK);
-        service(body, "Kits para administraciones", "Para campañas municipales y estudios del territorio.", "administracion");
-        service(body, "Kits para empresas", "Orb, operadores y campañas de tu organización.", "empresa");
-        service(body, "Estudios ambientales", "Código Norte realiza el estudio sin que tengas que comprar Orb.", "estudio");
-        ui.note(body, "Los presupuestos se preparan al revisar las necesidades. La consulta del mapa público es gratuita.");
+        // Después, la oferta para organizaciones (T52): se venden kits, no la app. La app es gratuita y el mapa no pide
+        // cuenta; cada kit trae los Orb y las cuentas para el equipo. Los estudios son un servicio complementario.
+        ui.label(body, "Kits para tu organización", 17, true, INK);
+        ui.note(body, "La app es gratuita y el mapa no necesita cuenta. Cada kit trae los Orb y las cuentas de la app para tu equipo: "
+            + "con ellas se mide, se gestiona el equipo y se consultan los informes.");
+        service(body, "Kits para administraciones", "Orb y cuentas para campañas municipales en parques, calles y zonas de interés.", "administracion");
+        service(body, "Kits para empresas", "Un Orb y una cuenta para cada operario, con los datos privados de tu organización.", "empresa");
+        ui.label(body, "Servicio complementario", 17, true, INK);
+        service(body, "Estudios ambientales por encargo", "Para un estudio puntual: Código Norte pone los sensores, hace la campaña y entrega un informe. Sin comprar el kit.", "estudio");
+        ui.note(body, "Los presupuestos se preparan al revisar las necesidades.");
     }
 
     private void service(LinearLayout body, String title, String description, String kind) {

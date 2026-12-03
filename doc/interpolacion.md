@@ -45,7 +45,7 @@ Están en un único sitio por plataforma: `AeriqDomain.INTERPOLACION` en la web 
 
 El paso de la rejilla de pantalla (4 px / 4 dp) y los colores están en `public-map.js` (`PASO`, `ALFA`, `RGBA`) y en `PublicMapScreen` (`ZONE_STEP_DP`, `ZONE_COLORS`). Bajo, moderado y alto usan la misma transparencia (alfa 92 de 255); el gris de datos insuficientes es más claro.
 
-Los puntos de medición del mapa son uno por posición: la lectura más reciente de cada sitio, la misma que usa la zona. Así el color del punto y el de su zona salen del mismo valor; las lecturas anteriores del mismo sitio siguen en la lista de mediciones.
+Los puntos de medición del mapa son uno por posición: la lectura más reciente de cada sitio, la misma que usa la zona. Desde T54 están apagados al abrir el mapa (web: casilla «Puntos de medición»; Android: «Capas»): por defecto solo se ven las zonas. Así el color del punto y el de su zona salen del mismo valor; las lecturas anteriores del mismo sitio siguen en la lista de mediciones.
 
 En la web, `support`, `estimate` e `interpolate` aceptan un último argumento con los parámetros que se quieran cambiar, por ejemplo `{separacionMin: 1}`.
 
@@ -66,7 +66,20 @@ Al pulsar cualquier punto del mapa se explica ese punto: «Estimación: 45 ppb �
 
 Por rendimiento se evalúan como máximo 250.000 puntos por pintado, tanto en la web como en Android; solo se calculan los cercanos a alguna medición, así que el tope solo se alcanza con muchísimas mediciones en pantalla. Si se alcanza, el mapa lo avisa («Zonas recortadas…» o «Zonas incompletas…») para que una zona recortada no se confunda con una zona sin datos.
 
-Con el mapa muy alejado, un radio de 20–50 m ocupa menos de un punto de la rejilla y las zonas dejan de verse; los puntos de medición siguen visibles. Al acercar el mapa vuelven a aparecer.
+Con el mapa muy alejado, un radio de 20–50 m ocupa menos de un punto de la rejilla y las zonas dejan de verse. Al acercar el mapa vuelven a aparecer. Para no perder de vista dónde hay datos está el filtro «Zonas con mediciones» (abajo).
+
+## Difuminado (T54)
+
+Las zonas se dibujan difuminadas, sin bordes duros. El cálculo no cambia (cada celda sigue siendo color, gris o nada según las reglas de arriba): solo se suaviza la imagen.
+
+- **Web:** `filter: blur()` sobre el lienzo, con un radio de un 35 % del radio de la zona en pantalla (entre 1 y 10 px). La rejilla se calcula con 16 px de margen fuera de la vista para que el difuminado no se corte en el borde del mapa.
+- **Android:** `PublicReadings.soften()`, dos pasadas de media móvil sobre los colores premultiplicados (el borde se desvanece hacia transparente sin oscurecerse), con un radio de 1 a 3 celdas según el zoom y 4 celdas de margen.
+
+## Zonas con mediciones (T53)
+
+Filtro disponible sin cuenta en la web («Qué datos ver») y en Android («Capas del mapa»). Agrupa las mediciones del periodo en lugares separados por más de 1 km (`AeriqDomain.coverage` / `PublicReadings.coverage`) y marca cada uno con un círculo verde y su número de mediciones, visible a cualquier zoom. Pulsar un lugar (en el mapa o en la lista de la web) acerca el mapa hasta él.
+
+Si la vista no tiene ninguna medición, el mapa lo dice y ofrece «Ver zonas con mediciones» (activa el filtro y aleja el mapa hasta verlas). Si el periodo elegido no tiene ninguna, ofrece ver todo el periodo. Así nadie piensa que el mapa no funciona.
 
 ## Validación
 

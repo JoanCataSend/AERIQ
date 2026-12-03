@@ -75,8 +75,10 @@ async function page(measurements,{organization=false,mine=measurements}={}){
   w.L={tileLayer:layer,latLngBounds:layer,DomUtil:{setPosition(){}},
     circleMarker:(position,options)=>{assert.equal(options.bubblingMouseEvents,false);const m=layer();m.position=position;m.addTo=function(g){if(g&&g.route)ends.push(this);return this;};return m;},
     polyline:(points,options)=>({addTo(){routes.push({points,options});return this;}}),
+    marker:(position,options)=>{const m=layer();m.position=position;m.options=options;m.addTo=function(g){(g.items||(g.items=[])).push(this);return this;};return m;},
+    divIcon:options=>options,
     map:()=>{const m=layer();m.on=(event,handler)=>{handlers[event]=handler;return m;};
-      m.getSize=()=>({x:W,y:H});m.containerPointToLatLng=toLatLng;m.containerPointToLayerPoint=()=>({x:0,y:0});
+      m.getSize=()=>({x:W,y:H});m.getBounds=()=>({contains:([lat,lng])=>lat<=TOP&&lat>=TOP-H*DLAT&&lng>=LEFT&&lng<=LEFT+W*DLNG});m.containerPointToLatLng=toLatLng;m.containerPointToLayerPoint=()=>({x:0,y:0});
       m.createPane=()=>{const d=w.document.createElement('div');w.document.body.append(d);return d;};return m;},
     layerGroup:(()=>{let n=0;return ()=>{const g=layer();g.route=n++===1;g.clearLayers=()=>{if(g.route){routes.length=0;ends.length=0;}};return g;};})()};
   w.fetch=async url=>{
@@ -102,11 +104,12 @@ async function page(measurements,{organization=false,mine=measurements}={}){
    */
   const cells=()=>{
     const out={colour:[],grey:[]},img=paint.image;if(!img)return out;
-    const step=W/img.width;
+    // Rejilla de 4 px con 16 px de margen fuera de la vista (el difuminado no se corta en el borde, T54).
+    const step=4,margin=16;assert.equal(img.width,Math.ceil((W+2*margin)/step));
     for(let k=0;k<img.width*img.height;k++){
       const d=img.data;if(!d[k*4+3])continue;
       const state=STATE[`${d[k*4]},${d[k*4+1]},${d[k*4+2]}`];assert(state,'color desconocido en el lienzo');
-      const c=toLatLng([(k%img.width+.5)*step,(Math.floor(k/img.width)+.5)*step]),cell={centre:[c.lat,c.lng],colour:state};
+      const c=toLatLng([(k%img.width+.5)*step-margin,(Math.floor(k/img.width)+.5)*step-margin]),cell={centre:[c.lat,c.lng],colour:state};
       (state==='insuficiente'?out.grey:out.colour).push(cell);
     }
     return out;
@@ -126,7 +129,7 @@ async function page(measurements,{organization=false,mine=measurements}={}){
    * Descripción: Procesa change y devuelve el resultado correspondiente.
    */
   const change=(sel,checked)=>{const el=q(sel);if(checked!==undefined)el.checked=checked;el.dispatchEvent(new w.Event('change'));};
-  return {w,q,cells,click,setRadius,change,routes,ends,errors,close:()=>w.close()};
+  return {w,q,cells,click,setRadius,change,routes,ends,errors,canvas:()=>q('canvas.map-zones'),close:()=>w.close()};
 }
 
 (async()=>{
@@ -149,6 +152,8 @@ async function page(measurements,{organization=false,mine=measurements}={}){
   assert(p.q('canvas.map-zones'));assert.equal(p.q('canvas.map-zones').parentElement.style.pointerEvents,'none');
   // Mapa público: sin Orb identificado no hay control de ruta.
   assert(p.q('#route-control').hidden);
+  // T55: sin sesión solo se ve el mapa (sin barra lateral) y con mediciones reales.
+  assert(p.q('.map-page').classList.contains('is-guest'));assert.equal(p.q('#simulated-toggle').checked,false);
   assert.deepEqual(p.errors,[]);p.close();
 
   // Denso + aislado: color donde hay soporte, gris en el borde y junto al punto aislado, nada más lejos.
@@ -216,6 +221,7 @@ async function page(measurements,{organization=false,mine=measurements}={}){
     {...dense[5],...orb(3,'Orb Albufera'),id:300,capturada_en:'2026-11-10 12:00:00.000'}];
   p=await page(dense,{organization:true,mine:walk});
   assert(p.q('#route-control').hidden,'en «Públicos» no hay ruta');
+  assert(!p.q('.map-page').classList.contains('is-guest'),'con sesión aparece la barra lateral');
   p.q('[data-source="mine"]').click();await wait();
   assert(!p.q('#route-control').hidden);
   assert.deepEqual([...p.q('#route-device').options].map(o=>o.textContent),['Orb Albufera','Orb Norte']);
@@ -237,5 +243,32 @@ async function page(measurements,{organization=false,mine=measurements}={}){
   // Volver a «Públicos» oculta el control.
   p.q('[data-source="all"]').click();await wait();assert(p.q('#route-control').hidden);
   assert.deepEqual(p.errors,[]);p.close();
+  // T54: al abrir el mapa los puntos están apagados y las zonas, difuminadas.
+  const valencia={...base,id:500,zona:'Valencia',latitud:39.4699,longitud:-0.3763,valor:50,capturada_en:stamp(10)};
+  p=await page([...dense,valencia]);
+  assert.equal(p.q('#marker-toggle').checked,false,'los puntos de medición no salen por defecto');
+  assert.equal(p.q('#heat-toggle').checked,true);
+  assert(/^blur\(\d+(\.\d+)?px\)$/.test(p.canvas().style.filter),'el lienzo de zonas lleva difuminado');
+  // T53: con mediciones en la vista no hay aviso; el filtro marca y lista los lugares con datos.
+  assert(p.q('#coverage-hint').hidden);assert(p.q('#coverage-list').hidden);assert(p.q('#legend-coverage').hidden);
+  p.change('#coverage-toggle',true);
+  const places=[...p.q('#coverage-list').querySelectorAll('button')].map(b=>b.textContent);
+  assert.deepEqual(places,['Campus15 mediciones','Valencia1 medición']);
+  assert(!p.q('#legend-coverage').hidden);
+  p.change('#coverage-toggle',false);assert(p.q('#coverage-list').hidden);assert(p.q('#legend-coverage').hidden);
+  assert.deepEqual(p.errors,[]);p.close();
+  // Vista sin mediciones: el mapa lo dice y ofrece ver las zonas con mediciones.
+  p=await page([valencia]);
+  assert(!p.q('#coverage-hint').hidden);assert.equal(p.q('#coverage-hint-text').textContent,'No hay mediciones en esta vista.');
+  p.q('#coverage-hint-action').click();
+  assert(p.q('#coverage-toggle').checked);assert.equal(p.q('#coverage-list').querySelectorAll('button').length,1);
+  assert.deepEqual(p.errors,[]);p.close();
+  // Periodo sin mediciones: el aviso ofrece ver todo el periodo.
+  p=await page([]);
+  assert.equal(p.q('#coverage-hint-text').textContent,'No hay mediciones en este periodo.');
+  p.q('#coverage-hint-action').click();await wait();
+  assert.equal(p.q('#public-period').value,'0');assert.equal(p.q('[data-hours="0"]').getAttribute('aria-checked'),'true');
+  assert.deepEqual(p.errors,[]);p.close();
   console.log('AERIQ mapa OK: zonas circulares del radio, datos insuficientes, sin datos, radio 20–50 m, consulta de punto y ruta del Orb.');
+  console.log('AERIQ mapa OK: sin puntos por defecto, zonas difuminadas y «Zonas con mediciones» con aviso de vista vacía.');
 })().catch(e=>{console.error(e);process.exit(1);});

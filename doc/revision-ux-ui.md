@@ -79,7 +79,7 @@ Revisión del código y los textos de cada pantalla (sin emulador, a petición d
 - **Marca (W4):** logotipo de AERIQ en la cabecera de todas las páginas; Código Norte, en el pie.
 - **Nombre del dispositivo (W5):** «Orb» en la web pública y en el portal («Dispositivos Orb», «Orb por campaña», «Registrar y asignar Orb»…). «AERIQ» queda para el producto.
 - **Una sola acción (W6):** «Solicitar presupuesto» en cabecera, soluciones, ficha del Orb y cierre.
-- **Copy (W7, W15):** entradilla del hero concreta («Medimos el ozono a pie de calle con el Orb…»); ficha del Orb con titular «Orb» y subtítulo sin repetición.
+- **Copy (W7, W15):** entradilla del hero concreta («Medimos el ozono a pie de calle con el Orb…», sustituida en diciembre de 2026 por el high concept «Mide en cualquier lugar», T51); ficha del Orb con titular «Orb» y subtítulo sin repetición.
 - **Prestaciones (W8):** la rejilla de cifras gigantes pasa a una ficha «Lo que lleva dentro» (mide, envía, batería, por qué ozono) junto al 3D y la foto del llavero.
 - **Señales de IA (W9, W10, W11, W14):** «Datos claros» en negro puro sin resplandor; tres soluciones iguales sin insignia «Recomendado»; títulos de grupo del formulario en frase normal; tarjeta de campaña del portal en color liso.
 - **Login (W12):** «Continuar con Apple» desactivado a la vista, con la nota «El acceso con Apple aún no está disponible».

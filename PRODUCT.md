@@ -13,15 +13,24 @@ La app Android (`src/android/`, Java 11 con Android Views) es una superficie apa
 Dos públicos con el mismo peso en la portada (confirmado por el usuario):
 
 - **Ciudadanía:** cualquier persona que quiere saber cómo está el ozono en su entorno. Consulta el mapa público gratis, sin cuenta.
-- **Organizaciones:** ayuntamientos y administraciones, empresas privadas y quien necesita un estudio puntual. Evalúan si AERIQ les sirve y piden un presupuesto de kits o de estudio.
+- **Organizaciones:** empresas y organizaciones (ayuntamientos, administraciones, empresas privadas) interesadas en medir su entorno. Evalúan si AERIQ les sirve y piden un presupuesto de kits; quien solo necesita un estudio puntual puede encargarlo.
 
 Dentro del producto hay además usuarios operativos con cuenta: administradores y analistas de cada organización (panel, flota, informes, CSV), trabajadores de campo (app Android con el Orb) y el equipo comercial de Código Norte (solicitudes).
 
 ## Product Purpose
 
-Medir el ozono (O₃) a pie de calle con un sensor portátil y mostrarlo en un mapa comprensible. El flujo completo es: Orb (firmware nRF52840) → anuncios BLE iBeacon → app Android → API PHP → MariaDB → web y mapas.
+High concept: **«Mide en cualquier lugar.»** El lema no habla del mapa, de la calidad del aire ni del ozono (corrección del profesor, diciembre de 2026, T51). Por dentro, el Orb mide hoy ozono (O₃) con un sensor portátil y los datos se consultan en la app y en un mapa comprensible. El flujo completo es: Orb (firmware nRF52840) → anuncios BLE iBeacon → app Android → API PHP → MariaDB → web y mapas.
 
 Éxito: que una persona entienda el ozono de su zona en segundos y que una organización encuentre motivos claros para pedir un presupuesto.
+
+## Business Model
+
+Corregido con el profesor en diciembre de 2026 (T52):
+
+- **No se vende la app, se venden kits.** Un kit son Orb y las cuentas de la app para el equipo de la organización (con acceso al panel web).
+- La app se descarga gratis y el mapa público no necesita cuenta. La cuenta del kit es la que permite medir con un Orb, gestionar el equipo y ver los informes.
+- **Estudios ambientales por encargo** como servicio complementario: Código Norte pone los sensores, hace la campaña y entrega un informe, sin que el cliente compre el kit.
+- Clientes potenciales: empresas u organizaciones interesadas en medir el medio ambiente o la calidad del aire. El cliente gana información útil sobre su entorno.
 
 ## Positioning
 
@@ -42,7 +51,7 @@ Lo que la distingue: un sensor que cabe en un llavero y viaja con quien mide, en
 - Interpolación IDW local acotada (radio configurable de 20–50 m): con datos insuficientes la zona se marca en gris y sin mediciones próximas queda sin color.
 - Ozono en ppb, temperatura en °C, fechas en UTC. No se convierten unidades.
 - Los umbrales verde/naranja/rojo son parámetros de campaña, no umbrales oficiales.
-- No hay autoregistro, ni venta ni suscripciones a particulares: las organizaciones piden presupuesto.
+- No hay autoregistro, ni venta ni suscripciones a particulares: las organizaciones piden presupuesto de un kit, y las cuentas llegan con él.
 - Batería y LED del Orb: pendientes de hardware y firmware. No se muestra ningún porcentaje inventado.
 - Los recursos gráficos originales (imágenes del Orb, piezas, maquetas, modelo 3D, SVG) no se sustituyen: `scripts/audit-repository.py` comprueba sus SHA-256 contra `scripts/tests/original-assets.json`.
 

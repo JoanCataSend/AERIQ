@@ -328,3 +328,18 @@ console.log('AERIQ: informe por horas, picos y veredicto por franjas correctos.'
   assert.equal(domain.distanceText(850),'850 m');assert.equal(domain.distanceText(1234),'1,2 km');
 }
 console.log('AERIQ: distancia del recorrido correcta.');
+
+// T53: zonas con mediciones. Lugares separados por más de 1 km son zonas distintas; cada una con su número y su nombre.
+{
+  const at=(lat,lng,zona)=>({latitud:lat,longitud:lng,zona});
+  const rows=[at(38.9966,-0.1660,'Campus UPV'),at(38.9970,-0.1655,'Campus UPV'),at(38.9975,-0.1650,'Playa'),
+    at(39.4699,-0.3763,'Valencia'),at('x','y','Sin posición')];
+  const places=domain.coverage(rows);
+  assert.equal(places.length,2,'Gandia y Valencia quedan en dos lugares; la fila sin posición se ignora');
+  assert.equal(places[0].count,3);assert.equal(places[0].name,'Campus UPV');assert.equal(places[1].name,'Valencia');
+  assert(places[0].south<=38.9966&&places[0].north>=38.9975&&places[0].west<=-0.1660&&places[0].east>=-0.1650);
+  assert(Math.abs(places[0].lat-(38.9966+38.9970+38.9975)/3)<1e-9);
+  assert.deepEqual(domain.coverage([]),[]);
+  assert.equal(domain.coverage([at(38.99,-0.16,'')])[0].name,'Zona con mediciones');
+}
+console.log('AERIQ: zonas con mediciones correctas.');

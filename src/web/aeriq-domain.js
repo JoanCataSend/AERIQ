@@ -509,6 +509,28 @@
    * Descripción: Describe la operación realizada y su resultado.
    */
   const distanceText=m=>m<1000?`${Math.round(m)} m`:`${(m/1000).toLocaleString('es-ES',{maximumFractionDigits:1})} km`;
-  const api={level,csv,statistics,routeDistance,distanceText,autoGroup,peaks,verdict,FRANJAS,sharedThresholds,distance,INTERPOLACION,groupKey,support,ownRadii,estimate,describe,interpolate,ZONA,raster,route,battery,when};
+  /**
+   * Zonas con mediciones (T53): agrupa las mediciones en lugares separados por más de `join` metros, para marcar
+   * en el mapa dónde hay datos aunque la vista esté lejos. Cada lugar lleva su centro (media de las posiciones),
+   * sus límites, el número de mediciones y el nombre de zona más repetido. De más a menos mediciones.
+   */
+  /**
+   * Diseño lógico: rows: [ Medición ], join: R --> coverage() --> [ {lat, lng, count, name, south, west, north, east} ]
+   * Descripción: Agrupa las mediciones por cercanía y devuelve un resumen de cada lugar con datos.
+   */
+  function coverage(rows,join=1000){
+    const places=[];
+    for(const r of rows||[]){
+      const lat=Number(r.latitud),lng=Number(r.longitud);if(!Number.isFinite(lat)||!Number.isFinite(lng))continue;
+      let place=null;for(const p of places)if(distance([p.lat,p.lng],[lat,lng])<=join){place=p;break;}
+      if(!place){place={lat,lng,count:0,sumLat:0,sumLng:0,south:lat,north:lat,west:lng,east:lng,names:new Map()};places.push(place);}
+      place.count++;place.sumLat+=lat;place.sumLng+=lng;place.lat=place.sumLat/place.count;place.lng=place.sumLng/place.count;
+      place.south=Math.min(place.south,lat);place.north=Math.max(place.north,lat);place.west=Math.min(place.west,lng);place.east=Math.max(place.east,lng);
+      const name=String(r.zona||'').trim();if(name)place.names.set(name,(place.names.get(name)||0)+1);
+    }
+    return places.map(p=>({lat:p.lat,lng:p.lng,count:p.count,south:p.south,west:p.west,north:p.north,east:p.east,
+      name:[...p.names].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'es'))[0]?.[0]||'Zona con mediciones'})).sort((a,b)=>b.count-a.count);
+  }
+  const api={level,csv,statistics,routeDistance,distanceText,autoGroup,peaks,verdict,FRANJAS,sharedThresholds,distance,INTERPOLACION,groupKey,support,ownRadii,estimate,describe,interpolate,ZONA,raster,route,battery,when,coverage};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.AeriqDomain=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

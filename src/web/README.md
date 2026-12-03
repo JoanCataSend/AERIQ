@@ -4,7 +4,7 @@ Raíz desplegable del producto AERIQ de Código Norte. Se conserva el diseño de
 
 | Página | Función actual |
 | --- | --- |
-| `index.html` | Portada original, vista explosionada del Orb con el scroll (`product-explode.js` + anime.js), Orb 3D, tres soluciones y acceso al mapa |
+| `index.html` | Portada original, vista explosionada 3D del Orb con el scroll (`orb-explode.js` + GSAP/ScrollTrigger), Orb 3D, tres soluciones y acceso al mapa |
 | `sensor.html` | Galería de cuatro vistas y preparación de un kit |
 | `mapa.html` | Público/organización, real/simulado, periodo, búsqueda, capas y aspecto |
 | `portal.html` | Panel según el rol. Admin principal: resumen, equipo, campañas, Orb (consulta), informes sin CSV y solicitudes. Admin de campaña: Mi campaña, equipo, flota de Orb (tabla con filtros, edición y asignación), informes con CSV |

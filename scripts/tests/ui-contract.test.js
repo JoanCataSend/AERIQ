@@ -52,7 +52,7 @@ async function page(name,search=''){
      * Descripción: Procesa get size y devuelve el resultado correspondiente.
      */
     getSize(){return {x:800,y:600};},containerPointToLatLng([x,y]){return {lat:38.9984-y*9e-6,lng:-0.1704+x*11.6e-6};},containerPointToLayerPoint(){return {x:0,y:0};},createPane(){return w.document.createElement('div');}});
-  w.L={map:chain,layerGroup:chain,tileLayer:chain,circleMarker:chain,rectangle:chain,polyline:chain,latLngBounds:chain,DomUtil:{setPosition(){}}};
+  w.L={map:chain,layerGroup:chain,tileLayer:chain,circleMarker:chain,marker:chain,divIcon:o=>o,rectangle:chain,polyline:chain,latLngBounds:chain,DomUtil:{setPosition(){}}};
   w.fetch=async(url,options={})=>{
     const u=new URL(url,'http://localhost/');const body=options.body?JSON.parse(options.body):null;calls.push({path:u.pathname,action:u.searchParams.get('action'),body});
     let data;
@@ -79,10 +79,14 @@ async function page(name,search=''){
 (async()=>{
   let p=await page('index.html');
   assert(p.document.querySelector('model-viewer'));assert(p.document.querySelector('.desktop-mock img'));assert(p.document.querySelector('.phone-mock img'));
-  // Vista explosionada: entre el hero y «El dispositivo», etiquetas HTML reales y, sin anime.js, estado estático.
+  // Vista explosionada (orb-explode.js): entre el hero y «El dispositivo», cinco piezas que son botones descritos por su
+  // etiqueta HTML real (01–05, de arriba abajo) y, sin GSAP, Orb abierto y quieto (sin fijar la sección).
   const explode=p.document.querySelector('#por-dentro');assert(explode);assert(explode.previousElementSibling.classList.contains('hero-section'));assert(explode.nextElementSibling.classList.contains('feature-section'));
-  assert.equal(explode.querySelectorAll('.explode-labels li h3 + p').length,5);assert.equal(explode.querySelectorAll('.explode-part').length,5);
-  assert([...explode.querySelectorAll('img')].every(img=>img.hasAttribute('alt')));assert(!explode.classList.contains('is-animated'));
+  assert.equal(explode.querySelectorAll('.xv-callouts li h3 + p').length,5);
+  const layers=[...explode.querySelectorAll('button[data-xv-layer]')];assert.deepEqual(layers.map(b=>b.dataset.xvLayer),['tapa','sparkfun','bateria','sensor','carcasa']);
+  assert(layers.every(b=>p.document.getElementById(b.getAttribute('aria-describedby'))&&/^0[1-5] · /.test(b.getAttribute('aria-label'))));
+  assert([...explode.querySelectorAll('img')].every(img=>img.hasAttribute('alt')));
+  assert(explode.classList.contains('xv-ready')&&explode.classList.contains('is-static')&&!explode.classList.contains('is-pinned'));
   assert(!/Plan personal|Premium|3,99/.test(p.document.body.textContent));assert(p.document.querySelectorAll('#planes a[href*="solicitar"]').length===3);assert(!/Ya tengo cuenta/.test(p.document.querySelector('#contacto').textContent));assert(p.document.querySelector('#contacto a[href="solicitar.html"]'));assert.deepEqual(p.errors,[]);p.close();
   p=await page('sensor.html');assert(p.document.querySelector('model-viewer[camera-controls]'));assert(!p.document.querySelector('[data-qty-plus]'));assert.equal(p.document.querySelector('.purchase-actions a[href="solicitar.html?interes=kits"]').textContent,'Solicitar presupuesto');assert.deepEqual(p.errors,[]);p.close();
   p=await page('perfil.html');assert(p.document.querySelector('.main-nav a[href="portal.html"]'));assert(!p.document.querySelector('[data-logout]'));assert(!p.document.querySelector('#logout'),'Cerrar sesión solo en la burbuja');assert.deepEqual(p.errors,[]);p.close();
