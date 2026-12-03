@@ -1,8 +1,10 @@
 # AERIQ · Orb · Código Norte
 
-Plataforma de monitorización ambiental: **AERIQ** es el producto, **Orb** el sensor y **Código Norte** la empresa desarrolladora. El flujo es Orb → BLE/iBeacon → Android → API PHP → MariaDB → web y mapas.
-
-Esta revisión conserva los diseños, recursos, galería y visor 3D anteriores. Completa las historias HU01–HU30 aportadas y las tareas T13–T30, manteniendo la separación entre datos reales y simulados y entre organizaciones. Las funciones antiguas de suscripción/venta ciudadana se sustituyen por presupuestos para organizaciones, como pide el backlog.
+Proyecto académico de monitorización ambiental llamado **AERIQ**, con el sensor **Orb**.
+El firmware obtiene mediciones de ozono y temperatura, las procesa y las anuncia por Bluetooth Low Energy.
+La aplicación Android recibe las mediciones y las envía al servidor cuando hay conexión.
+La API en PHP guarda y organiza los datos en MariaDB para mostrarlos en mapas e informes web.
+El sistema distingue mediciones reales y simuladas y permite consultar campañas y dispositivos.
 
 ## Entradas
 
@@ -52,3 +54,19 @@ python scripts/tests/integration-aeriq.py
 Android: abre `src/android/` y ejecuta sus tareas Gradle. Los scripts usan Python 3.9+; la integración aislada necesita PHP y MariaDB locales. La aplicación utiliza el origen `https://jcatsen.upv.edu.es/AERIQ/` para cuentas, captura y mapas, centralizado en `ApiRoutes.java`.
 
 No se ha borrado, migrado ni publicado nada en Plesk. La batería/LED del Orb necesita hardware y firmware que no están incluidos. Las pruebas de radio/GPS en móvil y la revisión visual final se registran aparte de la compilación y de las pruebas automatizadas.
+
+---
+
+## Autoría y copyright
+
+Proyecto académico realizado para la asignatura **Proyecto de Biometría y Medio Ambiente** del **Grado en Tecnologías Interactivas de la Universitat Politècnica de València (UPV)**.
+
+Desarrollado por:
+
+- **Joan Catalá**
+- **Matilde Calleja**
+- **Lucía Díaz**
+- **Enrique Buerbaum**
+- **Sergio García**
+
+© 2026 Joan Catalá, Matilde Calleja, Lucía Díaz, Enrique Buerbaum y Sergio García. Año de realización: 2026.

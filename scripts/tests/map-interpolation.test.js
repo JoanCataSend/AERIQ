@@ -136,7 +136,8 @@ async function page(measurements,{organization=false,mine=measurements}={}){
   // Una sola medición: nunca se colorea; solo «datos insuficientes» alrededor.
   let p=await page([isolated]),c=p.cells();
   assert.equal(c.colour.length,0);assert(c.grey.length>0);
-  assert(p.q('#map-loading').textContent.includes('Gris = datos insuficientes; sin color = sin datos.'));
+  // Con mediciones el estado se oculta (la leyenda ya explica gris y sin color); solo vuelve con un aviso.
+  assert(p.q('#map-loading').hidden);
   assert(p.click(isolated.latitud,isolated.longitud).includes('Datos insuficientes'));
   assert(p.click(isolated.latitud,isolated.longitud).includes('1 posición en 30 m; hacen falta 3.'));
   // La zona es un círculo del radio, no un cuadrado: todo lo pintado está a ≤ 30 m y el disco está lleno.

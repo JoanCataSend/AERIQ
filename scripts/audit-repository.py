@@ -81,8 +81,7 @@ def run_syntax(binary, paths, flag):
 def main():
     required = [
         "README.md", "src/README.md", "src/android/README.md",
-        "src/web/README.md", "src/web/server/README.md", "src/web/assets/README.md",
-        "src/android/design_assets/README.md", "src/database/README.md",
+        "src/web/README.md", "src/database/README.md",
         "doc/README.md", "doc/arquitectura.md", "doc/web.md", "doc/android.md",
         "doc/api.md", "doc/base-de-datos.md", "doc/despliegue.md", "doc/pruebas.md",
         "doc/estado.md", "doc/contribucion.md", "doc/historico/README.md",

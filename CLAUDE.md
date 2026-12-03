@@ -33,7 +33,7 @@ Android (desde `src/android/`):
 .\gradlew.bat :app:testDebugUnitTest --tests "com.aeriq.app.ble.IBeaconParserTest"   # una sola clase
 ```
 
-Firmware: `arduino-cli compile --fqbn adafruit:nrf52:sparkfunnrf52840mini src/firmware/NodoO3`. Sus pruebas lógicas se compilan a WebAssembly con clang y se ejecutan con `node src/firmware/tests/run.mjs` (pasos exactos en `src/firmware/tests/README.md`).
+Firmware: `arduino-cli compile --fqbn adafruit:nrf52:sparkfunnrf52840mini src/firmware/NodoO3`. Sus pruebas lógicas se compilan a WebAssembly con clang y se ejecutan con `node src/firmware/tests/run.mjs` (pasos exactos en `src/firmware/README.md`).
 
 Empaquetado para Plesk: `python scripts/build-plesk-package.py` (salida en `.dist/`).
 

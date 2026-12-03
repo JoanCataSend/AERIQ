@@ -1,5 +1,7 @@
 # Android AERIQ
 
+La aplicación Android recibe anuncios Bluetooth del Orb, gestiona la cuenta y el dispositivo asociado, y registra las mediciones para enviarlas autenticadas a la API. También ofrece mapa, historial y herramientas de consulta; la ubicación se usa de forma opcional.
+
 Aplicación Java con Android Views y un layout XML para la navegación con la identidad y los componentes visuales originales. Conserva mapa, Mi sensor, vinculación, historial, configuración, comparación, Aprende y Cuenta. Las suscripciones se adaptan a soluciones para organizaciones según el backlog actual.
 
 ## Abrir y compilar
@@ -31,3 +33,23 @@ Para una primera instalación sin caché se necesita sincronización con Interne
 La invitación crea una cuenta pendiente. El primer acceso debe cambiar la contraseña temporal. La recepción BLE y el envío tienen estados separados; GPS opcional solo en primer plano. No se estima ni inventa batería. Consulta el [diseño Android](../../doc/android.md) y la [guía de despliegue](../../doc/despliegue.md).
 
 El acceso biométrico se vincula por cuenta y por dispositivo. Al activarlo se confirma la contraseña y se cifra con una clave de Android Keystore que exige biometría fuerte. La huella inicia una sesión nueva; **Cerrar sesión** revoca el token del servidor y conserva únicamente esa credencial cifrada. Si cambia la contraseña, hay que activar de nuevo la huella.
+
+## Recursos de diseño
+
+`design_assets/figma_svg/` conserva los cuatro SVG de navegación (mapa, sensor, aprende y cuenta); sus versiones rasterizadas están en `app/src/main/res/drawable-nodpi/`. Esta carpeta contiene referencias, no un módulo Gradle. La procedencia y las diferencias tipográficas de la entrega original se describen en las [notas históricas](../../doc/historico/android/LEEME_PRIMERO.md).
+
+---
+
+## Autoría y copyright
+
+Proyecto académico realizado para la asignatura **Proyecto de Biometría y Medio Ambiente** del **Grado en Tecnologías Interactivas de la Universitat Politècnica de València (UPV)**.
+
+Desarrollado por:
+
+- **Joan Catalá**
+- **Matilde Calleja**
+- **Lucía Díaz**
+- **Enrique Buerbaum**
+- **Sergio García**
+
+© 2026 Joan Catalá, Matilde Calleja, Lucía Díaz, Enrique Buerbaum y Sergio García. Año de realización: 2026.

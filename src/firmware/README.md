@@ -1,5 +1,7 @@
 # Sensor AERIQ · SparkFun Pro nRF52840 Mini
 
+El firmware toma lecturas del sensor de ozono y de temperatura, las calibra y filtra, comprueba el estado de la batería y publica las medidas como anuncios Bluetooth Low Energy para que las reciba la app Android. El Orb transmite los datos; no recibe comandos de la aplicación.
+
 Firmware para SPEC 110406 O3 / ULPSM-O3. Abrir [NodoO3/NodoO3.ino](NodoO3/NodoO3.ino)
 en Arduino IDE. Core **Adafruit nRF52 BSP 1.7.0**, placa **SparkFun Pro nRF52840 Mini**;
 Bluefruit viene incluida en el core.
@@ -111,6 +113,18 @@ sensibilidad −74.04 nA/ppm. Placa ULPSM: ganancia 499 kV/A, bias −25 mV
    `SENS=<nA/ppm>` sólo si se cambia de sensor.
 
 El sensor también responde al NO₂ casi 1:1 (ficha ULPSM-O3): cerca del tráfico lee de más.
+
+## Pruebas de lógica sin placa
+
+`tests/checks.cpp` ejecuta el C++ real de Calibracion y Protocolo. No simula hardware ni valida la temporización del ADC o la radio. Para correrlo en un host sin placa se compila a WebAssembly con Clang y se ejecuta con Node.js (comandos desde la raíz; crea primero una carpeta de salida ignorada):
+
+```powershell
+New-Item -ItemType Directory -Force .local-backups/sensor-tests
+clang++ --target=wasm32 -O1 -nostdlib -nostdinc -fno-builtin -Isrc/firmware/tests/wasm src/firmware/tests/checks.cpp '-Wl,--no-entry' '-Wl,--export=run_tests' '-Wl,--allow-undefined' -o .local-backups/sensor-tests/checks.wasm
+node src/firmware/tests/run.mjs .local-backups/sensor-tests/checks.wasm
+```
+
+`tests/wasm/` aporta tipos básicos, copia de bytes y declaraciones para el host sin libc. Node proporciona `lroundf` con redondeo al entero más próximo y empates alejándose de cero. Estos headers no se incluyen en la compilación Arduino, que usa su biblioteca estándar real. Las comprobaciones cubren bytes BLE O3, temperatura negativa, ID/estado, rollover del reloj, conversión y compensación, rechazo de picos, reinicio del filtro tras error, límites y saturación de salida, temperatura fuera del intervalo y el intervalo de publicación de temperatura y batería.
 
 ## Temporización y errores
 
@@ -253,3 +267,19 @@ El firmware no espera a que se abra el monitor y descarta salida si no hay espac
 en el buffer USB. Si no se ve nada: comprobar carga completada, puerto de la
 aplicación (no sólo bootloader), cable USB de datos, cerrar otros monitores y
 reiniciar la placa con el monitor abierto.
+
+---
+
+## Autoría y copyright
+
+Proyecto académico realizado para la asignatura **Proyecto de Biometría y Medio Ambiente** del **Grado en Tecnologías Interactivas de la Universitat Politècnica de València (UPV)**.
+
+Desarrollado por:
+
+- **Joan Catalá**
+- **Matilde Calleja**
+- **Lucía Díaz**
+- **Enrique Buerbaum**
+- **Sergio García**
+
+© 2026 Joan Catalá, Matilde Calleja, Lucía Díaz, Enrique Buerbaum y Sergio García. Año de realización: 2026.
