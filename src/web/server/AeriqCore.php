@@ -615,7 +615,9 @@ function aeriq_map_data(?array $access,array $query): array {
 const AERIQ_MAPA_MAX=10000;
 const AERIQ_PROVINCIAS=['A Coruña','Álava','Albacete','Alicante','Almería','Asturias','Ávila','Badajoz','Barcelona','Bizkaia','Burgos','Cáceres','Cádiz','Cantabria','Castellón','Ceuta','Ciudad Real','Córdoba','Cuenca','Gipuzkoa','Girona','Granada','Guadalajara','Huelva','Huesca','Illes Balears','Jaén','La Rioja','Las Palmas','León','Lleida','Lugo','Madrid','Málaga','Melilla','Murcia','Navarra','Ourense','Palencia','Pontevedra','Salamanca','Santa Cruz de Tenerife','Segovia','Sevilla','Soria','Tarragona','Teruel','Toledo','Valencia','Valladolid','Zamora','Zaragoza'];
 const AERIQ_COMMERCIAL_EMAIL_DEFAULT='codigonorte.aeriq@gmail.com';
-const AERIQ_DURACIONES=['1 semana','2 semanas','1 mes','3 meses','Más de 3 meses','A definir con Código Norte'];
+// Lo que se le dice al solicitante en la respuesta y en el correo de acuse: el precio no se fija al enviar.
+const AERIQ_PRESUPUESTO_AVISO='Código Norte revisará las necesidades del estudio (zona, duración y lo que nos cuentas) y después te enviará el presupuesto definitivo. Enviar la solicitud no te compromete a nada.';
+const AERIQ_DURACIONES=['1 semana','1 mes','Más de 1 mes','No lo sé'];
 function aeriq_field_text(array $d,string $key,int $max,string $message,bool $optional=false): string {
     $v=$d[$key]??'';
     if (!is_string($v)) throw new AeriqError($message,'invalid_input',$key);
@@ -649,6 +651,12 @@ function aeriq_request(array $d): array {
     $codes=array_values(array_unique(array_filter($codes,'is_string')));
     $objectives=AeriqRepository::objectivesByCode($codes);
     if (!$codes || count($objectives)!==count($codes)) throw new AeriqError('Marca al menos un objetivo de la medición.','invalid_input','objectives');
+    // Resultados o informes que espera recibir: opcional (ninguno, uno o varios), siempre del catálogo.
+    $wanted=$d['results']??[];
+    if (!is_array($wanted) || count($wanted)>20) throw new AeriqError('Elige los resultados de la lista.','invalid_input','results');
+    $wanted=array_values(array_unique(array_filter($wanted,'is_string')));
+    $results=AeriqRepository::resultsByCode($wanted);
+    if (count($results)!==count($wanted)) throw new AeriqError('Elige los resultados de la lista.','invalid_input','results');
     $needs=aeriq_field_text($d,'needs',6000,'Cuéntanos qué necesitas (máximo 6000 caracteres).');
     if (($d['consent']??false)!==true) throw new AeriqError('Debes autorizar el tratamiento de los datos para gestionar la solicitud.','invalid_input','consent');
     // Superficie, duración e inicio solo se piden en los servicios que se presupuestan por zona (estudios).
@@ -673,6 +681,7 @@ function aeriq_request(array $d): array {
         // Toda solicitud nace en el primer estado del catálogo y queda registrada en el historial.
         AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_REQUEST_7,[(int)$service['id'],(int)$org['id'],$entity,$contact,$email,$phone,$municipality,$province,$zone,$surface,$duration,$start,$needs]);$id=(int)AeriqRepository::lastInsertId();
         foreach ($objectives as $o) AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_REQUEST_8,[$id,(int)$o['id']]);
+        foreach ($results as $r) AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_REQUEST_10,[$id,(int)$r['id']]);
         AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_REQUEST_9,[$id]);
         AeriqRepository::commit();
     } catch (Throwable $e) {AeriqRepository::rollback();throw $e;}
@@ -685,7 +694,8 @@ function aeriq_request(array $d): array {
             'Solicitud: #'.$id,'Servicio: '.$service,'Tipo de organización: '.$org['nombre'],'Organización: '.$entity,
             'Contacto: '.$contact,'Correo: '.$email,'Teléfono: '.($phone!==''?$phone:'—'),
             'Municipio: '.$municipality.' ('.$province.')','Zona: '.$zone,
-            'Objetivos: '.implode(', ',array_column($objectives,'nombre'))];
+            'Objetivos: '.implode(', ',array_column($objectives,'nombre')),
+            'Resultados solicitados: '.($results?implode(', ',array_column($results,'nombre')):'—')];
         if ($surface!==null) $lines[]='Superficie: '.rtrim(rtrim(number_format($surface,2,',','.'),'0'),',').' m²';
         if ($duration!=='') $lines[]='Duración: '.$duration;
         if ($start!==null) $lines[]='Inicio deseado: '.substr($start,0,7);
@@ -696,6 +706,7 @@ function aeriq_request(array $d): array {
     // T36: acuse al solicitante con el número y el resumen de lo que ha pedido. Si falla, la solicitud sigue guardada.
     $facts=['Número de solicitud'=>'#'.$id,'Servicio'=>$service,'Organización'=>$entity.' ('.$org['nombre'].')','Contacto'=>$contact,
         'Teléfono'=>$phone,'Lugar'=>$municipality.' ('.$province.')','Zona'=>$zone,'Objetivos'=>implode(', ',array_column($objectives,'nombre'))];
+    if ($results) $facts['Resultados solicitados']=implode(', ',array_column($results,'nombre'));
     if ($surface!==null) $facts['Superficie']=rtrim(rtrim(number_format($surface,2,',','.'),'0'),',').' m²';
     if ($duration!=='') $facts['Duración']=$duration;
     if ($start!==null) $facts['Inicio deseado']=substr($start,0,7);
@@ -706,11 +717,12 @@ function aeriq_request(array $d): array {
             ['p',"Hola, $contact:"],
             ['p','Gracias por contactar con Código Norte. Tu solicitud ha llegado correctamente y la revisaremos en los próximos días laborables. Te escribiremos a este correo cada vez que cambie de estado.'],
             ['facts',$facts],
+            ['p',AERIQ_PRESUPUESTO_AVISO],
             ['note','Guarda el número de solicitud: te servirá si necesitas escribirnos. Puedes responder a este correo para añadir información.'],
         ],'Solicitud #'.$id.' recibida');
         aeriq_mail($email,'AERIQ · Hemos recibido tu solicitud #'.$id,$mail['text'],(getenv('AERIQ_COMMERCIAL_EMAIL')?:AERIQ_COMMERCIAL_EMAIL_DEFAULT),$mail['html']);
     } catch (Throwable $e) { $sent=false;error_log('AERIQ: solicitud registrada; confirmación al solicitante no entregada.'); }
-    return ['ok'=>true,'id'=>$id,'mailed'=>$sent,'message'=>'Solicitud registrada. '.($sent?'Te hemos enviado un correo de confirmación. ':'').'Código Norte la revisará y te propondrá la solución que mejor encaje.'];
+    return ['ok'=>true,'id'=>$id,'mailed'=>$sent,'message'=>'Solicitud registrada. '.($sent?'Te hemos enviado un correo de confirmación. ':'').AERIQ_PRESUPUESTO_AVISO];
 }
 /**
  * Diseño lógico: solicitud: DatosSolicitud --> aeriq_enviar_solicitud() --> confirmacion: ConfirmacionSolicitud
@@ -733,6 +745,7 @@ function aeriq_request_catalogs(): array {
     return ['services'=>$services,
         'orgTypes'=>AeriqRepository::rows(AeriqQueryCatalog::Q_AERIQ_REQUEST_CATALOGS_2),
         'objectives'=>AeriqRepository::rows(AeriqQueryCatalog::Q_AERIQ_REQUEST_CATALOGS_3),
+        'results'=>AeriqRepository::rows(AeriqQueryCatalog::Q_AERIQ_REQUEST_CATALOGS_4),
         'provinces'=>AERIQ_PROVINCIAS,'durations'=>AERIQ_DURACIONES];
 }
 /**
@@ -754,7 +767,7 @@ function aeriq_consultar_servicios(): array { return aeriq_request_catalogs(); }
  */
 function aeriq_requests(): array {
     $rows=AeriqRepository::rows(AeriqQueryCatalog::Q_AERIQ_REQUESTS_1);
-    $history=[];$objectives=[];
+    $history=[];$objectives=[];$results=[];
     if ($rows) {
         $ids=array_map(fn($r)=>(int)$r['id'],$rows);
         $wasFinal=[];
@@ -766,8 +779,9 @@ function aeriq_requests(): array {
             $wasFinal[$sid]=(bool)(int)$h['final'];
         }
         foreach (AeriqRepository::requestObjectives($ids) as $o) $objectives[(int)$o['solicitud_id']][]=$o['nombre'];
+        foreach (AeriqRepository::requestResults($ids) as $o) $results[(int)$o['solicitud_id']][]=$o['nombre'];
     }
-    foreach ($rows as &$r) { unset($r['servicio_id'],$r['tipo_organizacion_id'],$r['estado_id']); $r['objetivos']=$objectives[(int)$r['id']]??[]; $r['historial']=$history[(int)$r['id']]??[]; }
+    foreach ($rows as &$r) { unset($r['servicio_id'],$r['tipo_organizacion_id'],$r['estado_id']); $r['objetivos']=$objectives[(int)$r['id']]??[]; $r['resultados']=$results[(int)$r['id']]??[]; $r['historial']=$history[(int)$r['id']]??[]; }
     unset($r);
     return ['requests'=>$rows,'states'=>AeriqRepository::rows(AeriqQueryCatalog::Q_AERIQ_REQUESTS_2)];
 }

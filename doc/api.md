@@ -30,7 +30,7 @@ La acción `google` verifica la firma RS256 del ID token con los certificados p�
 | `device` | POST `organizacion.gestionar` | `id?`, `name,address,worker,campaign,active,simulated`; `worker` debe tener el permiso `mediciones.registrar` |
 | `readings` | GET `informes.ver` | `type` (14, 12 o `all`), `campaign,devices` (IDs con comas), `zone` (nombre de zona), `from,to`. Cada fila incluye `tipo`; los umbrales son `null` en magnitudes sin umbral (temperatura). Solo lecturas válidas; aparte, `discarded` lista (máximo 500) las descartadas del mismo filtro con `motivo_descarte`, para el bloque «Mediciones descartadas» del informe (no se incluye al exportar CSV) |
 | `map` | GET `mapa.organizacion` | Mismo formato de mapa público y, además, `dispositivo_id` y `dispositivo` (nombre del Orb) en cada medición, para dibujar la ruta de un Orb. Sin `informes.ver` solo ve sus propias asignaciones |
-| `requests` | GET `solicitudes.gestionar` | `requests` (con `servicio`, `servicio_nombre`, `estado`, `estado_nombre` e `historial`) y `states` (catálogo ordenado) |
+| `requests` | GET `solicitudes.gestionar` | `requests` (con `servicio`, `servicio_nombre`, `estado`, `estado_nombre`, `objetivos`, `resultados` e `historial`) y `states` (catálogo ordenado) |
 | `request-status` | POST `solicitudes.gestionar` | `id,status`; `status` es un código de `estados_solicitud` (`pendiente`, `en_revision`, `respondida`, `cerrada`). Solo hacia delante en el orden del catálogo (T38): volver atrás o cambiar una cerrada devuelve 409. Cada cambio queda en `solicitudes_historial` con la persona y la fecha y envía un correo al solicitante (T37), de cierre si el estado es final. Respuesta `ok,changed,estado,estado_nombre,mailed,message`; un fallo del correo no deshace el cambio (`mailed:false`) |
 | `request-reopen` | POST `solicitudes.gestionar` | `id`. Solo para solicitudes cerradas (si no, 409): vuelve a `en_revision`, lo apunta en el historial y avisa por correo al solicitante. En `requests`, cada entrada del historial lleva `reapertura: true` cuando sale de un estado final |
 
@@ -80,18 +80,19 @@ GET `?action=map&mode=real|simulated&hours=24|168|0` devuelve `measurements,mode
 
 GET `?action=services` devuelve los catálogos del formulario comercial:
 - `services`: código, nombre, descripción y `mide_superficie` de cada servicio activo (`kits`, `estudio`, `asesoramiento`), ordenados por `servicios.orden`.
-- `orgTypes` y `objectives`: código y nombre de los tipos de organización y de los objetivos de medición activos.
+- `orgTypes`, `objectives` y `results`: código y nombre de los tipos de organización, de los objetivos de medición y de los resultados o informes que se pueden pedir (`resultados_solicitud`), solo los activos.
 - `provinces`: provincias de España (por ahora solo se atiende España).
 - `durations`: duraciones que se ofrecen para un estudio.
 
 POST `?action=request` (máximo 8 por hora y dirección):
 - Obligatorios: `interest` (código de servicio), `orgType`, `entity`, `contact`, `email`, `municipality`, `province` (de `provinces`), `zone`, `objectives` (lista no vacía de códigos), `needs` (máximo 6.000 caracteres) y `consent: true`.
+- `results` es opcional: lista (máximo 20) de códigos de `results` con los resultados o informes que espera el cliente. Un código que no existe devuelve 422 con `field: "results"`.
 - `phone` es opcional. Si se envía, son 9 cifras que empiezan por 6, 7, 8 o 9, sin prefijo ni espacios.
 - Solo en servicios con `mide_superficie` (estudio): `duration` (de `durations`) es obligatoria; `surface` (m², mayor que 0) y `startMonth` (`AAAA-MM`, no anterior al mes actual) son opcionales. En el resto de servicios estos campos se ignoran.
 - No se pide cantidad de Orb: la recomienda Código Norte.
 - `website` es un campo trampa. Si llega con texto, se responde 201 sin guardar nada.
 
-Un error de validación devuelve 422 con `error` y `field` (el campo que hay que revisar). La solicitud nace en el primer estado del catálogo, guarda sus objetivos en `solicitud_objetivos` y se registra en `solicitudes_historial`. Devuelve número y confirmación de registro (`ok,id,mailed,message`). El solicitante recibe un correo de confirmación con el número y un resumen de lo que ha pedido (T36); si ese correo falla, la solicitud sigue guardada y `mailed` es `false`. Además se envía la solicitud completa por correo al buzón comercial (`codigonorte.aeriq@gmail.com` por defecto, o la variable de entorno `AERIQ_COMMERCIAL_EMAIL`), con `Reply-To` al correo del cliente. El fallo de ese correo no revierte la solicitud guardada.
+Un error de validación devuelve 422 con `error` y `field` (el campo que hay que revisar). La solicitud nace en el primer estado del catálogo, guarda sus objetivos en `solicitud_objetivos` y sus resultados pedidos en `solicitud_resultados`, y se registra en `solicitudes_historial`. Devuelve número y confirmación de registro (`ok,id,mailed,message`); `message` avisa de que el presupuesto definitivo se enviará después de revisar las necesidades del estudio, igual que la pantalla de confirmación y el correo al solicitante. El solicitante recibe un correo de confirmación con el número y un resumen de lo que ha pedido (T36); si ese correo falla, la solicitud sigue guardada y `mailed` es `false`. Además se envía la solicitud completa por correo al buzón comercial (`codigonorte.aeriq@gmail.com` por defecto, o la variable de entorno `AERIQ_COMMERCIAL_EMAIL`), con `Reply-To` al correo del cliente. El fallo de ese correo no revierte la solicitud guardada.
 
 ## Adaptador de consultas anteriores
 

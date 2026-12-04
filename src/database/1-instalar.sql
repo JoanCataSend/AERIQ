@@ -20,7 +20,7 @@
 --
 -- ⚠ BORRA todas las tablas y vistas de esa base antes de instalar.
 --
--- Crea: 29 tablas, 4 vistas, los catálogos (roles, permisos, magnitudes,
+-- Crea: 31 tablas, 4 vistas, los catálogos (roles, permisos, magnitudes,
 -- servicios…), la organización «AERIQ Gandia» y el admin principal
 --   gandia@gmail.com / 1234  (cámbiala tras el primer acceso).
 -- Después, si quieres datos de prueba, importa 2-simulacion.sql.
@@ -182,6 +182,21 @@ INSERT INTO objetivos_medicion (id,codigo,nombre,orden) VALUES
  (2,'salud_laboral','Salud y seguridad laboral',2),
  (3,'normativa','Informe técnico o normativa',3),
  (4,'investigacion','Investigación o divulgación',4),
+ (5,'otro','Otro',5);
+
+-- Qué resultados o informes espera recibir el cliente. Ayuda a preparar el presupuesto.
+CREATE TABLE resultados_solicitud (
+ id TINYINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ codigo VARCHAR(30) NOT NULL UNIQUE,
+ nombre VARCHAR(80) NOT NULL,
+ orden TINYINT UNSIGNED NOT NULL DEFAULT 0,
+ activo BOOLEAN NOT NULL DEFAULT TRUE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+INSERT INTO resultados_solicitud (id,codigo,nombre,orden) VALUES
+ (1,'informe_tecnico','Informe técnico con conclusiones',1),
+ (2,'datos_csv','Datos de medición descargables (CSV)',2),
+ (3,'mapa','Mapa de la zona medida',3),
+ (4,'evolucion','Evolución temporal y picos',4),
  (5,'otro','Otro',5);
 
 CREATE TABLE estados_solicitud (
@@ -377,6 +392,15 @@ CREATE TABLE solicitud_objetivos (
  FOREIGN KEY (objetivo_id) REFERENCES objetivos_medicion(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Resultados o informes pedidos en cada solicitud (ninguno, uno o varios).
+CREATE TABLE solicitud_resultados (
+ solicitud_id BIGINT UNSIGNED NOT NULL,
+ resultado_id TINYINT UNSIGNED NOT NULL,
+ PRIMARY KEY (solicitud_id,resultado_id),
+ FOREIGN KEY (solicitud_id) REFERENCES solicitudes(id) ON DELETE CASCADE,
+ FOREIGN KEY (resultado_id) REFERENCES resultados_solicitud(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- Quién cambió cada solicitud de estado y cuándo. usuario_id NULL = formulario público.
 CREATE TABLE solicitudes_historial (
  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -497,6 +521,8 @@ CREATE VIEW vista_solicitudes AS
  s.entidad,s.contacto,s.email,s.telefono,s.municipio,s.provincia,s.zona,s.superficie,s.duracion,s.inicio_deseado,
  (SELECT GROUP_CONCAT(o.nombre ORDER BY o.orden SEPARATOR ', ') FROM solicitud_objetivos so
   JOIN objetivos_medicion o ON o.id=so.objetivo_id WHERE so.solicitud_id=s.id) AS objetivos,
+ (SELECT GROUP_CONCAT(r.nombre ORDER BY r.orden SEPARATOR ', ') FROM solicitud_resultados sr
+  JOIN resultados_solicitud r ON r.id=sr.resultado_id WHERE sr.solicitud_id=s.id) AS resultados,
  (SELECT MAX(h.cambiado_en) FROM solicitudes_historial h WHERE h.solicitud_id=s.id) AS ultimo_cambio
  FROM solicitudes s JOIN servicios sv ON sv.id=s.servicio_id
  LEFT JOIN tipos_organizacion t ON t.id=s.tipo_organizacion_id

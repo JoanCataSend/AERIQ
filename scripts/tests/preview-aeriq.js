@@ -60,7 +60,8 @@ const mine=rows.map((r,n)=>({...r,dispositivo_id:device.id,dispositivo:device.no
 const catalogs={services:[{codigo:'kits',nombre:'Comprar Orb para mi organización',descripcion:'Sensores propios con app y panel. Te recomendamos cuántos necesitas.',mide_superficie:false},{codigo:'estudio',nombre:'Contratar un estudio de ozono',descripcion:'Medimos nosotros la zona durante un tiempo, sin comprar sensores, y entregamos un informe.',mide_superficie:true},{codigo:'asesoramiento',nombre:'No lo tengo claro, aconsejadme',descripcion:'Cuéntanos tu caso y te proponemos la opción que mejor encaja.',mide_superficie:false}],
  orgTypes:[{codigo:'administracion',nombre:'Administración pública'},{codigo:'empresa',nombre:'Empresa'},{codigo:'otra',nombre:'Otra entidad (centro educativo, asociación…)'}],
  objectives:[{codigo:'espacios_publicos',nombre:'Calidad del aire en espacios públicos'},{codigo:'salud_laboral',nombre:'Salud y seguridad laboral'},{codigo:'normativa',nombre:'Informe técnico o normativa'},{codigo:'investigacion',nombre:'Investigación o divulgación'},{codigo:'otro',nombre:'Otro'}],
- provinces:['Alicante','Castellón','Madrid','Valencia'],durations:['1 semana','2 semanas','1 mes','3 meses','Más de 3 meses','A definir con Código Norte']};
+ results:[{codigo:'informe_tecnico',nombre:'Informe técnico con conclusiones'},{codigo:'datos_csv',nombre:'Datos de medición descargables (CSV)'},{codigo:'mapa',nombre:'Mapa de la zona medida'},{codigo:'evolucion',nombre:'Evolución temporal y picos'},{codigo:'otro',nombre:'Otro'}],
+ provinces:['Alicante','Castellón','Madrid','Valencia'],durations:['1 semana','1 mes','Más de 1 mes','No lo sé']};
 /**
  * Diseño lógico: (parámetros de la firma) → server() → resultado de la operación; según scripts/README.md.
  * Descripción: Describe la operación realizada y su resultado.
@@ -70,7 +71,7 @@ const server=http.createServer((req,res)=>{
   if(u.pathname==='/auth.php')data={ok:true,csrf:'visual-test',user:{id:1,name:'Revisión',last:'visual',role:'admin',roleName:'Administrador',permissions:['informes.ver','mapa.organizacion','equipo.gestionar','datos.exportar'],organization:'Organización de prueba · revisión visual',organizationId:1,mustChangePassword:false,email:'admin@example.test'}};
   else if(u.pathname==='/portal.php'&&u.searchParams.get('action')==='map')data={measurements:u.searchParams.get('mode')==='simulated'?mine:[],mode:u.searchParams.get('mode'),truncated:false};
   else if(u.pathname==='/portal.php')data=u.searchParams.get('action')==='readings'?{readings:report}:{workers:[worker],campaigns:[campaign],devices:fleet,zones:[{id:1,nombre:campaign.zona}],roles:[{codigo:'trabajador',nombre:'Trabajador',descripcion:'Recoge mediciones con los Orb que tiene asignados.'},{codigo:'analista',nombre:'Analista',descripcion:'Consulta informes y exporta los datos de su organización.'}],thresholds:{umbral_medio:60,umbral_alto:100}};
-  else if(u.pathname==='/public.php'&&req.method==='POST')data={ok:true,id:42,message:'Solicitud registrada (revisión visual, no se guarda).'};
+  else if(u.pathname==='/public.php'&&req.method==='POST')data={ok:true,id:42,mailed:true,message:'Solicitud registrada (revisión visual, no se guarda).'};
   else if(u.pathname==='/public.php'&&u.searchParams.get('action')==='services')data=catalogs;
   else if(u.pathname==='/public.php')data={measurements:u.searchParams.get('mode')==='simulated'?rows:[],mode:u.searchParams.get('mode'),truncated:false};
   if(data){res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify(data));return;}

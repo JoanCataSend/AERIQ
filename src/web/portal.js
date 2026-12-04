@@ -777,6 +777,7 @@ function renderRequestDetail(r){
   add('Lugar',place);add('Zona',r.zona);add('Contacto',r.contacto);
   add('Correo',link('mailto:'+r.email,r.email));if(r.telefono)add('Teléfono',link('tel:'+r.telefono,r.telefono));
   if(r.objetivos?.length)add('Objetivos',r.objetivos.join(', '));
+  if(r.resultados?.length)add('Resultados',r.resultados.join(', '));
   if(r.duracion||r.superficie!=null||r.inicio_deseado)add('Estudio',`${r.superficie!=null?r.superficie+' m²':'Superficie por estimar'} · ${r.duracion||'Duración sin indicar'} · Inicio ${r.inicio_deseado?r.inicio_deseado.slice(0,7):'sin indicar'}`);
   const needs=el('p',r.necesidades);needs.className='request-needs';add('Necesita',needs);
   if(r.historial?.length){const log=el('ol');log.className='request-history';log.setAttribute('aria-label',`Historial de la solicitud ${r.id}`);r.historial.forEach((x,i)=>log.append(el('li',[x.reapertura?`Reabierta → ${x.estado_nombre}`:x.estado_nombre,when(x.cambiado_en,true),x.usuario||(i?'':'Formulario público')].filter(Boolean).join(' · '))));add('Historial',log);}

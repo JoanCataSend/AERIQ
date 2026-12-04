@@ -24,7 +24,7 @@ const worker={id:2,nombre:'Pau',apellidos:'Operador',email:'worker@example.test'
 const campaign={id:1,nombre:'Campaña de prueba',zona:'Campus',inicio:'2026-11-01',fin:'2026-12-01',activa:1,estado:'activa',publicar:1,radio_m:30,umbral_medio:60,umbral_alto:100};
 const device={id:1,nombre:'Orb original',direccion_ble:'D0:00:00:00:00:01',bateria_pct:57,bateria_en:'2026-11-03 08:00:00.000',trabajador_id:2,trabajador:worker.email,campana_id:1,campana:campaign.nombre,activo:1,simulado:1,ultima_medicion:'2026-11-03 08:00:00'};
 // Catálogos del formulario comercial: incluye un servicio nuevo con datos de estudio para comprobar que manda la base de datos.
-const catalogs={services:[{codigo:'kits',nombre:'Comprar Orb para mi organización',descripcion:'Sensores propios.',mide_superficie:false},{codigo:'estudio',nombre:'Contratar un estudio de ozono',descripcion:'Medimos nosotros.',mide_superficie:true},{codigo:'auditoria',nombre:'Servicio nuevo de prueba',descripcion:'',mide_superficie:true}],orgTypes:[{codigo:'administracion',nombre:'Administración pública'},{codigo:'empresa',nombre:'Empresa'},{codigo:'otra',nombre:'Otra entidad'}],objectives:[{codigo:'espacios_publicos',nombre:'Calidad del aire en espacios públicos'},{codigo:'otro',nombre:'Otro'}],provinces:['Madrid','Valencia'],durations:['1 semana','2 semanas','A definir con Código Norte']};
+const catalogs={services:[{codigo:'kits',nombre:'Comprar Orb para mi organización',descripcion:'Sensores propios.',mide_superficie:false},{codigo:'estudio',nombre:'Contratar un estudio de ozono',descripcion:'Medimos nosotros.',mide_superficie:true},{codigo:'auditoria',nombre:'Servicio nuevo de prueba',descripcion:'',mide_superficie:true}],orgTypes:[{codigo:'administracion',nombre:'Administración pública'},{codigo:'empresa',nombre:'Empresa'},{codigo:'otra',nombre:'Otra entidad'}],objectives:[{codigo:'espacios_publicos',nombre:'Calidad del aire en espacios públicos'},{codigo:'otro',nombre:'Otro'}],results:[{codigo:'informe_tecnico',nombre:'Informe técnico con conclusiones'},{codigo:'datos_csv',nombre:'Datos de medición descargables (CSV)'}],provinces:['Madrid','Valencia'],durations:['1 semana','1 mes','Más de 1 mes','No lo sé']};
 const measurement={id:1,campaignId:1,valor:68,unidad:'ppb',capturada_en:'2026-11-03 08:00:00.000',latitud:38.99665,longitud:-.166,simulado:true,zona:'Campus',radio_m:30,umbral_medio:60,umbral_alto:100,dispositivo:'Orb original',campana:'Campaña de prueba'};
 /**
  * Diseño lógico: name: Text, search: Text --> page() --> Text
@@ -66,7 +66,7 @@ async function page(name,search=''){
     else if(u.pathname==='/portal.php'){
       if(body){if(u.searchParams.get('action')==='device')device.nombre=body.name;data={ok:true,id:1};}
       else data=u.searchParams.get('action')==='readings'?{readings:[measurement],discarded:[{...measurement,id:9,valor:742,valida:0,motivo_descarte:'fuera_de_rango'}]}:u.searchParams.get('action')==='map'?{measurements:[measurement]}:{workers:[worker],campaigns:[campaign],devices:[device],zones:[{id:1,nombre:'Campus'}],roles:user.permissions.includes('campanas.gestionar')?[{codigo:'admin_campana',nombre:'Admin de campaña'}]:[{codigo:'trabajador',nombre:'Operador'}],thresholds:{umbral_medio:60,umbral_alto:100}};
-    }else if(u.pathname==='/public.php')data=body?{ok:true,id:7,message:'Solicitud registrada.'}:u.searchParams.get('action')==='services'?catalogs:{measurements:[measurement],truncated:false};
+    }else if(u.pathname==='/public.php')data=body?{ok:true,id:7,mailed:true,message:'Solicitud registrada.'}:u.searchParams.get('action')==='services'?catalogs:{measurements:[measurement],truncated:false};
     else data=[];
     return {ok:true,status:200,headers:{get:()=> 'application/json'},json:async()=>data};
   };
@@ -234,7 +234,7 @@ async function page(name,search=''){
     const d=p.document,f=d.querySelector('#service-form'),radios=()=>[...d.querySelectorAll('[name=interest]')];
     assert.deepEqual(radios().map(r=>r.value),['kits','estudio','auditoria']);assert(radios()[0].checked);
     assert.equal(d.querySelector('#org-type').value,'empresa');assert(!d.querySelector('[name=quantity]'));
-    assert.equal(d.querySelectorAll('[name=objectives]').length,2);assert.equal(d.querySelectorAll('#province option').length,3);
+    assert.equal(d.querySelectorAll('[name=objectives]').length,2);assert(!d.querySelector('[name=results]'));assert(!d.querySelector('.study-intro'));assert.equal(d.querySelectorAll('#province option').length,3);
     assert(d.querySelector('[data-study]').hidden);assert(d.querySelector('[name=duration]').disabled);
     radios()[2].checked=true;radios()[2].dispatchEvent(new p.w.Event('change',{bubbles:true}));
     assert(!d.querySelector('[data-study]').hidden);assert(!d.querySelector('[name=duration]').disabled);assert(!d.querySelector('[name=surface]').required);
@@ -260,8 +260,9 @@ async function page(name,search=''){
      */
     const sent=p.calls.find(c=>c.path==='/public.php'&&c.body)?.body;
     assert.deepEqual({interest:sent.interest,orgType:sent.orgType,phone:sent.phone,objectives:sent.objectives,consent:sent.consent},{interest:'kits',orgType:'empresa',phone:'612345678',objectives:['otro'],consent:true});
-    assert(!('quantity' in sent)&&!('duration' in sent));
+    assert(!('quantity' in sent)&&!('duration' in sent));assert(!('results' in sent));
     assert(f.hidden);assert(!d.querySelector('#request-success').hidden);assert(d.querySelector('#success-title').textContent.includes('7'));
+    assert(d.querySelector('#success-text').textContent.includes('presupuesto definitivo'));
     // Tras enviar solo queda volver a la portada.
     const exits=[...d.querySelectorAll('#request-success a,#request-success button')];
     assert.equal(exits.length,1);assert.equal(exits[0].textContent,'Volver al menú');assert(exits[0].href.endsWith('/index.html'));assert(!d.querySelector('#new-request'));

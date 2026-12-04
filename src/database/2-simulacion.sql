@@ -212,6 +212,8 @@ INSERT INTO solicitudes (servicio_id,tipo_organizacion_id,estado_id,entidad,cont
 SET @s := (SELECT MIN(id) FROM solicitudes WHERE email='centro.simulacion@example.test' AND entidad='Centro educativo de ejemplo (simulación)');
 INSERT IGNORE INTO solicitud_objetivos (solicitud_id,objetivo_id)
  SELECT @s,o.id FROM objetivos_medicion o WHERE o.codigo IN ('espacios_publicos','investigacion');
+INSERT IGNORE INTO solicitud_resultados (solicitud_id,resultado_id)
+ SELECT @s,r.id FROM resultados_solicitud r WHERE r.codigo IN ('informe_tecnico','evolucion');
 INSERT INTO solicitudes_historial (solicitud_id,estado_id,usuario_id,cambiado_en)
  SELECT * FROM (SELECT @s,e.id,NULL,DATE_SUB(UTC_TIMESTAMP(),INTERVAL 24 HOUR) FROM estados_solicitud e WHERE e.codigo='pendiente'
   UNION ALL SELECT @s,e.id,@admin,DATE_SUB(UTC_TIMESTAMP(),INTERVAL 18 HOUR) FROM estados_solicitud e WHERE e.codigo='en_revision'
@@ -222,4 +224,4 @@ COMMIT;
 -- Resumen: lo que hay ahora en la base (fechas en UTC).
 SELECT campana, origen, COUNT(*) AS lecturas, MAX(fecha_utc) AS ultima_utc FROM vista_mediciones GROUP BY campana, origen ORDER BY campana;
 SELECT nombre, email, organizacion, rol, estado FROM vista_usuarios ORDER BY organizacion, rol;
-SELECT id, servicio, tipo_organizacion, estado, entidad, objetivos FROM vista_solicitudes ORDER BY id;
+SELECT id, servicio, tipo_organizacion, estado, entidad, objetivos, resultados FROM vista_solicitudes ORDER BY id;

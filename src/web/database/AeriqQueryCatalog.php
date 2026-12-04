@@ -41,6 +41,8 @@ final class AeriqQueryCatalog {
     public const OWNED_RESOURCE = 'SELECT * FROM %s WHERE id=? AND organizacion_id=?';
     public const REQUEST_HISTORY = 'SELECT h.solicitud_id,e.codigo AS estado,e.nombre AS estado_nombre,e.final,h.cambiado_en,CONCAT(u.nombre,\' \',u.apellidos) AS usuario FROM solicitudes_historial h JOIN estados_solicitud e ON e.id=h.estado_id LEFT JOIN usuarios u ON u.id=h.usuario_id WHERE h.solicitud_id IN (%s) ORDER BY h.cambiado_en,h.id';
     public const REQUEST_OBJECTIVES = 'SELECT so.solicitud_id,o.nombre FROM solicitud_objetivos so JOIN objetivos_medicion o ON o.id=so.objetivo_id WHERE so.solicitud_id IN (%s) ORDER BY o.orden,o.id';
+    public const REQUEST_RESULTS = 'SELECT sr.solicitud_id,r.nombre FROM solicitud_resultados sr JOIN resultados_solicitud r ON r.id=sr.resultado_id WHERE sr.solicitud_id IN (%s) ORDER BY r.orden,r.id';
+    public const RESULTS_BY_CODE = 'SELECT id,nombre FROM resultados_solicitud WHERE activo=1 AND codigo IN (%s)';
     public const Q_AERIQ_ACCESS_1 = 'SELECT u.id AS usuario_id,u.organizacion_id,u.campana_id,cp.nombre AS campana,o.nombre AS organizacion,u.rol_id,r.codigo AS rol,r.nombre AS rol_nombre,r.requiere_organizacion,u.debe_cambiar_clave AS cambiar_clave,u.activo,u.invitacion_expira_en FROM usuarios u JOIN roles r ON r.id=u.rol_id LEFT JOIN organizaciones o ON o.id=u.organizacion_id LEFT JOIN campanas cp ON cp.id=u.campana_id WHERE u.id=?';
     public const Q_AERIQ_ACCESS_2 = 'SELECT p.codigo FROM rol_permisos rp JOIN permisos p ON p.id=rp.permiso_id WHERE rp.rol_id=? ORDER BY p.codigo';
     public const Q_AERIQ_CAMPAIGN_ADMIN_1 = "SELECT TRIM(CONCAT(u.nombre,' ',u.apellidos)) AS n FROM usuarios u JOIN roles r ON r.id=u.rol_id WHERE u.campana_id=? AND u.id<>? AND r.codigo='admin_campana' AND (u.activo=1 OR u.debe_cambiar_clave=1) LIMIT 1";
@@ -144,6 +146,8 @@ final class AeriqQueryCatalog {
     public const Q_AERIQ_REQUEST_CATALOGS_1 = 'SELECT codigo,nombre,descripcion,mide_superficie FROM servicios WHERE activo=1 ORDER BY orden,id';
     public const Q_AERIQ_REQUEST_CATALOGS_2 = 'SELECT codigo,nombre FROM tipos_organizacion WHERE activo=1 ORDER BY orden,id';
     public const Q_AERIQ_REQUEST_CATALOGS_3 = 'SELECT codigo,nombre FROM objetivos_medicion WHERE activo=1 ORDER BY orden,id';
+    public const Q_AERIQ_REQUEST_CATALOGS_4 = 'SELECT codigo,nombre FROM resultados_solicitud WHERE activo=1 ORDER BY orden,id';
+    public const Q_AERIQ_REQUEST_10 = 'INSERT INTO solicitud_resultados(solicitud_id,resultado_id) VALUES(?,?)';
     public const Q_AERIQ_REQUESTS_1 = 'SELECT s.*,sv.codigo AS servicio,sv.nombre AS servicio_nombre,t.codigo AS tipo_organizacion,t.nombre AS tipo_organizacion_nombre,e.codigo AS estado,e.nombre AS estado_nombre FROM solicitudes s JOIN servicios sv ON sv.id=s.servicio_id LEFT JOIN tipos_organizacion t ON t.id=s.tipo_organizacion_id JOIN estados_solicitud e ON e.id=s.estado_id ORDER BY s.recibida_en DESC,s.id DESC LIMIT 1000';
     public const Q_AERIQ_REQUESTS_2 = 'SELECT codigo,nombre,final FROM estados_solicitud ORDER BY orden';
     public const Q_AERIQ_REQUEST_STATUS_1 = 'SELECT id,codigo,nombre,orden,final FROM estados_solicitud WHERE codigo=?';

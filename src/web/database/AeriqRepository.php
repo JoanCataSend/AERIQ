@@ -77,6 +77,16 @@ final class AeriqRepository {
     }
 
     /**
+     * Diseño lógico: ids: [Z] --> requestResults() --> [ResultadoSolicitud]
+     * Descripción: Devuelve los resultados o informes pedidos en cada una de las solicitudes indicadas.
+     */
+    public static function requestResults(array $ids): array {
+        if (!$ids) return [];
+        $query=sprintf(AeriqQueryCatalog::REQUEST_RESULTS,implode(',',array_fill(0,count($ids),'?')));
+        return self::rows($query,$ids);
+    }
+
+    /**
      * Diseño lógico: campaignId: Z, organizationId: Z, workerId: Z --> myCampaign() --> Text
      * Descripción: Procesa my campaign y devuelve el resultado correspondiente.
      */
@@ -187,6 +197,15 @@ final class AeriqRepository {
         if (!$codes) return [];
         $query=AeriqQueryCatalog::Q_AERIQ_REQUEST_3.implode(AeriqQueryCatalog::Q_AERIQ_REQUEST_4,array_fill(0,count($codes),AeriqQueryCatalog::Q_AERIQ_REQUEST_5)).AeriqQueryCatalog::Q_AERIQ_REQUEST_6;
         return self::rows($query,$codes);
+    }
+
+    /**
+     * Diseño lógico: codes: [Text] --> resultsByCode() --> [ResultadoSolicitud]
+     * Descripción: Devuelve los resultados activos del catálogo cuyos códigos se indican.
+     */
+    public static function resultsByCode(array $codes): array {
+        if (!$codes) return [];
+        return self::rows(sprintf(AeriqQueryCatalog::RESULTS_BY_CODE,implode(',',array_fill(0,count($codes),'?'))),$codes);
     }
 
     /**

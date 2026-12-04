@@ -364,7 +364,7 @@
      */
     const goals=(catalogs?.objectives||[]).filter(o=>data.objectives.includes(o.codigo)).map(o=>o.nombre).join(', ');
     $('#success-title').textContent=result.id?`Solicitud n.º ${result.id} recibida`:'Solicitud recibida';
-    $('#success-text').textContent=`Gracias, ${data.contact}. Código Norte la revisará y te escribirá a ${data.email}. Guarda el número de referencia por si necesitas consultarla.`;
+    $('#success-text').textContent=`Gracias, ${data.contact}. Hemos recibido tu solicitud. Código Norte revisará las necesidades del estudio y te enviará el presupuesto definitivo a ${data.email}; enviar la solicitud no te compromete a nada. `+(result.mailed===false?'No hemos podido enviarte el correo de confirmación: guarda el número de referencia.':'Guarda el número de referencia por si necesitas consultarla.');
     const rows=[['Me interesa',service],['Organización',`${data.entity}${org?` · ${org}`:''}`],['Ubicación',`${data.municipality} (${data.province})`],['Objetivos',goals]];
     if(data.duration)rows.push(['Duración del estudio',data.duration]);
     $('#success-summary').replaceChildren(...rows.flatMap(([term,detail])=>[el('dt',{textContent:term}),el('dd',{textContent:detail})]));

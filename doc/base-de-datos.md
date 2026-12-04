@@ -1,6 +1,6 @@
 # Modelo de datos
 
-AERIQ usa 29 tablas y 4 vistas en MariaDB. La definición completa está en [1-instalar.sql](../src/database/1-instalar.sql) y los datos de prueba en [2-simulacion.sql](../src/database/2-simulacion.sql). Cómo instalarla o pasarla a otro ordenador: [README de la base de datos](../src/database/README.md).
+AERIQ usa 31 tablas y 4 vistas en MariaDB. La definición completa está en [1-instalar.sql](../src/database/1-instalar.sql) y los datos de prueba en [2-simulacion.sql](../src/database/2-simulacion.sql). Cómo instalarla o pasarla a otro ordenador: [README de la base de datos](../src/database/README.md).
 
 La versión 2 del esquema sustituye los `ENUM` y los textos repetidos por **tablas de catálogo**. Un catálogo es una tabla pequeña con un `id`, un `codigo` estable que usa el programa y un `nombre` legible. Para añadir un rol, un permiso, un servicio o un estado basta con insertar una fila; no hace falta modificar la tabla ni el código.
 
@@ -36,6 +36,8 @@ erDiagram
   tipos_organizacion |o--o{ solicitudes : "tipo_organizacion_id"
   solicitudes ||--o{ solicitud_objetivos : ""
   objetivos_medicion ||--o{ solicitud_objetivos : ""
+  solicitudes ||--o{ solicitud_resultados : ""
+  resultados_solicitud ||--o{ solicitud_resultados : ""
   estados_solicitud ||--o{ solicitudes : "estado_id"
   solicitudes ||--o{ solicitudes_historial : ""
   estados_solicitud ||--o{ solicitudes_historial : ""
@@ -59,6 +61,7 @@ erDiagram
 | | `servicios` | Qué se puede solicitar (kits, estudio, asesoramiento), su orden y si piden datos de estudio |
 | | `tipos_organizacion` | Quién solicita: administración pública, empresa u otra entidad |
 | | `objetivos_medicion` | Para qué quiere medir el cliente (espacios públicos, salud laboral…) |
+| | `resultados_solicitud` | Resultados o informes que puede pedir el cliente (informe técnico, CSV, mapa, evolución…) |
 | | `estados_solicitud` | Estados de una solicitud comercial, su orden y si cierran el proceso |
 | Cuentas | `organizaciones` | Entidades cliente y Código Norte. El nombre es único |
 | | `usuarios` | Identidad, organización, `rol_id`, contraseña (hash), activación e invitación |
@@ -72,6 +75,7 @@ erDiagram
 | Mediciones | `mediciones` | Evento único, asignación, magnitud, valor, fechas UTC, GPS opcional y validez |
 | Solicitudes | `solicitudes` | Peticiones de presupuesto de la web |
 | | `solicitud_objetivos` | Objetivos marcados en cada solicitud (uno o varios) |
+| | `solicitud_resultados` | Resultados o informes pedidos en cada solicitud (ninguno, uno o varios) |
 | | `solicitudes_historial` | Cada cambio de estado: qué estado, quién y cuándo |
 | Seguridad | `codigos_email` | Hash de los códigos de recuperación de un solo uso |
 | | `sesiones_moviles` | Hash del token de la app y su caducidad |

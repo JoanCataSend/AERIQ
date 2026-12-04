@@ -41,6 +41,9 @@ def main():
     for p in (ROOT/'src/web').glob('*.php'):shutil.copy2(p,web/p.name)
     for p in (ROOT/'src/web/server').glob('*.php'):
         if p.name not in {'SDBaseDatos.php','SMTPConfig.php','MailConfig.php'}:shutil.copy2(p,web/'server'/p.name)
+    # Capas PHP que server/ incluye con rutas relativas (../business_logic, ../database…).
+    for layer in ['business_logic','communication','database']:
+        if (ROOT/'src/web'/layer).is_dir():shutil.copytree(ROOT/'src/web'/layer,web/layer,ignore=shutil.ignore_patterns('*.md'))
     dbport,httpport=port(),port();binary=Path(opt.mysql_bin)
     flags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0
     subprocess.run([str(binary/'mysql_install_db.exe'),f'--datadir={folder / "db"}',f'--port={dbport}','--silent'],check=True,capture_output=True,creationflags=flags)
@@ -76,7 +79,7 @@ def main():
         previous_admin=0
         for _ in range(2):
             sql('USE aeriq_install_test;'+install)
-            assert sql("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='aeriq_install_test' AND TABLE_TYPE='BASE TABLE'")=='29'
+            assert sql("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='aeriq_install_test' AND TABLE_TYPE='BASE TABLE'")=='31'
             assert sql("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='aeriq_install_test' AND TABLE_TYPE='VIEW'")=='4'
             assert sql('USE aeriq_install_test; SELECT id FROM magnitudes ORDER BY id')=='12\n14'
             admin_id,email,role=sql('USE aeriq_install_test; SELECT u.id,u.email,r.codigo FROM usuarios u JOIN roles r ON r.id=u.rol_id').split('\t')
@@ -172,7 +175,7 @@ class PHPMailer {
         catalogs=expect(200,'public.php?action=services');services=catalogs['services']
         assert [s['codigo'] for s in services]==['kits','estudio','asesoramiento'] and [s['mide_superficie'] for s in services]==[False,True,False]
         assert [o['codigo'] for o in catalogs['orgTypes']]==['administracion','empresa','otra']
-        assert len(catalogs['objectives'])==5 and len(catalogs['provinces'])==52 and 'A definir con Código Norte' in catalogs['durations']
+        assert len(catalogs['objectives'])==5 and len(catalogs['provinces'])==52 and 'No lo sé' in catalogs['durations']
         worker=expect(201,'portal.php?action=worker',{'name':'Worker','last':'One','email':'worker@example.test','role':'trabajador'},'a')
         mail=json.loads((web/'vendor/mail.jsonl').read_text(encoding='utf-8').splitlines()[-1]);temporary=re.search(r'Contraseña temporal: (\w+)',mail['body']).group(1)
         expect(200,'auth.php?action=session',identity='worker')
@@ -265,19 +268,21 @@ class PHPMailer {
         expect(200,'portal.php?action=device',{**device,'id':did,'active':False},'a')
         expect(403,'field.php',{**reading,'eventId':str(uuid.uuid4())},token=token)
         expect(403,'portal.php?action=requests',identity='a')
-        req={'interest':'estudio','orgType':'administracion','entity':'City','contact':'Contact','email':'client@example.test','phone':'','municipality':'Gandia','province':'Valencia','zone':'UPV','objectives':['espacios_publicos','investigacion'],'surface':100,'duration':'2 semanas','startMonth':'','needs':'Daily report','consent':True}
+        req={'interest':'estudio','orgType':'administracion','entity':'City','contact':'Contact','email':'client@example.test','phone':'','municipality':'Gandia','province':'Valencia','zone':'UPV','objectives':['espacios_publicos','investigacion'],'surface':100,'duration':'1 mes','startMonth':'','needs':'Daily report','results':['informe_tecnico','evolucion'],'consent':True}
         # public.php admite 8 solicitudes por hora y dirección: se reinicia el contador para probar cada caso.
         reset_rate=lambda:sql("USE aeriq_test; DELETE FROM limites_acceso")
         reset_rate();expect(422,'public.php?action=request',{**req,'consent':False})
-        for field,bad in [('phone','abc'),('phone','512345678'),('phone','61234567'),('orgType','ninguno'),('objectives',[]),('objectives',['inventado']),('province','Lisboa'),('duration','2 weeks'),('surface',-5),('startMonth','2020-01'),('interest','administracion')]:
+        for field,bad in [('phone','abc'),('phone','512345678'),('phone','61234567'),('orgType','ninguno'),('objectives',[]),('objectives',['inventado']),('results',['inventado']),('results','informe_tecnico'),('province','Lisboa'),('duration','2 weeks'),('surface',-5),('startMonth','2020-01'),('interest','administracion')]:
             reset_rate();assert expect(422,'public.php?action=request',{**req,field:bad}).get('field')==field,(field,bad)
         reset_rate();registered=expect(201,'public.php?action=request',{**req,'phone':'612345678'})
         assert registered['id']>0 # SMTP failure does not lose the persisted request.
+        assert registered['mailed'] is False and 'presupuesto definitivo' in registered['message']
         listing=expect(200,'portal.php?action=requests',identity='sales');requests=listing['requests'];assert len(requests)==1
         assert [s['codigo'] for s in listing['states']]==['pendiente','en_revision','respondida','cerrada']
         assert requests[0]['servicio']=='estudio' and requests[0]['estado']=='pendiente' and [h['estado'] for h in requests[0]['historial']]==['pendiente']
         assert requests[0]['tipo_organizacion']=='administracion' and requests[0]['telefono']=='612345678' and requests[0]['provincia']=='Valencia'
         assert requests[0]['objetivos']==['Calidad del aire en espacios públicos','Investigación o divulgación'] and 'cantidad' not in requests[0]
+        assert requests[0]['resultados']==['Informe técnico con conclusiones','Evolución temporal y picos']
         expect(422,'portal.php?action=request-status',{'id':registered['id'],'status':'en revision'},'sales')
         expect(200,'portal.php?action=request-status',{'id':registered['id'],'status':'respondida'},'sales')
         answered=expect(200,'portal.php?action=requests',identity='sales')['requests'][0]
@@ -287,11 +292,16 @@ class PHPMailer {
         expect(201,'public.php?action=request',{**req,'surface':'','startMonth':time.strftime('%Y-%m',time.gmtime())})
         for interest in ['kits','asesoramiento']:
             expect(201,'public.php?action=request',{**req,'interest':interest,'orgType':'empresa','surface':-1,'duration':'x'})
-        assert sql("USE aeriq_test; SELECT v.codigo,COALESCE(s.superficie,'-'),COALESCE(NULLIF(s.duracion,''),'-') FROM solicitudes s JOIN servicios v ON v.id=s.servicio_id ORDER BY s.id")=='estudio\t100\t2 semanas\nestudio\t-\t2 semanas\nkits\t-\t-\nasesoramiento\t-\t-'
+        assert sql("USE aeriq_test; SELECT v.codigo,COALESCE(s.superficie,'-'),COALESCE(NULLIF(s.duracion,''),'-') FROM solicitudes s JOIN servicios v ON v.id=s.servicio_id ORDER BY s.id")=='estudio\t100\t1 mes\nestudio\t-\t1 mes\nkits\t-\t-\nasesoramiento\t-\t-'
         assert sql('USE aeriq_test; SELECT COUNT(*) FROM solicitud_objetivos')=='8'
+        assert sql('USE aeriq_test; SELECT COUNT(*) FROM solicitud_resultados')=='8'
+        assert sql('USE aeriq_test; SELECT resultados FROM vista_solicitudes ORDER BY id LIMIT 1')=='Informe técnico con conclusiones, Evolución temporal y picos'
+        # Los resultados son opcionales: sin ellos (o con lista vacía) la solicitud también se guarda.
+        reset_rate();expect(201,'public.php?action=request',{k:v for k,v in req.items() if k!='results'});expect(201,'public.php?action=request',{**req,'results':[]})
+        assert sql('USE aeriq_test; SELECT COUNT(*) FROM solicitud_resultados')=='8'
         # Campo trampa: un bot recibe la misma respuesta, pero no se guarda nada.
         expect(201,'public.php?action=request',{**req,'website':'http://spam.example'})
-        assert len(expect(200,'portal.php?action=requests',identity='sales')['requests'])==4
+        assert len(expect(200,'portal.php?action=requests',identity='sales')['requests'])==6
         # Con el SMTP disponible, la solicitud completa llega al buzón comercial y «Responder» va al cliente.
         (web/'vendor/fail-mail').unlink()
         reset_rate();sent=expect(201,'public.php?action=request',{**req,'entity':'Ayuntamiento de prueba','phone':'612345678'})
@@ -302,7 +312,7 @@ class PHPMailer {
         for line in [f"Solicitud: #{sent['id']}",'Servicio: Contratar un estudio de ozono','Tipo de organización: Administración pública',
                      'Organización: Ayuntamiento de prueba','Contacto: Contact','Correo: client@example.test','Teléfono: 612345678',
                      'Municipio: Gandia (Valencia)','Zona: UPV','Objetivos: Calidad del aire en espacios públicos, Investigación o divulgación',
-                     'Superficie: 100 m²','Duración: 2 semanas','Daily report']:
+                     'Superficie: 100 m²','Duración: 1 mes','Daily report']:
             assert line in notice['body'],(line,notice['body'])
         # Sin variable de entorno, el destino es el buzón oficial de Código Norte.
         assert re.search(r"const AERIQ_COMMERCIAL_EMAIL_DEFAULT='([^']+)'",(ROOT/'src/web/server/AeriqCore.php').read_text(encoding='utf-8')).group(1)=='codigonorte.aeriq@gmail.com'
