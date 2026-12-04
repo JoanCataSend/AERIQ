@@ -137,7 +137,7 @@ const other=dense.slice(0,1).map(r=>({...r,campaignId:2}));
 assert.deepEqual(tally(domain.raster([group(other,30),group(dense,30)],lats,lngs)),tally(g));
 // Tope de evaluaciones: se marca recortado para avisarlo en el mapa.
 g=domain.raster([group(dense,30)],lats,lngs,{maxEvaluaciones:10});assert.deepEqual([g.evaluadas,g.recortado],[10,true]);
-// ---- Ruta de un Orb: orden de captura y tramos partidos por huecos de más de 10 minutos ----
+// ---- Ruta de un sensor: orden de captura y tramos partidos por huecos de más de 10 minutos ----
 /**
  * Diseño lógico: id: Text, t: Text, lat: Text --> at() --> Text
  * Descripción: Procesa at y devuelve el resultado correspondiente.

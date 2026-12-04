@@ -376,18 +376,18 @@ function aeriq_ingest(array $a,array $d): array {
     }
     AeriqRepository::begin();
     try {
-        $orb=AeriqRepository::one(AeriqQueryCatalog::Q_AERIQ_INGEST_2,[$device,aeriq_org($a),(int)$a['usuario_id']]);
-        if (!$orb || !(int)$orb['activo'] || !(int)$orb['campana_activa']) throw new AeriqError('AERIQ o campaña no asignados o inactivos.','forbidden');
-        if ((int)$orb['campana_id']!==$campaign || (isset($d['assignmentId']) && (int)$d['assignmentId']!==(int)$orb['asignacion_id'])) throw new AeriqError('La asignación ha cambiado. Actualiza tus asignaciones.','conflict');
-        if (strtoupper((string)($d['address']??''))!==$orb['direccion_ble']) throw new AeriqError('El anuncio no corresponde al AERIQ asignado.','forbidden');
-        $date=substr($captured,0,10);if ($date<$orb['inicio'] || $date>$orb['fin'] || $captured<$orb['iniciada_en']) throw new AeriqError('Lectura fuera de las fechas de la asignación/campaña.');
+        $sensor=AeriqRepository::one(AeriqQueryCatalog::Q_AERIQ_INGEST_2,[$device,aeriq_org($a),(int)$a['usuario_id']]);
+        if (!$sensor || !(int)$sensor['activo'] || !(int)$sensor['campana_activa']) throw new AeriqError('AERIQ o campaña no asignados o inactivos.','forbidden');
+        if ((int)$sensor['campana_id']!==$campaign || (isset($d['assignmentId']) && (int)$d['assignmentId']!==(int)$sensor['asignacion_id'])) throw new AeriqError('La asignación ha cambiado. Actualiza tus asignaciones.','conflict');
+        if (strtoupper((string)($d['address']??''))!==$sensor['direccion_ble']) throw new AeriqError('El anuncio no corresponde al AERIQ asignado.','forbidden');
+        $date=substr($captured,0,10);if ($date<$sensor['inicio'] || $date>$sensor['fin'] || $captured<$sensor['iniciada_en']) throw new AeriqError('Lectura fuera de las fechas de la asignación/campaña.');
         $old=AeriqRepository::one(AeriqQueryCatalog::Q_AERIQ_INGEST_3,[$event]);
         if ($old) {
             if ((int)$old['dispositivo_id']!==$device || (int)$old['trabajador_id']!==(int)$a['usuario_id'] || (int)$old['campana_id']!==$campaign || (int)$old['magnitud_id']!==$type || (float)$old['valor']!==$value || $old['capturada_en']!==$captured || ($old['latitud']===null?null:(float)$old['latitud'])!==$lat || ($old['longitud']===null?null:(float)$old['longitud'])!==$lon || ($old['precision_m']===null?null:(float)$old['precision_m'])!==$accuracy || (int)$old['contador']!==$count || (int)$old['rssi']!==$rssi) throw new AeriqError('La clave de lectura ya identifica otros datos.','conflict');
             AeriqRepository::commit();return ['ok'=>true,'duplicate'=>true,'id'=>(int)$old['id'],'eventId'=>$event,'valid'=>(bool)(int)$old['valida'],'reason'=>$old['motivo_descarte']];
         }
-        $reason=aeriq_discard_reason($magnitude,(int)$orb['asignacion_id'],$type,$value,$captured);
-        AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_INGEST_4,[$event,(int)$orb['asignacion_id'],$type,$value,$captured,$lat,$lon,$accuracy,$count,$rssi,(int)$orb['simulado'],$reason===null?1:0,$reason]);
+        $reason=aeriq_discard_reason($magnitude,(int)$sensor['asignacion_id'],$type,$value,$captured);
+        AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_INGEST_4,[$event,(int)$sensor['asignacion_id'],$type,$value,$captured,$lat,$lon,$accuracy,$count,$rssi,(int)$sensor['simulado'],$reason===null?1:0,$reason]);
         $id=(int)AeriqRepository::lastInsertId();AeriqRepository::commit();return ['ok'=>true,'duplicate'=>false,'id'=>$id,'eventId'=>$event,'valid'=>$reason===null,'reason'=>$reason];
     } catch (Throwable $e) {AeriqRepository::rollback();throw $e;}
 }
@@ -426,10 +426,10 @@ function aeriq_discard_reason(array $magnitude,int $assignment,int $type,float $
 function aeriq_battery(array $a,array $d): array {
     $device=aeriq_int($d['deviceId']??null);$percent=aeriq_int($d['percent']??null,0,100);
     $captured=aeriq_capture_time($d['capturedAt']??'');
-    $orb=AeriqRepository::one(AeriqQueryCatalog::Q_AERIQ_BATTERY_1,[$device,aeriq_org($a),(int)$a['usuario_id']]);
-    if (!$orb || !(int)$orb['activo']) throw new AeriqError('AERIQ no asignado o inactivo.','forbidden');
-    if ((int)$orb['simulado']) throw new AeriqError('Un AERIQ simulado no tiene batería que registrar.');
-    if (strtoupper((string)($d['address']??''))!==$orb['direccion_ble']) throw new AeriqError('El anuncio no corresponde al AERIQ asignado.','forbidden');
+    $sensor=AeriqRepository::one(AeriqQueryCatalog::Q_AERIQ_BATTERY_1,[$device,aeriq_org($a),(int)$a['usuario_id']]);
+    if (!$sensor || !(int)$sensor['activo']) throw new AeriqError('AERIQ no asignado o inactivo.','forbidden');
+    if ((int)$sensor['simulado']) throw new AeriqError('Un AERIQ simulado no tiene batería que registrar.');
+    if (strtoupper((string)($d['address']??''))!==$sensor['direccion_ble']) throw new AeriqError('El anuncio no corresponde al AERIQ asignado.','forbidden');
     $last=AeriqRepository::one(AeriqQueryCatalog::Q_AERIQ_BATTERY_2,[$device]);
     if ($last && (int)$last['porcentaje']===$percent && strtotime($captured.' UTC')-strtotime($last['capturada_en'].' UTC')<600) {
         return ['ok'=>true,'stored'=>false,'percent'=>$percent];

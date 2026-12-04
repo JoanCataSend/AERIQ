@@ -111,8 +111,8 @@ try {
             foreach ($data['Medida'] as $i=>$r) {
                 $id=$r['dispositivoId'];
                 if (!isset($mapped[$id])) {
-                    command($target,'INSERT INTO dispositivos(organizacion_id,nombre,activo,simulado) VALUES(?,?,0,1)',[$org,$legacy[$id]??('Orb importado '.$id)]);$orb=(int)$target->insert_id;
-                    command($target,'INSERT INTO asignaciones(organizacion_id,dispositivo_id,trabajador_id,campana_id,iniciada_en,finalizada_en) VALUES(?,?,?,?,?,?)',[$org,$orb,$operator,$campaign,$start.' 00:00:00',$end.' 23:59:59']);$mapped[$id]=(int)$target->insert_id;
+                    command($target,'INSERT INTO dispositivos(organizacion_id,nombre,activo,simulado) VALUES(?,?,0,1)',[$org,$legacy[$id]??('sensor importado '.$id)]);$sensor=(int)$target->insert_id;
+                    command($target,'INSERT INTO asignaciones(organizacion_id,dispositivo_id,trabajador_id,campana_id,iniciada_en,finalizada_en) VALUES(?,?,?,?,?,?)',[$org,$sensor,$operator,$campaign,$start.' 00:00:00',$end.' 23:59:59']);$mapped[$id]=(int)$target->insert_id;
                 }
                 $type=(int)$r['tipoMedidaId'];if(!in_array($type,[12,14],true))throw new RuntimeException('Magnitud antigua desconocida: importación revertida.');
                 $key='Medida/'.($r['id']??$r['medidaId']??$i);

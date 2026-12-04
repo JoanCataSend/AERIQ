@@ -129,7 +129,7 @@ CREATE TABLE modelos_dispositivo (
  nombre VARCHAR(120) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 INSERT INTO modelos_dispositivo (id,codigo,nombre) VALUES
- (1,'orb-v1','AERIQ v1 · nRF52840 (ozono y temperatura)');
+ (1,'sensor-v1','AERIQ v1 · nRF52840 (ozono y temperatura)');
 
 -- Qué magnitudes puede enviar cada modelo; la ingesta lo comprueba.
 CREATE TABLE modelo_magnitudes (

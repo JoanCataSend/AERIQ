@@ -4,7 +4,7 @@
 </FilesMatch>
 
 # Recursos estáticos pesados (modelo 3D e imágenes): una semana en la caché del navegador,
-# para que la precarga del Orb se reutilice al abrir su ficha y en visitas posteriores.
+# para que la precarga del sensor se reutilice al abrir su ficha y en visitas posteriores.
 <IfModule mod_headers.c>
     <FilesMatch "\.(glb|webp|png|jpe?g|svg)$">
         Header set Cache-Control "public, max-age=604800"

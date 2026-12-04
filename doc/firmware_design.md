@@ -1,4 +1,4 @@
-# Diseño de firmware Orb
+# Diseño de firmware sensor
 
 ## Component Design
 
@@ -6,7 +6,7 @@ El firmware en `src/firmware/NodoO3/` lee ozono y temperatura, valida las lectur
 
 ## Design Clarifications
 
-- El Orb comunica datos mediante anuncios; no hay protocolo de conexión persistente.
+- El sensor comunica datos mediante anuncios; no hay protocolo de conexión persistente.
 - Los pines, calibración y umbrales físicos dependen de la revisión del hardware y deben documentarse con mediciones reales.
 - No presentar lecturas simuladas como medidas físicas ni inventar estados de batería no expuestos por hardware.
 

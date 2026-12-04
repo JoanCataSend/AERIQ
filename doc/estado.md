@@ -2,10 +2,10 @@
 
 ## Cambios de esta revisión
 
-- AERIQ escrito de forma coherente; Código Norte como desarrolladora y Orb como dispositivo.
+- AERIQ escrito de forma coherente; Código Norte como desarrolladora y sensor como dispositivo.
 - Recuperación de diseño, recursos, galería, visor 3D, cuenta y flota anteriores. Las pantallas Android útiles se conservan y sus datos se conectan al servidor.
 - Suscripciones/venta ciudadana sustituidas por solicitudes para organizaciones, conforme a la especificación nueva.
-- Esquema único v4 con 31 tablas (incluye la batería de los Orb): catálogos de roles y permisos, servicios, estados, zonas, umbrales por magnitud y modelos de Orb en lugar de `ENUM`; claves foráneas, histórico de asignaciones y de solicitudes, y cuatro vistas para leer datos con nombres.
+- Esquema único v4 con 31 tablas (incluye la batería de los sensor): catálogos de roles y permisos, servicios, estados, zonas, umbrales por magnitud y modelos de sensor en lugar de `ENUM`; claves foráneas, histórico de asignaciones y de solicitudes, y cuatro vistas para leer datos con nombres.
 - Recreación explícita con copia previa y modo de simulación; importación hacia otra base sin modificar el origen.
 - Invitación temporal con caducidad y cuenta no operativa hasta activación.
 - Historial y exportación real en Android; comparación pública sin suscripción.
@@ -18,6 +18,6 @@ Pruebas JS de estadísticas/IDW/CSV y pruebas DOM de portada/3D, galería, flota
 
 ## Pendiente
 
-La aprobación del control de Chrome local agotó su tiempo y no se completó revisión visual. No se ha ejecutado sobre Plesk ni sobre su base actual. Faltan entrega real de correo, prueba visual/dispositivo y extremo a extremo con Orb físico. T22 necesita firmware y circuito/pines de batería/LED. No se ha supuesto ese contrato ni se muestra un porcentaje ficticio.
+La aprobación del control de Chrome local agotó su tiempo y no se completó revisión visual. No se ha ejecutado sobre Plesk ni sobre su base actual. Faltan entrega real de correo, prueba visual/dispositivo y extremo a extremo con sensor físico. T22 necesita firmware y circuito/pines de batería/LED. No se ha supuesto ese contrato ni se muestra un porcentaje ficticio.
 
 La [matriz T13–T30](tareas-sprint.md) deja cada dependencia pendiente identificada.

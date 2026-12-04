@@ -1,6 +1,6 @@
 ---
 name: AERIQ
-description: Mide en cualquier lugar con el Orb, un sensor que cabe en un llavero.
+description: Mide en cualquier lugar con el sensor, un sensor que cabe en un llavero.
 colors:
   brand: "#0e6b5e"
   brand-hover: "#0a594e"
@@ -143,7 +143,7 @@ components:
 
 **Creative North Star: "El escaparate silencioso"**
 
-AERIQ se presenta como un producto físico en un escaparate limpio: el Orb y el mapa son los protagonistas y todo lo demás retrocede. Titulares enormes y centrados en Hanken Grotesk con interletraje negativo, mucho aire vertical entre secciones, fondo blanco con tramos de gris muy claro y algún tramo de negro puro que cambia el ritmo. La dirección la fijó el usuario: presentación de producto minimalista al estilo de la web de Apple, sin copiar su marca.
+AERIQ se presenta como un producto físico en un escaparate limpio: el sensor y el mapa son los protagonistas y todo lo demás retrocede. Titulares enormes y centrados en Hanken Grotesk con interletraje negativo, mucho aire vertical entre secciones, fondo blanco con tramos de gris muy claro y algún tramo de negro puro que cambia el ritmo. La dirección la fijó el usuario: presentación de producto minimalista al estilo de la web de Apple, sin copiar su marca.
 
 La densidad sube en las páginas de operación (mapa, cuenta, organización, flota, formularios) pero el mundo es el mismo: misma tipografía, mismo verde como único acento, mismas superficies grises sin borde, misma cabecera fina translúcida. Una sola hoja de estilos (`src/web/aeriq.css`) sirve a todas las páginas.
 
@@ -194,7 +194,7 @@ Paleta casi neutra de blancos, grises fríos y tinta casi negra, con un verde pr
 **Character:** Una sola grotesca de ejes variables (400–800) usada en pesos intermedios (450, 550, 650, 750) para escalonar la jerarquía sin cambiar de familia. Los tamaños grandes se aprietan con interletraje negativo; el cuerpo queda casi neutro.
 
 ### Hierarchy
-- **Hero** (750, hasta 96 px, interlínea 1, −0,04 em): titular de primera vista de la portada, centrado, máximo 14ch. En la ficha del Orb el nombre del producto llega a 128 px (interlínea 0,95).
+- **Hero** (750, hasta 96 px, interlínea 1, −0,04 em): titular de primera vista de la portada, centrado, máximo 14ch. En la ficha del sensor el nombre del producto llega a 128 px (interlínea 0,95).
 - **Display** (700, hasta 64 px, 1,05, −0,035 em): titulares de sección grandes y centrados (despiece, bloques de portada). Los titulares de página interior y de acceso usan 750 y −0,04 / −0,035 em en el mismo rango.
 - **Headline** (650, hasta 48 px, 1,08, −0,03 em): cabeceras de sección alineadas a la izquierda.
 - **Title** (650–700, 21–26 px, −0,02 a −0,025 em): tarjetas del bento, paneles, pasos y reglas.
@@ -218,7 +218,7 @@ Cortes observados: 1050, 860, 780, 640 y 560 px.
 
 ## Elevation & Depth
 
-El sistema es plano por defecto: la profundidad la dan los cambios de tono (blanco, gris escaparate, negro) y no las sombras. Las sombras aparecen solo en lo que flota de verdad sobre otra cosa: controles sobre el mapa, el segmento seleccionado, el aviso, el diálogo, el menú móvil y los dispositivos dibujados de la primera vista. Las fotos del Orb y sus piezas llevan sombra proyectada propia (drop-shadow) para asentarse sobre el gris.
+El sistema es plano por defecto: la profundidad la dan los cambios de tono (blanco, gris escaparate, negro) y no las sombras. Las sombras aparecen solo en lo que flota de verdad sobre otra cosa: controles sobre el mapa, el segmento seleccionado, el aviso, el diálogo, el menú móvil y los dispositivos dibujados de la primera vista. Las fotos del sensor y sus piezas llevan sombra proyectada propia (drop-shadow) para asentarse sobre el gris.
 
 ### Shadow Vocabulary
 - **Apoyo leve** (`box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 4px 12px rgba(0,0,0,.05)`): segmento seleccionado, opción activa del estilo de mapa, chips de la maqueta.
@@ -231,7 +231,7 @@ El sistema es plano por defecto: la profundidad la dan los cambios de tono (blan
 
 Esquinas generosas y sin bordes en las superficies grandes (24 px en paneles y estadísticas, 28 px en tarjetas del bento, oferta y diálogo), cápsula completa en botones, botones sociales, selector de cantidad y estado del producto, y radios contenidos en los controles de formulario (12 px en campos de formulario, 10 px en controles del mapa y filas de lista, 16 px en miniaturas y tablas). Los puntos de nivel y los números de paso o de pieza son círculos. El portátil y el móvil de la primera vista se dibujan con CSS (bisel con sombras de anillo, base con degradado metálico, móvil de radio 34 px).
 
-Los recursos gráficos originales (fotos del Orb, piezas, maquetas, modelo 3D) están protegidos por SHA-256 y nunca se editan: solo se recortan con CSS (posición y escala dentro de un contenedor con `overflow:hidden`). Las maquetas del mapa muestran una interfaz antigua y se tapan con capas HTML (barra de búsqueda, leyenda, hoja inferior) que reproducen la interfaz actual.
+Los recursos gráficos originales (fotos del sensor, piezas, maquetas, modelo 3D) están protegidos por SHA-256 y nunca se editan: solo se recortan con CSS (posición y escala dentro de un contenedor con `overflow:hidden`). Las maquetas del mapa muestran una interfaz antigua y se tapan con capas HTML (barra de búsqueda, leyenda, hoja inferior) que reproducen la interfaz actual.
 
 ## Components
 
@@ -260,7 +260,7 @@ El enlace secundario característico: texto verde de marca a 17 px, peso 550, si
 - **Selects:** misma caja con chevron SVG en línea a la derecha. Controles segmentados sobre bandeja gris con la opción activa en blanco y apoyo leve.
 
 ### Navigation
-- **Cabecera:** fija, 56 px, blanco al 82 % con desenfoque y saturación, línea inferior al 8 % de negro. Logotipo de AERIQ a 24 px en todas las páginas. Menú idéntico en toda la web y solo con páginas, nunca anclas: «Mapa · El Orb · Organizaciones · Nosotros», más el botón «Solicitar presupuesto» (con sesión, el mismo menú más «Mi panel» o «Mi campaña» y sin botón). Enlaces de 14 px peso 500 en tinta media; la página actual (marcada por `auth-client.js`) pasa a tinta y peso 650. Por debajo de 860 px, menú desplegable a ancho completo con sombra flotante que incluye «Solicitar presupuesto».
+- **Cabecera:** fija, 56 px, blanco al 82 % con desenfoque y saturación, línea inferior al 8 % de negro. Logotipo de AERIQ a 24 px en todas las páginas. Menú idéntico en toda la web y solo con páginas, nunca anclas: «Mapa · El sensor · Organizaciones · Nosotros», más el botón «Solicitar presupuesto» (con sesión, el mismo menú más «Mi panel» o «Mi campaña» y sin botón). Enlaces de 14 px peso 500 en tinta media; la página actual (marcada por `auth-client.js`) pasa a tinta y peso 650. Por debajo de 860 px, menú desplegable a ancho completo con sombra flotante que incluye «Solicitar presupuesto».
 - **Navegación lateral (cuenta y organización):** enlaces de 15 px con radio 10 px; hover y activo sobre gris escaparate, el activo en peso 650.
 - **Migas:** 14 px en tinta suave, sobre los titulares de páginas interiores.
 
@@ -276,8 +276,8 @@ Cajas blancas al 97 % sin borde, radio 14 px y sombra flotante sobre el mapa Lea
 ### Dispositivos de la primera vista
 Portátil y móvil Android dibujados en CSS que enmarcan recortes de las maquetas protegidas del mapa, con capas HTML encima que actualizan la interfaz. El móvil se superpone abajo a la derecha del portátil. Firma de la portada; no se reutiliza como decoración en otras páginas.
 
-### Despiece del Orb
-La única animación autorada: una vista explosionada 3D sincronizada con el scroll (`orb-explode.js`, GSAP + ScrollTrigger, unos 1200 px de recorrido con la sección fijada). El Orb cerrado empieza centrado; al bajar se abre la tapa, la carcasa baja y las piezas reales salen de dentro mientras la escena (CSS 3D, con perspectiva) se inclina y gira a una vista de tres cuartos. Orden de montaje de arriba abajo: tapa, SparkFun, batería, sensor (en el fondo, sobre la rejilla) y carcasa. Cada pieza recibe su etiqueta 01–05 en una columna a la derecha, con una línea fina que se dibuja hasta un punto de anclaje; las etiquetas siguen a su pieza y nunca se solapan. Pasar el cursor, tocar o enfocar una pieza la aísla (las demás se atenúan y desenfocan, las vecinas se separan con un muelle; la línea y el número pasan a verde de marca). Un tirón de scroll separa algo más las piezas y vuelven con un muelle. En móvil, la escena ocupa el ancho y una leyenda bajo ella muestra la pieza actual, con cinco puntos para elegirla. Con `prefers-reduced-motion` o sin GSAP, el Orb se muestra abierto y quieto; sin JS, una columna de piezas con sus textos.
+### Despiece del sensor
+La única animación autorada: una vista explosionada 3D sincronizada con el scroll (`sensor-explode.js`, GSAP + ScrollTrigger, unos 1200 px de recorrido con la sección fijada). El sensor cerrado empieza centrado; al bajar se abre la tapa, la carcasa baja y las piezas reales salen de dentro mientras la escena (CSS 3D, con perspectiva) se inclina y gira a una vista de tres cuartos. Orden de montaje de arriba abajo: tapa, SparkFun, batería, sensor (en el fondo, sobre la rejilla) y carcasa. Cada pieza recibe su etiqueta 01–05 en una columna a la derecha, con una línea fina que se dibuja hasta un punto de anclaje; las etiquetas siguen a su pieza y nunca se solapan. Pasar el cursor, tocar o enfocar una pieza la aísla (las demás se atenúan y desenfocan, las vecinas se separan con un muelle; la línea y el número pasan a verde de marca). Un tirón de scroll separa algo más las piezas y vuelven con un muelle. En móvil, la escena ocupa el ancho y una leyenda bajo ella muestra la pieza actual, con cinco puntos para elegirla. Con `prefers-reduced-motion` o sin GSAP, el sensor se muestra abierto y quieto; sin JS, una columna de piezas con sus textos.
 
 ## Do's and Don'ts
 
@@ -296,5 +296,5 @@ La única animación autorada: una vista explosionada 3D sincronizada con el scr
 - **Don't** usar los colores de nivel en botones, fondos o decoración.
 - **Don't** añadir un segundo color de acento ni volver a los paneles bordeados del sistema anterior.
 - **Don't** editar, sustituir ni regenerar las imágenes, maquetas o el modelo 3D originales.
-- **Don't** añadir animaciones autoradas fuera del despiece del Orb.
+- **Don't** añadir animaciones autoradas fuera del despiece del sensor.
 - **Don't** copiar la marca de Apple (logotipos, nombres de producto, iconografía); la referencia es el nivel de acabado y la composición.

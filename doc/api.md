@@ -29,7 +29,7 @@ La acción `google` verifica la firma RS256 del ID token con los certificados p�
 | `campaign` | POST `organizacion.gestionar` | `id?`, `name,zone,start,end,active,public,radius,medium,high`. `zone` es el nombre: se reutiliza la zona si existe. `medium/high` se guardan en `campana_umbrales` |
 | `device` | POST `organizacion.gestionar` | `id?`, `name,address,worker,campaign,active,simulated`; `worker` debe tener el permiso `mediciones.registrar` |
 | `readings` | GET `informes.ver` | `type` (14, 12 o `all`), `campaign,devices` (IDs con comas), `zone` (nombre de zona), `from,to`. Cada fila incluye `tipo`; los umbrales son `null` en magnitudes sin umbral (temperatura). Solo lecturas válidas; aparte, `discarded` lista (máximo 500) las descartadas del mismo filtro con `motivo_descarte`, para el bloque «Mediciones descartadas» del informe (no se incluye al exportar CSV) |
-| `map` | GET `mapa.organizacion` | Mismo formato de mapa público y, además, `dispositivo_id` y `dispositivo` (nombre del Orb) en cada medición, para dibujar la ruta de un Orb. Sin `informes.ver` solo ve sus propias asignaciones |
+| `map` | GET `mapa.organizacion` | Mismo formato de mapa público y, además, `dispositivo_id` y `dispositivo` (nombre del sensor) en cada medición, para dibujar la ruta de un sensor. Sin `informes.ver` solo ve sus propias asignaciones |
 | `requests` | GET `solicitudes.gestionar` | `requests` (con `servicio`, `servicio_nombre`, `estado`, `estado_nombre`, `objetivos`, `resultados` e `historial`) y `states` (catálogo ordenado) |
 | `request-status` | POST `solicitudes.gestionar` | `id,status`; `status` es un código de `estados_solicitud` (`pendiente`, `en_revision`, `respondida`, `cerrada`). Solo hacia delante en el orden del catálogo (T38): volver atrás o cambiar una cerrada devuelve 409. Cada cambio queda en `solicitudes_historial` con la persona y la fecha y envía un correo al solicitante (T37), de cierre si el estado es final. Respuesta `ok,changed,estado,estado_nombre,mailed,message`; un fallo del correo no deshace el cambio (`mailed:false`) |
 | `request-reopen` | POST `solicitudes.gestionar` | `id`. Solo para solicitudes cerradas (si no, 409): vuelve a `en_revision`, lo apunta en el historial y avisa por correo al solicitante. En `requests`, cada entrada del historial lleva `reapertura: true` cuando sale de un estado final |
@@ -48,27 +48,27 @@ POST incluye:
 {"eventId":"014be610-334a-49cb-8f78-345af82a2551","deviceId":1,"assignmentId":1,"campaignId":1,"address":"D0:00:00:00:00:01","type":14,"unit":"ppb","value":68,"capturedAt":"2026-11-03T12:00:00.000Z","counter":7,"rssi":-60,"latitude":38.99665,"longitude":-0.166,"accuracy":5}
 ```
 
-POST `?action=battery` guarda la batería que anuncia el Orb (tipo BLE 16): `deviceId,address,percent` (0–100) y `capturedAt` (UTC). Exige el Orb asignado y activo, con la misma dirección BLE; un Orb simulado devuelve 422. Respuesta `ok,stored,percent`: `stored=false` cuando repite el último porcentaje en menos de 10 minutos. La app lo envía al cambiar el porcentaje o cada 10 minutos, fuera de la cola de lecturas.
+POST `?action=battery` guarda la batería que anuncia el sensor (tipo BLE 16): `deviceId,address,percent` (0–100) y `capturedAt` (UTC). Exige el sensor asignado y activo, con la misma dirección BLE; un sensor simulado devuelve 422. Respuesta `ok,stored,percent`: `stored=false` cuando repite el último porcentaje en menos de 10 minutos. La app lo envía al cambiar el porcentaje o cada 10 minutos, fuera de la cola de lecturas.
 
-POST `?action=share` es el interruptor «Compartir con la red»: `deviceId,share` (`true`/`false`). Exige el Orb asignado a quien llama y activo (403 si no). Si su asignación está en la **campaña personal** de esa persona («Mis mediciones · <id>», la que crea `sensor-link.php`), pone `campanas.publicar` a `share`: sus mediciones de ozono con GPS entran o salen del mapa público. Una campaña creada por la organización no cambia. Respuesta `ok,personal,published,message`. La app lo envía con `true` cada vez que se activa el envío (también al elegir el Orb) y con `false` solo cuando la persona apaga el interruptor; cerrar sesión o cambiar de Orb no despublica.
+POST `?action=share` es el interruptor «Compartir con la red»: `deviceId,share` (`true`/`false`). Exige el sensor asignado a quien llama y activo (403 si no). Si su asignación está en la **campaña personal** de esa persona («Mis mediciones · <id>», la que crea `sensor-link.php`), pone `campanas.publicar` a `share`: sus mediciones de ozono con GPS entran o salen del mapa público. Una campaña creada por la organización no cambia. Respuesta `ok,personal,published,message`. La app lo envía con `true` cada vez que se activa el envío (también al elegir el sensor) y con `false` solo cuando la persona apaga el interruptor; cerrar sesión o cambiar de sensor no despublica.
 
-Las asignaciones del GET y los `devices` de `portal.php?action=dashboard` incluyen `bateria_pct` y `bateria_en` (última batería conocida, `null` si el Orb nunca la ha enviado).
+Las asignaciones del GET y los `devices` de `portal.php?action=dashboard` incluyen `bateria_pct` y `bateria_en` (última batería conocida, `null` si el sensor nunca la ha enviado).
 
-GPS es opcional como conjunto. El servidor consulta el rango/unidad de `magnitudes`, rechaza (422) una magnitud que el modelo del Orb no mide (`modelo_magnitudes`), comprueba asignación y fechas, y toma la procedencia del Orb. `assignmentId` y `unit` se comprueban si se incluyen; la app actual siempre los envía. No se permite que un cliente elija otra organización o declare su lectura como real.
+GPS es opcional como conjunto. El servidor consulta el rango/unidad de `magnitudes`, rechaza (422) una magnitud que el modelo del sensor no mide (`modelo_magnitudes`), comprueba asignación y fechas, y toma la procedencia del sensor. `assignmentId` y `unit` se comprueban si se incluyen; la app actual siempre los envía. No se permite que un cliente elija otra organización o declare su lectura como real.
 
 **Validación de valores (HU35)**: la lectura se guarda siempre (cualquier entero del contrato BLE, −32768 a 65535), pero se marca `valida=0` con `motivo_descarte` cuando está fuera del rango de `magnitudes` (`fuera_de_rango`: ozono 0–500 ppb, temperatura −20–70 °C) o cuando salta más de `salto_maximo` (ozono 100 ppb, temperatura 10 °C) respecto a la media de las 5 lecturas anteriores de la misma asignación en los últimos 10 minutos, con al menos 3; la media cuenta las anómalas pero no las fuera de rango, así que un cambio real de nivel se alcanza en dos o tres lecturas (`anomala`). Las descartadas no salen en el mapa, historial, informes ni CSV; quedan registradas y se ven en el informe. Las asignaciones del GET incluyen `o3_minimo,o3_maximo,temperatura_minima,temperatura_maxima` para que la app avise al momento.
 
 El UUID de evento se genera una sola vez y se reutiliza al reintentar. Respuesta: `ok,id,eventId,duplicate,valid,reason` (`reason` es `null` o el motivo de descarte). Reutilizar el evento con datos diferentes devuelve 409; cambiar de asignación no reasigna lecturas históricas.
 
-## Orb de la campaña desde Android: `mobile-team.php`
+## sensor de la campaña desde Android: `mobile-team.php`
 
 Para el admin de campaña (permiso `equipo.gestionar`) con el token del móvil (`X-AERIQ-Token`). Es otra puerta a la misma lógica que el panel web: no añade reglas ni permisos.
 
-- GET devuelve `campaign` (`id,nombre`), `operators` (quienes pueden medir en su campaña: `id,nombre,orb,activo,pendiente`, sin correo ni teléfono) y `devices` (Orb de su campaña: `id,nombre,direccion_ble,trabajador_id,trabajador,activo,simulado,ultima_medicion`). Sale de `aeriq_dashboard()`.
-- POST registra o reasigna un Orb con `aeriq_device_save()`, igual que `portal.php?action=device`: `id?` (para un Orb ya registrado), `name,address,worker,active,simulated`. Solo a operadores de su campaña; un Orb por operador (si el operador llevaba otro, ese queda libre) y la asignación anterior del Orb se cierra.
-- Errores: 401 sin sesión, 403 sin `equipo.gestionar` (operador o admin principal), 404/409 si el Orb no es de su campaña o ya existe, 422 si la MAC o los campos no son válidos.
+- GET devuelve `campaign` (`id,nombre`), `operators` (quienes pueden medir en su campaña: `id,nombre,sensor,activo,pendiente`, sin correo ni teléfono) y `devices` (sensor de su campaña: `id,nombre,direccion_ble,trabajador_id,trabajador,activo,simulado,ultima_medicion`). Sale de `aeriq_dashboard()`.
+- POST registra o reasigna un sensor con `aeriq_device_save()`, igual que `portal.php?action=device`: `id?` (para un sensor ya registrado), `name,address,worker,active,simulated`. Solo a operadores de su campaña; un sensor por operador (si el operador llevaba otro, ese queda libre) y la asignación anterior del sensor se cierra.
+- Errores: 401 sin sesión, 403 sin `equipo.gestionar` (operador o admin principal), 404/409 si el sensor no es de su campaña o ya existe, 422 si la MAC o los campos no son válidos.
 
-La app Android lo usa en Panel → «Asignar un Orb con el móvil»: busca los Orb por Bluetooth para no teclear la MAC. El operador recibe la asignación en `GET field.php` al abrir su app.
+La app Android lo usa en Panel → «Asignar un sensor con el móvil»: busca los sensor por Bluetooth para no teclear la MAC. El operador recibe la asignación en `GET field.php` al abrir su app.
 
 ## Avisos desde Android: `mobile-avisos.php`
 
@@ -76,7 +76,7 @@ Las mismas acciones y reglas que los avisos de `portal.php` (`?action=notices|no
 
 ## Público: `public.php`
 
-GET `?action=map&mode=real|simulated&hours=24|168|0` devuelve `measurements,mode,hours,truncated`; `0` significa histórico completo dentro del límite. Solo incluye ozono válido con coordenadas y publicación de campaña autorizada. Máximo 10.000 lecturas recientes del filtro, sin identidad del trabajador ni del Orb: con el mapa público no se puede reconstruir el recorrido de nadie.
+GET `?action=map&mode=real|simulated&hours=24|168|0` devuelve `measurements,mode,hours,truncated`; `0` significa histórico completo dentro del límite. Solo incluye ozono válido con coordenadas y publicación de campaña autorizada. Máximo 10.000 lecturas recientes del filtro, sin identidad del trabajador ni del sensor: con el mapa público no se puede reconstruir el recorrido de nadie.
 
 GET `?action=services` devuelve los catálogos del formulario comercial:
 - `services`: código, nombre, descripción y `mide_superficie` de cada servicio activo (`kits`, `estudio`, `asesoramiento`), ordenados por `servicios.orden`.
@@ -89,7 +89,7 @@ POST `?action=request` (máximo 8 por hora y dirección):
 - `results` es opcional: lista (máximo 20) de códigos de `results` con los resultados o informes que espera el cliente. Un código que no existe devuelve 422 con `field: "results"`.
 - `phone` es opcional. Si se envía, son 9 cifras que empiezan por 6, 7, 8 o 9, sin prefijo ni espacios.
 - Solo en servicios con `mide_superficie` (estudio): `duration` (de `durations`) es obligatoria; `surface` (m², mayor que 0) y `startMonth` (`AAAA-MM`, no anterior al mes actual) son opcionales. En el resto de servicios estos campos se ignoran.
-- No se pide cantidad de Orb: la recomienda Código Norte.
+- No se pide cantidad de sensor: la recomienda Código Norte.
 - `website` es un campo trampa. Si llega con texto, se responde 201 sin guardar nada.
 
 Un error de validación devuelve 422 con `error` y `field` (el campo que hay que revisar). La solicitud nace en el primer estado del catálogo, guarda sus objetivos en `solicitud_objetivos` y sus resultados pedidos en `solicitud_resultados`, y se registra en `solicitudes_historial`. Devuelve número y confirmación de registro (`ok,id,mailed,message`); `message` avisa de que el presupuesto definitivo se enviará después de revisar las necesidades del estudio, igual que la pantalla de confirmación y el correo al solicitante. El solicitante recibe un correo de confirmación con el número y un resumen de lo que ha pedido (T36); si ese correo falla, la solicitud sigue guardada y `mailed` es `false`. Además se envía la solicitud completa por correo al buzón comercial (`codigonorte.aeriq@gmail.com` por defecto, o la variable de entorno `AERIQ_COMMERCIAL_EMAIL`), con `Reply-To` al correo del cliente. El fallo de ese correo no revierte la solicitud guardada.

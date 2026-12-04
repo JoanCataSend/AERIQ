@@ -1,7 +1,7 @@
 # Arquitectura AERIQ
 
 ```text
-Orb → anuncios BLE iBeacon → Android / AeriqFieldClient → field.php
+sensor → anuncios BLE iBeacon → Android / AeriqFieldClient → field.php
                                                         ↓
                                                     AeriqCore
                                                         ↓

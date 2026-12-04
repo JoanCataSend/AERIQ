@@ -94,7 +94,7 @@ final class AeriqRepository {
         return [
             'campaign'=>self::one(AeriqQueryCatalog::Q_AERIQ_MY_CAMPAIGN_1.AeriqQueryCatalog::UMBRALES_O3.AeriqQueryCatalog::Q_AERIQ_MY_CAMPAIGN_2.AeriqQueryCatalog::ESTADO_CAMPANA.AeriqQueryCatalog::Q_AERIQ_MY_CAMPAIGN_3.AeriqQueryCatalog::JOIN_UMBRALES_O3.AeriqQueryCatalog::Q_AERIQ_MY_CAMPAIGN_4,[$campaignId,$organizationId]),
             'admins'=>self::rows(AeriqQueryCatalog::Q_AERIQ_MY_CAMPAIGN_5,[$campaignId]),
-            'orb'=>self::one(AeriqQueryCatalog::Q_AERIQ_MY_CAMPAIGN_6.AeriqQueryCatalog::BATERIA.AeriqQueryCatalog::Q_AERIQ_MY_CAMPAIGN_7,[$workerId]),
+            'sensor'=>self::one(AeriqQueryCatalog::Q_AERIQ_MY_CAMPAIGN_6.AeriqQueryCatalog::BATERIA.AeriqQueryCatalog::Q_AERIQ_MY_CAMPAIGN_7,[$workerId]),
             'readings'=>self::rows(AeriqQueryCatalog::Q_AERIQ_MY_CAMPAIGN_8,[$workerId,$campaignId]),
         ];
     }

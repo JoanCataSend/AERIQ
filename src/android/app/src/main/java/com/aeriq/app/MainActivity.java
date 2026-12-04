@@ -123,10 +123,10 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         location = new ForegroundCaptureLocation(this);
         ble = new AeriqBleController(this, this::receive);
         ble.onBattery = this::receiveBattery;
-        // El operador no tiene que vincular a mano su único Orb: al verlo por Bluetooth se conecta y empieza a enviar.
+        // El operador no tiene que vincular a mano su único sensor: al verlo por Bluetooth se conecta y empieza a enviar.
         ble.onAutoSelect = () -> {
-            OrbAssignment orb = selected();
-            setSharing(orb != null && !orb.simulated);
+            OrbAssignment sensor = selected();
+            setSharing(sensor != null && !sensor.simulated);
             if (current == Screen.SENSOR || current == Screen.LINK) render();
         };
         if (state != null) {
@@ -205,7 +205,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         if (auth.user != null && auth.user.mustChangePassword) destination = Screen.CHANGE_PASSWORD;
         else if (auth.user == null && !PUBLIC.contains(destination)) {
             destination = Screen.LOGIN;
-            message("Inicia sesión con la cuenta de tu organización para usar tu Orb.", TONE_WARN);
+            message("Inicia sesión con la cuenta de tu organización para usar tu sensor.", TONE_WARN);
         } else if (auth.user != null && !auth.user.collects() && SENSOR_SCREENS.contains(destination)) {
             // Los administradores no miden: su pestaña es Panel (gestión en la web).
             destination = Screen.PANEL;
@@ -213,7 +213,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
             destination = auth.user == null ? Screen.LOGIN : Screen.SENSOR;
         } else if (destination == Screen.ASSIGN && (auth.user == null
             || !auth.user.can(AeriqAuthManager.User.PERMISSION_TEAM))) {
-            // Asignar Orb es del admin de campaña, como «Registrar Orb» en el panel web.
+            // Asignar sensor es del admin de campaña, como «Registrar sensor» en el panel web.
             destination = auth.user == null ? Screen.LOGIN : Screen.PANEL;
         } else if (NOTICE_SCREENS.contains(destination) && !noticesAvailable()) {
             destination = Screen.ACCOUNT;
@@ -221,7 +221,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
             destination = Screen.NOTICES;
         }
         if (destination == Screen.NOTICES && current != Screen.NOTICES) refreshNotices();
-        // Al salir de Asignar Orb se deja de buscar por Bluetooth: el admin no recibe lecturas.
+        // Al salir de Asignar sensor se deja de buscar por Bluetooth: el admin no recibe lecturas.
         if (current == Screen.ASSIGN && destination != Screen.ASSIGN && ble.scanning) ble.stopScan();
         if (destination == Screen.ASSIGN && current != Screen.ASSIGN) refreshTeam();
         if (current != destination || body.getChildCount() == 0 || mapScreen == null) {
@@ -275,11 +275,11 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
                 design.learn(body);
                 break;
             case SENSOR:
-                title("Mi Orb", null);
+                title("Mi sensor", null);
                 work.sensor(body, ble, assignments, assignmentStatus, serverStatus, sharing, history);
                 break;
             case LINK:
-                title("Vincular Orb", Screen.SENSOR);
+                title("Vincular sensor", Screen.SENSOR);
                 work.link(body, ble, assignments);
                 break;
             case HISTORY:
@@ -287,7 +287,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
                 design.history(body, history, historyStatus, selected());
                 break;
             case CONFIG:
-                title("Detalles del Orb", Screen.SENSOR);
+                title("Detalles del sensor", Screen.SENSOR);
                 design.details(body, ble, selected(), location.allowed());
                 break;
             case COMPARE:
@@ -303,7 +303,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
                 work.panel(body, auth.user);
                 break;
             case ASSIGN:
-                title("Asignar Orb", Screen.PANEL);
+                title("Asignar sensor", Screen.PANEL);
                 work.assign(body, ble, team, teamStatus);
                 break;
             case NOTICES:
@@ -365,7 +365,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
      * Descripción: Procesa show navigation y devuelve el resultado correspondiente..
      */
     private void showNavigation() {
-        // La segunda pestaña depende de los permisos: quien mide ve «Mi Orb»; quien gestiona, «Panel».
+        // La segunda pestaña depende de los permisos: quien mide ve «Mi sensor»; quien gestiona, «Panel».
         // Sin cuenta no hay segunda pestaña (T55): solo el mapa público, Aprende y Cuenta (para entrar).
         boolean manager = auth.user != null && !auth.user.collects() && auth.user.manages();
         Screen[] routes;
@@ -377,7 +377,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
             icons = new int[]{R.drawable.figma_nav_map, R.drawable.figma_nav_book, R.drawable.figma_nav_user};
         } else {
             routes = new Screen[]{Screen.MAP, manager ? Screen.PANEL : Screen.SENSOR, Screen.LEARN, Screen.ACCOUNT};
-            labels = new String[]{"Mapa", manager ? "Panel" : "Mi Orb", "Aprende", "Cuenta"};
+            labels = new String[]{"Mapa", manager ? "Panel" : "Mi sensor", "Aprende", "Cuenta"};
             icons = new int[]{R.drawable.figma_nav_map, manager ? R.drawable.ic_sliders : R.drawable.figma_nav_chip,
                 R.drawable.figma_nav_book, R.drawable.figma_nav_user};
         }
@@ -665,7 +665,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         });
     }
 
-    // ---------------------------------------------------------------- Asignar Orb (admin de campaña)
+    // ---------------------------------------------------------------- Asignar sensor (admin de campaña)
     private CampaignTeam team = CampaignTeam.empty();
     private String teamStatus = "Consultando tu campaña…";
 
@@ -684,14 +684,14 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
 
     /**
      * Diseño lógico: existing: Text, address: Text, name: Text, operator: Text --> assignOrb()
-     * Descripción: Procesa assign orb y devuelve el resultado correspondiente..
+     * Descripción: Procesa assign sensor y devuelve el resultado correspondiente..
      */
     public void assignOrb(CampaignTeam.Device existing, String address, String name, CampaignTeam.Operator operator) {
         message("Asignando " + name + " a " + operator.name + "…", TONE_INFO);
         field.assignOrb(existing == null ? null : existing.id, name, address, operator.id,
             existing != null && existing.simulated, error -> {
                 if (error != null) {
-                    new android.app.AlertDialog.Builder(this).setTitle("No se pudo asignar el Orb")
+                    new android.app.AlertDialog.Builder(this).setTitle("No se pudo asignar el sensor")
                         .setMessage(error).setPositiveButton("Entendido", null).show();
                     return;
                 }
@@ -706,10 +706,10 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
      */
     private OrbAssignment onlyRealAssignment() {
         OrbAssignment only = null;
-        for (OrbAssignment orb : assignments) {
-            if (orb.simulated || orb.address.isEmpty()) continue;
+        for (OrbAssignment sensor : assignments) {
+            if (sensor.simulated || sensor.address.isEmpty()) continue;
             if (only != null) return null;
-            only = orb;
+            only = sensor;
         }
         return only;
     }
@@ -765,7 +765,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
     }
 
     /**
-     * Envío a la campaña: las lecturas del Orb seleccionado se envían solas a su campaña. Publicarlas en el mapa
+     * Envío a la campaña: las lecturas del sensor seleccionado se envían solas a su campaña. Publicarlas en el mapa
      * público lo decide el administrador de la campaña desde el panel web, no la app.
      */
     /**
@@ -783,11 +783,11 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
 
     /**
      * Diseño lógico: address: Text --> selectOrb()
-     * Descripción: Procesa select orb y devuelve el resultado correspondiente..
+     * Descripción: Procesa select sensor y devuelve el resultado correspondiente..
      */
     public void selectOrb(String address) {
         if (assigned(address) == null) {
-            message("Tu admin todavía no te ha asignado este Orb.", TONE_WARN);
+            message("Tu admin todavía no te ha asignado este sensor.", TONE_WARN);
             return;
         }
         if (!address.equalsIgnoreCase(ble.selectedAddress)) setSharing(false);
@@ -1220,7 +1220,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
                     bold.setTextSize(9); bold.setColor(0xff17201d);
                     canvas.drawText("Fecha (hora local)", 40, y, bold);
                     canvas.drawText("Valor", 160, y, bold);
-                    canvas.drawText("Orb", 220, y, bold);
+                    canvas.drawText("sensor", 220, y, bold);
                     canvas.drawText("Zona", 390, y, bold);
                     y += 14;
                     normal.setTextSize(9);
@@ -1470,12 +1470,12 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
                 + "estés lejos; los puntos de medición se activan aquí."));
         steps.add(new SpotlightTour.Step("tour:locate", "Tu ubicación",
             "Centra el mapa donde estás. La app te pedirá permiso de ubicación solo cuando toques este botón."));
-        steps.add(new SpotlightTour.Step("tour:tab:" + Screen.SENSOR.name(), "Tu Orb",
-            "Si mides con un Orb, enciéndelo y acércalo al móvil: la app lo busca por Bluetooth (y te pide ese permiso "
-                + "entonces). Con un solo Orb asignado lo elige sola; con varios, lo tocas en «Vincular». Aquí ves el ozono "
-                + "en directo." + (signedIn ? "" : " Los Orb los asigna tu organización.")));
+        steps.add(new SpotlightTour.Step("tour:tab:" + Screen.SENSOR.name(), "Tu sensor",
+            "Si mides con un sensor, enciéndelo y acércalo al móvil: la app lo busca por Bluetooth (y te pide ese permiso "
+                + "entonces). Con un solo sensor asignado lo elige sola; con varios, lo tocas en «Vincular». Aquí ves el ozono "
+                + "en directo." + (signedIn ? "" : " Los sensor los asigna tu organización.")));
         steps.add(new SpotlightTour.Step("tour:tab:" + Screen.PANEL.name(), "Tu panel",
-            "Lo que gestionas desde la web y, si eres admin de campaña, «Asignar un Orb con el móvil»."));
+            "Lo que gestionas desde la web y, si eres admin de campaña, «Asignar un sensor con el móvil»."));
         steps.add(new SpotlightTour.Step("tour:tab:" + Screen.LEARN.name(), "Aprende",
             "Qué es el ozono, cómo afecta a la salud y qué dice la normativa. Desde aquí puedes repetir este tutorial."));
         steps.add(new SpotlightTour.Step("tour:tab:" + Screen.ACCOUNT.name(), signedIn ? "Tu cuenta" : "Entra con tu cuenta",

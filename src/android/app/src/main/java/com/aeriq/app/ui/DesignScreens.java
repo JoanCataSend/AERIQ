@@ -297,7 +297,7 @@ public final class DesignScreens {
         LinearLayout others = panel(body, 18);
         text(others, "Otros contaminantes", 18, true, INK, 0);
         String[][] rows = {
-            {"Ozono (O₃)", "Lo mide tu Orb", "Gas oxidante que se forma con la luz del sol. Es el contaminante que mide el Orb."},
+            {"Ozono (O₃)", "Lo mide tu sensor", "Gas oxidante que se forma con la luz del sol. Es el contaminante que mide el sensor."},
             {"Dióxido de nitrógeno (NO₂)", "Procede sobre todo del tráfico", "Lo emiten los motores de combustión. Irrita las vías respiratorias y ayuda a formar ozono."},
             {"Partículas (PM10 y PM2,5)", "Se pueden inhalar en profundidad", "Polvo y hollín microscópicos. Las PM2,5 llegan hasta los pulmones y la sangre."},
             {"Monóxido de carbono (CO)", "Combustión incompleta", "Gas sin olor que reduce el transporte de oxígeno en la sangre."}};
@@ -567,7 +567,7 @@ public final class DesignScreens {
     // ================================================================= Detalles del sensor
 
     /**
-     * Detalles del sensor para el operador: solo consulta. El nombre del Orb, su campaña y si se publica los
+     * Detalles del sensor para el operador: solo consulta. El nombre del sensor, su campaña y si se publica los
      * gestiona el admin de campaña en el panel web; el envío y la posición van siempre. Reconectar sí se ofrece.
      */
     /**
@@ -577,7 +577,7 @@ public final class DesignScreens {
     public void details(LinearLayout body, AeriqBleController ble, OrbAssignment sensor, boolean locationAllowed) {
         LinearLayout state = panel(body, 18);
         LinearLayout head = ui.row();
-        head.addView(ui.text("Estado del Orb", 18, true, INK), new LinearLayout.LayoutParams(0, -2, 1));
+        head.addView(ui.text("Estado del sensor", 18, true, INK), new LinearLayout.LayoutParams(0, -2, 1));
         TextView connected = chip("Conectado", PANEL_SOFT, GREEN);
         statusDot(connected, GREEN);
         head.addView(connected);
@@ -590,14 +590,14 @@ public final class DesignScreens {
 
         LinearLayout assignment = panel(body, 18);
         text(assignment, "Tu asignación", 18, true, INK, 0);
-        infoRow(assignment, "Orb", sensor == null ? "Sin Orb asignado" : activity.sensorName(sensor), true);
+        infoRow(assignment, "sensor", sensor == null ? "Sin sensor asignado" : activity.sensorName(sensor), true);
         infoRow(assignment, "Campaña", sensor == null ? "—" : sensor.campaign, false);
-        text(assignment, "El nombre del Orb, su campaña y si sale en el mapa público los gestiona el admin de tu campaña "
+        text(assignment, "El nombre del sensor, su campaña y si sale en el mapa público los gestiona el admin de tu campaña "
             + "desde el panel web.", 13, false, MUTED, 10);
 
         LinearLayout capture = panel(body, 18);
         text(capture, "Envío y ubicación", 18, true, INK, 0);
-        text(capture, "Con la app abierta, cada lectura del Orb se envía sola a tu campaña con su posición y hora. "
+        text(capture, "Con la app abierta, cada lectura del sensor se envía sola a tu campaña con su posición y hora. "
             + "Sin ubicación la lectura se guarda, pero no puede salir en el mapa.", 14, false, MUTED, 8);
         infoRow(capture, "Permiso de ubicación", locationAllowed ? "Permitido" : "Falta", false);
         if (!locationAllowed) {
@@ -613,12 +613,12 @@ public final class DesignScreens {
         LinearLayout.LayoutParams reconnectParams = new LinearLayout.LayoutParams(-1, ui.dp(54));
         reconnectParams.bottomMargin = ui.dp(12);
         body.addView(reconnect, reconnectParams);
-        footer(body, "Si el Orb no aparece, acércalo al móvil, comprueba que el Bluetooth está activado y pulsa Reconectar.");
+        footer(body, "Si el sensor no aparece, acércalo al móvil, comprueba que el Bluetooth está activado y pulsa Reconectar.");
 
         activity.updateLive(() -> {
             long age = System.currentTimeMillis() - ble.lastAdvertisementAt;
             boolean live = sensor != null && ble.lastAdvertisementAt > 0 && age <= 15_000;
-            connected.setText(live ? "Conectado" : sensor == null ? "Sin Orb" : "Sin conexión");
+            connected.setText(live ? "Conectado" : sensor == null ? "Sin sensor" : "Sin conexión");
             connected.setTextColor(live ? GREEN : MUTED);
             statusDot(connected, sensor == null ? 0 : live ? GREEN : MUTED);
             connected.setBackground(ui.shape(live ? PANEL_SOFT : CHIP, 16, 0));
@@ -872,12 +872,12 @@ public final class DesignScreens {
             () -> activity.go(Screen.EDIT_PROFILE));
         if (user.collects()) {
             data.addView(divider(), new LinearLayout.LayoutParams(-1, ui.dp(1)));
-            menuRow(data, R.drawable.figma_nav_chip, GREEN, PANEL_SOFT, "Mi Orb",
-                INK, sensor == null ? "Sin Orb conectado" : activity.sensorName(sensor) + " · Conectado", chevron(),
+            menuRow(data, R.drawable.figma_nav_chip, GREEN, PANEL_SOFT, "Mi sensor",
+                INK, sensor == null ? "Sin sensor conectado" : activity.sensorName(sensor) + " · Conectado", chevron(),
                 () -> activity.go(Screen.SENSOR));
         } else if (user.manages()) {
             data.addView(divider(), new LinearLayout.LayoutParams(-1, ui.dp(1)));
-            menuRow(data, R.drawable.ic_sliders, GREEN, PANEL_SOFT, "Panel", INK, "Asignar Orb, avisos y panel web", chevron(),
+            menuRow(data, R.drawable.ic_sliders, GREEN, PANEL_SOFT, "Panel", INK, "Asignar sensor, avisos y panel web", chevron(),
                 () -> activity.go(Screen.PANEL));
         }
 

@@ -1,6 +1,6 @@
 # Código AERIQ
 
-Este directorio reúne las partes ejecutables del sistema AERIQ: la app Android, el sitio y API web, y los archivos SQL de la base de datos. El firmware del Orb y las herramientas del proyecto se mantienen en sus carpetas correspondientes.
+Este directorio reúne las partes ejecutables del sistema AERIQ: la app Android, el sitio y API web, y los archivos SQL de la base de datos. El firmware del sensor y las herramientas del proyecto se mantienen en sus carpetas correspondientes.
 
 | Carpeta | Contenido |
 | --- | --- |

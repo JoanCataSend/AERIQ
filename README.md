@@ -1,6 +1,6 @@
-# AERIQ · Orb · Código Norte
+# AERIQ · sensor · Código Norte
 
-Proyecto académico de monitorización ambiental llamado **AERIQ**, con el sensor **Orb**.
+Proyecto académico de monitorización ambiental llamado **AERIQ**, con un sensor portátil.
 El firmware obtiene mediciones de ozono y temperatura, las procesa y las anuncia por Bluetooth Low Energy.
 La aplicación Android recibe las mediciones y las envía al servidor cuando hay conexión.
 La API en PHP guarda y organiza los datos en MariaDB para mostrarlos en mapas e informes web.
@@ -53,7 +53,7 @@ python scripts/tests/integration-aeriq.py
 
 Android: abre `src/android/` y ejecuta sus tareas Gradle. Los scripts usan Python 3.9+; la integración aislada necesita PHP y MariaDB locales. La aplicación utiliza el origen `https://jcatsen.upv.edu.es/AERIQ/` para cuentas, captura y mapas, centralizado en `ApiRoutes.java`.
 
-No se ha borrado, migrado ni publicado nada en Plesk. La batería/LED del Orb necesita hardware y firmware que no están incluidos. Las pruebas de radio/GPS en móvil y la revisión visual final se registran aparte de la compilación y de las pruebas automatizadas.
+No se ha borrado, migrado ni publicado nada en Plesk. La batería/LED del sensor necesita hardware y firmware que no están incluidos. Las pruebas de radio/GPS en móvil y la revisión visual final se registran aparte de la compilación y de las pruebas automatizadas.
 
 ---
 

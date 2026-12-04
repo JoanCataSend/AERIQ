@@ -14,7 +14,7 @@ Este índice reúne la documentación técnica y funcional del sistema: arquitec
 | [Interpolación](interpolacion.md) | Algoritmo del mapa, parámetros, zonas sin datos y validación |
 | [Comunicación con el trabajador](comunicacion-trabajador.md) | Investigación T48: opciones y recomendación (alcance pendiente de confirmar) |
 | [Diseño Android](android_design.md) | Arquitectura y flujo de captura en la app |
-| [Diseño de firmware](firmware_design.md) | Adquisición de sensores y contrato BLE del Orb |
+| [Diseño de firmware](firmware_design.md) | Adquisición de sensores y contrato BLE del sensor |
 | [API](api.md) | Contratos y permisos |
 | [Base de datos](base-de-datos.md) | Esquema único, relaciones y vistas legibles |
 | [Diseño de base de datos](database_design.md) | Especificación relacional de las tablas actuales |

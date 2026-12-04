@@ -94,7 +94,7 @@ def main():
                 assert sql("USE aeriq_install_test; SELECT COUNT(*) FROM usuarios u JOIN roles r ON r.id=u.rol_id WHERE r.codigo<>'admin' AND u.campana_id IS NULL")=='0'
                 assert sql('USE aeriq_install_test; SELECT MAX(n) FROM (SELECT COUNT(*) n FROM asignaciones WHERE finalizada_en IS NULL GROUP BY trabajador_id) t')=='1'
         assert sql("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='aeriq_install_test' AND TABLE_NAME IN ('tabla_antigua','vista_antigua')")=='0'
-        sql("CREATE DATABASE aeriq_old_test; USE aeriq_old_test; CREATE TABLE AeriqUsuario(id BIGINT PRIMARY KEY,nombre VARCHAR(90),apellidos VARCHAR(120),email VARCHAR(254),telefono VARCHAR(40),password_hash VARCHAR(255),verificado_en DATETIME); CREATE TABLE Dispositivo(dispositivoId VARCHAR(16),nombre VARCHAR(100)); CREATE TABLE TipoMedida(tipoMedidaId INT,nombre VARCHAR(30),unidad VARCHAR(16)); CREATE TABLE Medida(id INT,dispositivoId VARCHAR(16),tipoMedidaId INT,valor INT,fechaHora DATETIME); INSERT INTO Dispositivo VALUES('EPSG-GTI-PROY-3A','Orb de Sprint 0'); INSERT INTO TipoMedida VALUES(14,'Ozono','ppb'),(12,'Temperatura','°C'); INSERT INTO Medida VALUES(1,'EPSG-GTI-PROY-3A',14,123,UTC_TIMESTAMP()),(2,'EPSG-GTI-PROY-3A',12,-12,UTC_TIMESTAMP());")
+        sql("CREATE DATABASE aeriq_old_test; USE aeriq_old_test; CREATE TABLE AeriqUsuario(id BIGINT PRIMARY KEY,nombre VARCHAR(90),apellidos VARCHAR(120),email VARCHAR(254),telefono VARCHAR(40),password_hash VARCHAR(255),verificado_en DATETIME); CREATE TABLE Dispositivo(dispositivoId VARCHAR(16),nombre VARCHAR(100)); CREATE TABLE TipoMedida(tipoMedidaId INT,nombre VARCHAR(30),unidad VARCHAR(16)); CREATE TABLE Medida(id INT,dispositivoId VARCHAR(16),tipoMedidaId INT,valor INT,fechaHora DATETIME); INSERT INTO Dispositivo VALUES('EPSG-GTI-PROY-3A','sensor de Sprint 0'); INSERT INTO TipoMedida VALUES(14,'Ozono','ppb'),(12,'Temperatura','°C'); INSERT INTO Medida VALUES(1,'EPSG-GTI-PROY-3A',14,123,UTC_TIMESTAMP()),(2,'EPSG-GTI-PROY-3A',12,-12,UTC_TIMESTAMP());")
         sql('CREATE DATABASE aeriq_import_test; USE aeriq_import_test;'+schema)
         configs=[]
         for database in ['aeriq_old_test','aeriq_import_test']:
@@ -218,7 +218,7 @@ class PHPMailer {
             assert int(next(c for c in expect(200,'portal.php?action=dashboard',identity='a')['campaigns'] if c['id']==cid)['radio_m'])==good
         # El formulario del panel envía siempre el radio; sin él, el servidor vuelve al valor por defecto.
         campaign['radius']=40
-        device={'name':'Orb A','address':'AA:BB:CC:DD:EE:01','worker':worker['id'],'campaign':cid,'active':True,'simulated':True}
+        device={'name':'sensor A','address':'AA:BB:CC:DD:EE:01','worker':worker['id'],'campaign':cid,'active':True,'simulated':True}
         did=expect(200,'portal.php?action=device',device,'a')['id']
         expect(404,'portal.php?action=device',{**device,'id':did},'b')
         expect(403,'portal.php?action=device',{**device,'address':'AA:BB:CC:DD:EE:02'},'b')
@@ -247,7 +247,7 @@ class PHPMailer {
         assert expect(200,'public.php?action=map&mode=simulated')['measurements']==[]
         private=expect(200,'portal.php?action=map&mode=simulated',identity='a')
         assert len(private['measurements'])==3
-        # El mapa de la organización identifica el Orb de cada medición (ruta del Orb en la web).
+        # El mapa de la organización identifica el sensor de cada medición (ruta del sensor en la web).
         assert all(row['dispositivo_id']==did and row['dispositivo']==device['name'] for row in private['measurements'])
         sql(f"USE aeriq_test; INSERT INTO usuarios(id,organizacion_id,rol_id,nombre,apellidos,email,password_hash,verificado_en) VALUES(50,1,(SELECT id FROM roles WHERE codigo='trabajador'),'Segundo','Operador','second@example.test','{hashed}',UTC_TIMESTAMP());")
         expect(200,'portal.php?action=device',{**device,'id':did,'worker':50},'a')
@@ -260,7 +260,7 @@ class PHPMailer {
         assert len(published)==3
         # El mapa recibe el radio configurado en la campaña, que es el que aplica la interpolación.
         assert all(row['radio_m']==40 and row['simulado'] is True for row in published)
-        # El mapa público nunca dice qué Orb tomó cada medición: no se puede reconstruir su ruta.
+        # El mapa público nunca dice qué sensor tomó cada medición: no se puede reconstruir su ruta.
         assert not any('dispositivo_id' in row or 'dispositivo' in row for row in published)
         assert expect(200,'public.php?action=map&mode=real')['measurements']==[]
         expect(200,'portal.php?action=campaign',{**campaign,'id':cid,'public':False},'a')
@@ -317,9 +317,9 @@ class PHPMailer {
         # Sin variable de entorno, el destino es el buzón oficial de Código Norte.
         assert re.search(r"const AERIQ_COMMERCIAL_EMAIL_DEFAULT='([^']+)'",(ROOT/'src/web/server/AeriqCore.php').read_text(encoding='utf-8')).group(1)=='codigonorte.aeriq@gmail.com'
         # Autoasignación real desde Android: persistencia, idempotencia y aislamiento.
-        expect(401,'sensor-link.php',{'address':'AA:BB:CC:DD:EE:71','name':'Mi Orb'})
-        expect(422,'sensor-link.php',{'address':'incorrecta','name':'Mi Orb'},token=token)
-        linked=expect(200,'sensor-link.php',{'address':'AA:BB:CC:DD:EE:71','name':'Mi Orb real'},token=token)
+        expect(401,'sensor-link.php',{'address':'AA:BB:CC:DD:EE:71','name':'Mi sensor'})
+        expect(422,'sensor-link.php',{'address':'incorrecta','name':'Mi sensor'},token=token)
+        linked=expect(200,'sensor-link.php',{'address':'AA:BB:CC:DD:EE:71','name':'Mi sensor real'},token=token)
         own=next(row for row in linked['assignments'] if row['direccion_ble']=='AA:BB:CC:DD:EE:71')
         assert int(own['simulado'])==0 and int(own['publicar'])==0
         repeated=expect(200,'sensor-link.php',{'address':'AA:BB:CC:DD:EE:71','name':'Otro nombre'},token=token)
@@ -337,7 +337,7 @@ class PHPMailer {
         assert any(row['evento']==actual['eventId'] and int(row['simulado'])==0 for row in report)
         thermal={**actual,'eventId':str(uuid.uuid4()),'type':12,'value':-12,'unit':'°C'}
         expect(200,'field.php',thermal,token=token)
-        # El modelo del Orb decide qué magnitudes acepta la ingesta.
+        # El modelo del sensor decide qué magnitudes acepta la ingesta.
         sql("USE aeriq_test; INSERT INTO modelos_dispositivo(codigo,nombre) VALUES('solo-o3','Prueba solo ozono'); INSERT INTO modelo_magnitudes(modelo_id,magnitud_id) SELECT id,14 FROM modelos_dispositivo WHERE codigo='solo-o3';")
         sql(f"USE aeriq_test; UPDATE dispositivos SET modelo_id=(SELECT id FROM modelos_dispositivo WHERE codigo='solo-o3') WHERE id={own['id']}")
         expect(422,'field.php',{**thermal,'eventId':str(uuid.uuid4())},token=token)
@@ -348,7 +348,7 @@ class PHPMailer {
         both=expect(200,f"portal.php?action=readings&campaign={own['campana_id']}&type=all",identity='a')['readings']
         assert {row['unidad'] for row in both}=={'ppb','°C'}
         expect(422,'portal.php?action=readings&type=99',identity='a')
-        # Batería anunciada por el Orb real: se guarda, no se duplica y aparece en app y panel.
+        # Batería anunciada por el sensor real: se guarda, no se duplica y aparece en app y panel.
         now=dt.datetime.now(dt.timezone.utc).isoformat(timespec='milliseconds').replace('+00:00','Z')
         battery={'deviceId':own['id'],'address':own['direccion_ble'],'percent':57,'capturedAt':now}
         assert expect(200,'field.php?action=battery',battery,token=token)['stored'] is True
@@ -367,7 +367,7 @@ class PHPMailer {
         private_real=expect(200,'portal.php?action=map&mode=real',identity='a')['measurements']
         assert any(int(row['campaignId'])==int(own['campana_id']) for row in private_real)
         assert not any(int(row['campaignId'])==int(own['campana_id']) for row in expect(200,'public.php?action=map&mode=real')['measurements'])
-        # «Compartir con la red» publica y retira la campaña personal, sin exponer el Orb en el mapa público.
+        # «Compartir con la red» publica y retira la campaña personal, sin exponer el sensor en el mapa público.
         public_own=lambda:[row for row in expect(200,'public.php?action=map&mode=real')['measurements'] if int(row['campaignId'])==int(own['campana_id'])]
         expect(401,'field.php?action=share',{'deviceId':own['id'],'share':True})
         expect(422,'field.php?action=share',{'deviceId':own['id'],'share':'si'},token=token)
@@ -376,19 +376,19 @@ class PHPMailer {
         assert shared['personal'] is True and shared['published'] is True
         assert public_own() and not any('dispositivo_id' in row or 'dispositivo' in row for row in public_own())
         # Volver a vincular reutiliza la campaña personal aunque ya esté publicada.
-        again=expect(200,'sensor-link.php',{'address':'AA:BB:CC:DD:EE:71','name':'Mi Orb real'},token=token)
+        again=expect(200,'sensor-link.php',{'address':'AA:BB:CC:DD:EE:71','name':'Mi sensor real'},token=token)
         assert next(row for row in again['assignments'] if row['id']==own['id'])['campana_id']==own['campana_id']
         hidden=expect(200,'field.php?action=share',{'deviceId':own['id'],'share':False},token=token)
         assert hidden['personal'] is True and hidden['published'] is False and public_own()==[]
         # Una campaña creada por la organización no cambia: su publicación la decide quien la administra.
         sql(f"USE aeriq_test; INSERT INTO campanas(organizacion_id,zona_id,nombre,inicio,fin,activa,publicar) SELECT 1,zona_id,'Campaña de la organización',UTC_DATE(),UTC_DATE(),1,0 FROM campanas WHERE id={own['campana_id']};"
-            f" INSERT INTO dispositivos(organizacion_id,nombre,direccion_ble,simulado) VALUES(1,'Orb de campaña','AA:BB:CC:DD:EE:75',0);"
+            f" INSERT INTO dispositivos(organizacion_id,nombre,direccion_ble,simulado) VALUES(1,'sensor de campaña','AA:BB:CC:DD:EE:75',0);"
             f" INSERT INTO asignaciones(organizacion_id,dispositivo_id,trabajador_id,campana_id) SELECT 1,d.id,{worker['id']},c.id FROM dispositivos d,campanas c WHERE d.direccion_ble='AA:BB:CC:DD:EE:75' AND c.nombre='Campaña de la organización';")
         org_device=int(sql("USE aeriq_test; SELECT id FROM dispositivos WHERE direccion_ble='AA:BB:CC:DD:EE:75'"))
         org_share=expect(200,'field.php?action=share',{'deviceId':org_device,'share':True},token=token)
         assert org_share['personal'] is False and org_share['published'] is False
         assert sql("USE aeriq_test; SELECT publicar FROM campanas WHERE nombre='Campaña de la organización'")=='0'
-        # Fuera del resto de la prueba: un Orb dado de baja no aparece en las asignaciones.
+        # Fuera del resto de la prueba: un sensor dado de baja no aparece en las asignaciones.
         sql("USE aeriq_test; UPDATE dispositivos SET activo=0 WHERE direccion_ble='AA:BB:CC:DD:EE:75'")
         sql("USE aeriq_test; INSERT INTO dispositivos(organizacion_id,nombre,direccion_ble,simulado) VALUES(2,'Otra organización','AA:BB:CC:DD:EE:72',0),(1,'Ocupado','AA:BB:CC:DD:EE:73',0);")
         sql(f"USE aeriq_test; INSERT INTO asignaciones(organizacion_id,dispositivo_id,trabajador_id,campana_id) SELECT 1,id,50,{own['campana_id']} FROM dispositivos WHERE direccion_ble='AA:BB:CC:DD:EE:73'")
@@ -396,7 +396,7 @@ class PHPMailer {
             expect(409,'sensor-link.php',{'address':address,'name':'No robar'},token=token)
         assert sql("USE aeriq_test; SELECT COUNT(*) FROM dispositivos WHERE direccion_ble='incorrecta'")=='0'
         admin_session=expect(200,'mobile-auth.php?action=login',{'email':'admin-a@example.test','password':password})
-        admin_link=expect(200,'sensor-link.php',{'address':'AA:BB:CC:DD:EE:74','name':'Orb administrador'},token=admin_session['token'])
+        admin_link=expect(200,'sensor-link.php',{'address':'AA:BB:CC:DD:EE:74','name':'sensor administrador'},token=admin_session['token'])
         assert any(row['direccion_ble']=='AA:BB:CC:DD:EE:74' for row in admin_link['assignments'])
         assert len(expect(200,'field.php',token=admin_session['token'])['assignments'])==1
         sql("USE aeriq_test; UPDATE usuarios SET activo=0 WHERE email='worker@example.test'")

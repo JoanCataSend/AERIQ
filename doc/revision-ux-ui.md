@@ -8,7 +8,7 @@ Noviembre de 2026. Este documento tiene tres partes: el prompt de trabajo que gu
 
 > Eres un director de diseño de producto. Revisa y corrige la web (`src/web/`) y la app Android (`src/android/`) de AERIQ para que sean coherentes, comprensibles a la primera y no parezcan hechas por una IA. Trabaja así:
 >
-> **Contexto que no se negocia.** AERIQ es un producto B2B en prototipo: Código Norte vende kits de Orb y estudios de ozono a ayuntamientos, empresas y estudios puntuales; la ciudadanía consulta gratis el mapa público. Se conserva el mundo visual de `DESIGN.md` («El escaparate silencioso»: Hanken Grotesk, blanco y gris claro, verde `#0e6b5e` como único acento, tramos negros puntuales, fotos reales del Orb). No se inventan datos, clientes, cifras, testimonios ni certificaciones (PRODUCT.md). Los recursos gráficos originales no se editan. No se rompe nada que funcione: tras cada cambio pasan las pruebas del repositorio.
+> **Contexto que no se negocia.** AERIQ es un producto B2B en prototipo: Código Norte vende kits de sensor y estudios de ozono a ayuntamientos, empresas y estudios puntuales; la ciudadanía consulta gratis el mapa público. Se conserva el mundo visual de `DESIGN.md` («El escaparate silencioso»: Hanken Grotesk, blanco y gris claro, verde `#0e6b5e` como único acento, tramos negros puntuales, fotos reales del sensor). No se inventan datos, clientes, cifras, testimonios ni certificaciones (PRODUCT.md). Los recursos gráficos originales no se editan. No se rompe nada que funcione: tras cada cambio pasan las pruebas del repositorio.
 >
 > **Leyes de UX que se comprueban** (lawsofux.com, NN/g):
 > - **Jakob:** la web funciona como las que el visitante ya conoce. La cabecera lleva a páginas; las anclas a secciones solo dentro de una página y separadas de la navegación global.
@@ -49,7 +49,7 @@ Recorrido en Playwright a 1440 px y 390 px, con sesión y sin ella (preview loca
 | W2 | Hay dos menús distintos: sin sesión «El sensor · Organizaciones · Nosotros · Contacto» (sin «Mapa», el producto principal); con sesión «Inicio · Mapa · Mi campaña» (desaparece todo lo demás). | Coherencia · Jakob |
 | W3 | Página actual mal marcada: en `solicitar.html` aparece activo «Organizaciones». | Visibilidad del estado |
 | W4 | El logotipo de la cabecera cambia según la página: símbolo de Código Norte en portada, sensor y solicitar; logotipo de AERIQ en el resto. | Coherencia · confianza |
-| W5 | El dispositivo se llama «AERIQ» en la web («el AERIQ», «sensor AERIQ», «Dispositivos AERIQ») mientras la app, PRODUCT.md y el propio formulario lo llaman «Orb». | Coherencia de lenguaje |
+| W5 | El dispositivo se llama «AERIQ» en la web («el AERIQ», «sensor AERIQ», «Dispositivos AERIQ») mientras la app, PRODUCT.md y el propio formulario lo llaman «sensor». | Coherencia de lenguaje |
 | W6 | La misma acción tiene cinco nombres: «Contacto», «Solicitar presupuesto», «Solicitar estudio», «Preparar una solicitud», «Solicitar este kit». La cabecera no ofrece la acción de las organizaciones. | Von Restorff · Hick |
 | W7 | Entradilla del hero genérica («AERIQ es una plataforma de monitorización ambiental…»): la podría firmar cualquier empresa. | Señal IA: titulares sin compromiso |
 | W8 | El bento de prestaciones usa la plantilla «cifra gigante + titular + texto» («O₃», «BLE», «500 mAh»); «BLE» no significa nada para la ciudadanía. | Señal IA: hero-metric · Miller |
@@ -68,30 +68,30 @@ Revisión del código y los textos de cada pantalla (sin emulador, a petición d
 | # | Fallo | Ley o señal |
 |---|---|---|
 | A1 | «Ayuda y contacto» (Cuenta) abre una pantalla titulada «Soluciones AERIQ» con ofertas comerciales; no hay forma de contactar ni ayuda real, y el tutorial queda al final. | Coherencia · lo que dice es lo que hace |
-| A2 | El Panel dice «La gestión se hace en el panel web… La app es para quien mide con el Orb» y en Cuenta «La gestión se hace en la web», aunque desde la app ya se asignan Orb y se responden avisos. | Coherencia · copy desactualizado |
-| A3 | El estado del Orb usa el carácter «●» como icono («● Conectado», «● Sin conexión»). (Revisado: la app no muestra el botón de Apple, así que ese punto no aplica.) | Señal IA: glifos como iconos |
-| A4 | El mismo objeto se llama «sensor» y «Orb» según la pantalla: «Mi sensor», «Vincular sensor», «Detalles del sensor» frente a «Asignar Orb», «Tu Orb», «tu sensor AERIQ». | Coherencia de lenguaje |
+| A2 | El Panel dice «La gestión se hace en el panel web… La app es para quien mide con el sensor» y en Cuenta «La gestión se hace en la web», aunque desde la app ya se asignan sensor y se responden avisos. | Coherencia · copy desactualizado |
+| A3 | El estado del sensor usa el carácter «●» como icono («● Conectado», «● Sin conexión»). (Revisado: la app no muestra el botón de Apple, así que ese punto no aplica.) | Señal IA: glifos como iconos |
+| A4 | El mismo objeto se llama «sensor» y «sensor» según la pantalla: «Mi sensor», «Vincular sensor», «Detalles del sensor» frente a «Asignar sensor», «Tu sensor», «tu sensor AERIQ». | Coherencia de lenguaje |
 
 ## 4. Qué se corrigió
 
 ### Web
-- **Navegación (W1, W2, W3, W13):** la misma cabecera en las 11 páginas, solo con páginas: «Mapa · El Orb · Organizaciones · Nosotros» y el botón «Solicitar presupuesto». Con sesión se mantiene el mismo menú y se añade «Mi panel» o «Mi campaña». La página actual la marca `auth-client.js` (nunca a mano). En móvil el menú incluye el mapa y la acción principal. Se crean `organizaciones.html` (soluciones, cómo funciona, antes de pedirlo) y `nosotros.html` (quiénes somos), que sustituyen a las anclas `index.html#planes`, `#nosotros` y `#contacto`.
+- **Navegación (W1, W2, W3, W13):** la misma cabecera en las 11 páginas, solo con páginas: «Mapa · El sensor · Organizaciones · Nosotros» y el botón «Solicitar presupuesto». Con sesión se mantiene el mismo menú y se añade «Mi panel» o «Mi campaña». La página actual la marca `auth-client.js` (nunca a mano). En móvil el menú incluye el mapa y la acción principal. Se crean `organizaciones.html` (soluciones, cómo funciona, antes de pedirlo) y `nosotros.html` (quiénes somos), que sustituyen a las anclas `index.html#planes`, `#nosotros` y `#contacto`.
 - **Marca (W4):** logotipo de AERIQ en la cabecera de todas las páginas; Código Norte, en el pie.
-- **Nombre del dispositivo (W5):** «Orb» en la web pública y en el portal («Dispositivos Orb», «Orb por campaña», «Registrar y asignar Orb»…). «AERIQ» queda para el producto.
-- **Una sola acción (W6):** «Solicitar presupuesto» en cabecera, soluciones, ficha del Orb y cierre.
-- **Copy (W7, W15):** entradilla del hero concreta («Medimos el ozono a pie de calle con el Orb…», sustituida en diciembre de 2026 por el high concept «Mide en cualquier lugar», T51); ficha del Orb con titular «Orb» y subtítulo sin repetición.
+- **Nombre del dispositivo (W5):** «sensor» en la web pública y en el portal («Dispositivos sensor», «sensor por campaña», «Registrar y asignar sensor»…). «AERIQ» queda para el producto.
+- **Una sola acción (W6):** «Solicitar presupuesto» en cabecera, soluciones, ficha del sensor y cierre.
+- **Copy (W7, W15):** entradilla del hero concreta («Medimos el ozono a pie de calle con el sensor…», sustituida en diciembre de 2026 por el high concept «Mide en cualquier lugar», T51); ficha del sensor con titular «sensor» y subtítulo sin repetición.
 - **Prestaciones (W8):** la rejilla de cifras gigantes pasa a una ficha «Lo que lleva dentro» (mide, envía, batería, por qué ozono) junto al 3D y la foto del llavero.
 - **Señales de IA (W9, W10, W11, W14):** «Datos claros» en negro puro sin resplandor; tres soluciones iguales sin insignia «Recomendado»; títulos de grupo del formulario en frase normal; tarjeta de campaña del portal en color liso.
 - **Login (W12):** «Continuar con Apple» desactivado a la vista, con la nota «El acceso con Apple aún no está disponible».
 
 ### App Android
 - **A1:** «Ayuda y contacto» se titula así y empieza por el tutorial y por cómo pedir ayuda (un aviso a tu admin o, sin organización, escribir a Código Norte); las soluciones para organizaciones quedan después.
-- **A2:** el Panel y su fila en Cuenta dicen lo que se puede hacer desde la app (asignar Orb, avisos) y que el resto está en el panel web.
-- **A3:** el estado del Orb usa un punto de color dibujado en lugar del carácter «●».
-- **A4:** «Orb» en títulos, pestaña, estados del Bluetooth y textos («Mi Orb», «Vincular Orb», «Detalles del Orb», «Estado del Orb»…).
+- **A2:** el Panel y su fila en Cuenta dicen lo que se puede hacer desde la app (asignar sensor, avisos) y que el resto está en el panel web.
+- **A3:** el estado del sensor usa un punto de color dibujado en lugar del carácter «●».
+- **A4:** «sensor» en títulos, pestaña, estados del Bluetooth y textos («Mi sensor», «Vincular sensor», «Detalles del sensor», «Estado del sensor»…).
 
 ### Verificado
-- Pruebas: `ui-contract`, `map-interpolation` y `aeriq-domain` en verde (actualizadas al menú nuevo y a «Orb»); sintaxis PHP correcta; auditoría sin fallos nuevos (los 2 de recursos son anteriores).
+- Pruebas: `ui-contract`, `map-interpolation` y `aeriq-domain` en verde (actualizadas al menú nuevo y a «sensor»); sintaxis PHP correcta; auditoría sin fallos nuevos (los 2 de recursos son anteriores).
 - Android: `testDebugUnitTest` y `assembleDebug` correctos.
 - Navegador real (Playwright) a 1440 px y 390 px: portada, organizaciones, nosotros, login y menú móvil, con y sin sesión.
 

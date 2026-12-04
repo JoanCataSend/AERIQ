@@ -105,7 +105,7 @@ public final class AeriqFieldClient implements AutoCloseable {
             return;
         }
         if (assignment.simulated) {
-            done.accept("No guardado: selecciona un Orb real");
+            done.accept("No guardado: selecciona un sensor real");
             return;
         }
         // Persistir no espera a la red: un timeout HTTP no retrasa la captura BLE.
@@ -227,12 +227,12 @@ public final class AeriqFieldClient implements AutoCloseable {
     }
 
     /**
-     * Admin de campaña: registra el Orb (deviceId null) o lo reasigna, siempre a un operador de su campaña.
-     * El servidor aplica las reglas del panel web: un Orb por operador y la asignación anterior se cierra.
+     * Admin de campaña: registra el sensor (deviceId null) o lo reasigna, siempre a un operador de su campaña.
+     * El servidor aplica las reglas del panel web: un sensor por operador y la asignación anterior se cierra.
      */
     /**
      * Diseño lógico: deviceId: Text, name: Text, address: Text, workerId: Z, simulated: B, done: Text --> assignOrb()
-     * Descripción: Procesa assign orb y devuelve el resultado correspondiente..
+     * Descripción: Procesa assign sensor y devuelve el resultado correspondiente..
      */
     public void assignOrb(Long deviceId, String name, String address, long workerId, boolean simulated, Consumer<String> done) {
         String credential = token.get();
@@ -252,7 +252,7 @@ public final class AeriqFieldClient implements AutoCloseable {
     }
 
     /**
-     * Envía la batería del Orb asignado. No pasa por la cola de lecturas: si falla, el Orb
+     * Envía la batería del sensor asignado. No pasa por la cola de lecturas: si falla, el sensor
      * la vuelve a anunciar en el siguiente ciclo y se reintenta más tarde.
      */
     /**

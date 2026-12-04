@@ -1,6 +1,6 @@
 # Sensor AERIQ · SparkFun Pro nRF52840 Mini
 
-El firmware toma lecturas del sensor de ozono y de temperatura, las calibra y filtra, comprueba el estado de la batería y publica las medidas como anuncios Bluetooth Low Energy para que las reciba la app Android. El Orb transmite los datos; no recibe comandos de la aplicación.
+El firmware toma lecturas del sensor de ozono y de temperatura, las calibra y filtra, comprueba el estado de la batería y publica las medidas como anuncios Bluetooth Low Energy para que las reciba la app Android. El sensor transmite los datos; no recibe comandos de la aplicación.
 
 Firmware para SPEC 110406 O3 / ULPSM-O3. Abrir [NodoO3/NodoO3.ino](NodoO3/NodoO3.ino)
 en Arduino IDE. Core **Adafruit nRF52 BSP 1.7.0**, placa **SparkFun Pro nRF52840 Mini**;
@@ -228,7 +228,7 @@ Ejemplo ID `0123456789ABCDEF`, ciclo 7, válido:
 | 8–15 | | Reservados, emisor los deja a cero |
 
 Es una máscara combinable. Sin bit 0 no guardar lecturas del ciclo. La batería
-(tipo `10`) es estado del Orb, no una medición: Android la muestra y la envía a
+(tipo `10`) es estado del sensor, no una medición: Android la muestra y la envía a
 `field.php?action=battery`, nunca como lectura. No se confunde recepción BLE con
 conexión GATT.
 

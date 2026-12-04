@@ -6,7 +6,7 @@ La versión 2 del esquema sustituye los `ENUM` y los textos repetidos por **tabl
 
 ![Esquema v3 de AERIQ](aeriq-esquema-v3.png)
 
-`aeriq-esquema-v3.png` es el diagrama de esta versión (catálogos y batería de los Orb). `aeriq-esquema-actual.png` y `base-de-datos.png` son diagramas de versiones anteriores. Este es el mismo esquema en texto:
+`aeriq-esquema-v3.png` es el diagrama de esta versión (catálogos y batería de los sensor). `aeriq-esquema-actual.png` y `base-de-datos.png` son diagramas de versiones anteriores. Este es el mismo esquema en texto:
 
 ## Diagrama
 
@@ -56,7 +56,7 @@ erDiagram
 | | `permisos` | Acciones que el servidor comprueba (`informes.ver`, `mediciones.registrar`…) |
 | | `rol_permisos` | Qué permisos tiene cada rol (relación muchos a muchos) |
 | | `magnitudes` | 14 = ozono (ppb) y 12 = temperatura (°C), con su rango válido y sus umbrales de referencia |
-| | `modelos_dispositivo` | Modelos de Orb fabricados (hoy solo `orb-v1`) |
+| | `modelos_dispositivo` | Modelos de sensor fabricados (hoy solo `sensor-v1`) |
 | | `modelo_magnitudes` | Qué magnitudes mide cada modelo |
 | | `servicios` | Qué se puede solicitar (kits, estudio, asesoramiento), su orden y si piden datos de estudio |
 | | `tipos_organizacion` | Quién solicita: administración pública, empresa u otra entidad |
@@ -69,9 +69,9 @@ erDiagram
 | Campañas y flota | `zonas` | Zonas de medición reutilizables por organización |
 | | `campanas` | Zona, fechas, publicación y radio de interpolación |
 | | `campana_umbrales` | Umbrales propios de una campaña para una magnitud |
-| | `dispositivos` | Orb: organización, modelo, MAC BLE, alta y procedencia real o simulada |
-| | `asignaciones` | Historial Orb–trabajador–campaña, con una sola asignación abierta por Orb |
-| | `lecturas_bateria` | Porcentaje de batería que anuncia cada Orb, cuándo se midió y quién lo envió |
+| | `dispositivos` | sensor: organización, modelo, MAC BLE, alta y procedencia real o simulada |
+| | `asignaciones` | Historial sensor–trabajador–campaña, con una sola asignación abierta por sensor |
+| | `lecturas_bateria` | Porcentaje de batería que anuncia cada sensor, cuándo se midió y quién lo envió |
 | Mediciones | `mediciones` | Evento único, asignación, magnitud, valor, fechas UTC, GPS opcional y validez |
 | Solicitudes | `solicitudes` | Peticiones de presupuesto de la web |
 | | `solicitud_objetivos` | Objetivos marcados en cada solicitud (uno o varios) |
@@ -93,7 +93,7 @@ Cada tabla se revisó con tres preguntas: ¿es lógica?, ¿escala si el proyecto
 
 ```sql
 INSERT INTO roles (codigo,nombre,descripcion,requiere_organizacion,asignable)
-VALUES ('tecnico','Técnico de campo','Mide con los Orb y consulta el mapa de su organización.',1,1);
+VALUES ('tecnico','Técnico de campo','Mide con los sensor y consulta el mapa de su organización.',1,1);
 INSERT INTO rol_permisos (rol_id,permiso_id)
 SELECT r.id,p.id FROM roles r JOIN permisos p ON p.codigo IN ('mediciones.registrar','mapa.organizacion')
 WHERE r.codigo='tecnico';
@@ -117,7 +117,7 @@ El administrador lo verá en el formulario de alta y la app Android le dejará m
 
 **¿Por qué el UID de Google no está en `usuarios`?** Una columna `firebase_uid` solo admite un proveedor. Si mañana se añade Microsoft o Apple, harían falta más columnas casi siempre vacías. `identidades_externas` guarda una fila por proveedor y cuenta. Las claves únicas impiden que un mismo UID se vincule a dos cuentas o que una cuenta tenga dos UID del mismo proveedor.
 
-**¿Puede una persona pertenecer a varias organizaciones?** Se decidió que no. Un trabajador o analista trabaja para una entidad, y las claves foráneas compuestas `(id, organizacion_id)` garantizan que un Orb, una campaña y un trabajador de una asignación son de la misma organización. Varias organizaciones por persona exigiría una tabla de membresías con rol por organización y elegir la organización activa en cada sesión. Es posible más adelante, pero hoy añadiría complejidad sin un caso real.
+**¿Puede una persona pertenecer a varias organizaciones?** Se decidió que no. Un trabajador o analista trabaja para una entidad, y las claves foráneas compuestas `(id, organizacion_id)` garantizan que un sensor, una campaña y un trabajador de una asignación son de la misma organización. Varias organizaciones por persona exigiría una tabla de membresías con rol por organización y elegir la organización activa en cada sesión. Es posible más adelante, pero hoy añadiría complejidad sin un caso real.
 
 **¿Por qué el nombre de organización es único?** En la base de Plesk había dos organizaciones «AERIQ Gandia». En la interfaz no se pueden distinguir. La migración conserva la más antigua y renombra las demás como «AERIQ Gandia (#3)», sin borrar nada.
 
@@ -127,19 +127,19 @@ El administrador lo verá en el formulario de alta y la app Android le dejará m
 
 **¿Qué pasa con los umbrales si se mide otro gas (por ejemplo NO₂)?** Con `campanas.umbral_medio` y `umbral_alto` solo cabía el ozono. Ahora `campana_umbrales` guarda los umbrales por campaña y magnitud. Si una campaña no define los suyos, se usan los de referencia de `magnitudes` (ozono: 60 y 100 ppb). La temperatura no tiene umbrales y los informes no la comparan con los del ozono.
 
-**¿Cómo se sabe qué puede medir un Orb?** `modelos_dispositivo` y `modelo_magnitudes`. La ingesta rechaza una magnitud que el modelo del Orb no mide. Un Orb v2 con NO₂ sería una fila de modelo, una de magnitud y las filas que los unen, sin cambiar las tablas.
+**¿Cómo se sabe qué puede medir un sensor?** `modelos_dispositivo` y `modelo_magnitudes`. La ingesta rechaza una magnitud que el modelo del sensor no mide. Un sensor v2 con NO₂ sería una fila de modelo, una de magnitud y las filas que los unen, sin cambiar las tablas.
 
 **¿Por qué `magnitudes.id` no es autoincremental?** Porque es el código del anuncio BLE del firmware (14 = O₃, 12 = temperatura, ver `src/firmware/README.md`). Es una clave natural fijada por el protocolo: la app manda `type: 14` y el servidor lo usa directamente. Por eso la columna de `mediciones` se llama `magnitud_id` (antes `tipo`): todas las claves foráneas terminan en `_id`.
 
-**¿La batería del Orb es una medición?** No. El ozono y la temperatura describen el aire de una zona durante una campaña; la batería describe el aparato. Si fuera a `mediciones` aparecería en informes y mapas y dependería de una asignación. Por eso va en `lecturas_bateria`, colgada del Orb. Guarda el historial (se puede ver cómo se descarga) y la última lectura de cada Orb sale con una consulta por `(dispositivo_id, capturada_en)`. Para no llenar la tabla, el mismo porcentaje en menos de 10 minutos no crea otra fila. Los Orb simulados no tienen batería: sin medidor no hay valor, nunca se inventa.
+**¿La batería del sensor es una medición?** No. El ozono y la temperatura describen el aire de una zona durante una campaña; la batería describe el aparato. Si fuera a `mediciones` aparecería en informes y mapas y dependería de una asignación. Por eso va en `lecturas_bateria`, colgada del sensor. Guarda el historial (se puede ver cómo se descarga) y la última lectura de cada sensor sale con una consulta por `(dispositivo_id, capturada_en)`. Para no llenar la tabla, el mismo porcentaje en menos de 10 minutos no crea otra fila. Los sensor simulados no tienen batería: sin medidor no hay valor, nunca se inventa.
 
 ### Mediciones
 
-**¿Por qué cuelga de `asignaciones` y no del Orb y el trabajador por separado?** Porque la asignación ya dice qué Orb, qué trabajador, qué campaña y qué organización. Al reasignar un Orb se cierra la asignación (`finalizada_en`) y se abre otra, así cada lectura conserva su autoría histórica. La columna generada `dispositivo_activo` con índice único garantiza una sola asignación abierta por Orb.
+**¿Por qué cuelga de `asignaciones` y no del sensor y el trabajador por separado?** Porque la asignación ya dice qué sensor, qué trabajador, qué campaña y qué organización. Al reasignar un sensor se cierra la asignación (`finalizada_en`) y se abre otra, así cada lectura conserva su autoría histórica. La columna generada `dispositivo_activo` con índice único garantiza una sola asignación abierta por sensor.
 
 **¿Hace falta una tabla de estados de validación?** No, de momento. `valida` es un sí o no real: el servidor rechaza las lecturas imposibles antes de guardarlas. Si en el futuro un analista revisa lecturas con motivos («sensor saturado», «fuera de rango»), entonces sí convendría un catálogo de motivos.
 
-**¿Por qué `simulado` se repite en cada medición si ya está en el Orb?** Porque el Orb puede cambiar de firmware o de uso: una lectura guarda cómo era en el momento de medirla. Así los datos reales y simulados nunca se mezclan aunque el Orb cambie después.
+**¿Por qué `simulado` se repite en cada medición si ya está en el sensor?** Porque el sensor puede cambiar de firmware o de uso: una lectura guarda cómo era en el momento de medirla. Así los datos reales y simulados nunca se mezclan aunque el sensor cambie después.
 
 ### Solicitudes comerciales
 
@@ -147,7 +147,7 @@ El administrador lo verá en el formulario de alta y la app Android le dejará m
 
 **¿Y un estado nuevo, como «presupuesto enviado»?** Una fila en `estados_solicitud` con su `orden`. El panel comercial los carga de la base. El código del estado ya no lleva espacios (`en_revision`) y el nombre visible sí («En revisión»).
 
-**¿Por qué no se pide la cantidad de Orb?** (v3) Es Código Norte quien recomienda cuántos hacen falta según la zona y los objetivos. Por eso `solicitudes.cantidad` desapareció. Antes, los servicios `administracion` y `empresa` mezclaban qué se pide con quién lo pide. Ahora hay un único servicio `kits` y el tipo de cliente está en `tipos_organizacion`, así que un ayuntamiento también puede pedir un estudio o asesoramiento. Las solicitudes migradas conservan su tipo. Las de estudio anteriores a v3 quedan con `tipo_organizacion_id` NULL porque entonces no se preguntaba.
+**¿Por qué no se pide la cantidad de sensor?** (v3) Es Código Norte quien recomienda cuántos hacen falta según la zona y los objetivos. Por eso `solicitudes.cantidad` desapareció. Antes, los servicios `administracion` y `empresa` mezclaban qué se pide con quién lo pide. Ahora hay un único servicio `kits` y el tipo de cliente está en `tipos_organizacion`, así que un ayuntamiento también puede pedir un estudio o asesoramiento. Las solicitudes migradas conservan su tipo. Las de estudio anteriores a v3 quedan con `tipo_organizacion_id` NULL porque entonces no se preguntaba.
 
 **¿Por qué la superficie es opcional?** El cliente casi nunca la sabe. Si no la indica, Código Norte la estima a partir de la zona. La base solo comprueba que, si hay superficie, sea mayor que 0.
 
@@ -167,7 +167,7 @@ La base de datos garantiza las relaciones, los rangos y las combinaciones dentro
 - Una cuenta con un rol de `requiere_organizacion = 1` debe tener organización.
 - Solo se conceden roles con `asignable = 1`.
 - Un servicio con `mide_superficie = 1` exige duración. La superficie y el inicio orientativo son opcionales; en los demás servicios no se guardan. Toda solicitud nueva lleva tipo de organización y al menos un objetivo de medición.
-- La magnitud de una lectura debe estar entre las que mide el modelo del Orb.
+- La magnitud de una lectura debe estar entre las que mide el modelo del sensor.
 - El rol, los permisos y la organización se leen siempre en el servidor, nunca del JSON del cliente.
 
 ## Instalar o mover la base

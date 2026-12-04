@@ -20,7 +20,7 @@ La prueba DOM utiliza jsdom instalado solo en `.local-backups/test-tools/`; no a
 
 Se crea una MariaDB temporal y una copia del backend con configuración propia. No se lee la configuración privada del alojamiento. SMTP se sustituye por un transporte de prueba que conserva mensajes localmente; no se envía correo real. Los procesos se detienen al terminar y los entornos se conservan en `.local-backups/` para inspección.
 
-Se comprueban: esquema y datos demo, roles/CSRF, invitación/rollback/fecha de caducidad/activación, recuperación de un solo uso, propiedad de Orb, campos y unidades, reintentos, informes por organización, publicación y retirada, asignaciones históricas, bajas y solicitudes. El script de recreación se ejecuta exclusivamente sobre otra base temporal, comprobando copia previa y rechazo sin confirmación; el importador conserva valores 123 ppb y −12 °C y el origen, con GPS nulo.
+Se comprueban: esquema y datos demo, roles/CSRF, invitación/rollback/fecha de caducidad/activación, recuperación de un solo uso, propiedad de sensor, campos y unidades, reintentos, informes por organización, publicación y retirada, asignaciones históricas, bajas y solicitudes. El script de recreación se ejecuta exclusivamente sobre otra base temporal, comprobando copia previa y rechazo sin confirmación; el importador conserva valores 123 ppb y −12 °C y el origen, con GPS nulo.
 
 ## Interfaz y dominio
 

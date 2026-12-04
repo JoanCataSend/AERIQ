@@ -1,6 +1,6 @@
 # Android AERIQ
 
-La aplicación Android recibe anuncios Bluetooth del Orb, gestiona la cuenta y el dispositivo asociado, y registra las mediciones para enviarlas autenticadas a la API. También ofrece mapa, historial y herramientas de consulta; la ubicación se usa de forma opcional.
+La aplicación Android recibe anuncios Bluetooth del sensor, gestiona la cuenta y el dispositivo asociado, y registra las mediciones para enviarlas autenticadas a la API. También ofrece mapa, historial y herramientas de consulta; la ubicación se usa de forma opcional.
 
 Aplicación Java con Android Views y un layout XML para la navegación con la identidad y los componentes visuales originales. Conserva mapa, Mi sensor, vinculación, historial, configuración, comparación, Aprende y Cuenta. Las suscripciones se adaptan a soluciones para organizaciones según el backlog actual.
 
@@ -22,7 +22,7 @@ Para una primera instalación sin caché se necesita sincronización con Interne
 
 - `MainActivity.java`: navegación, permisos y coordinación.
 - `ui/`: pantallas y componentes Android Views; gráficas e historial usan lecturas guardadas.
-- `ble/`: iBeacon, selección de Orb autorizado y deduplicación de anuncios.
+- `ble/`: iBeacon, selección de sensor autorizado y deduplicación de anuncios.
 - `data/AeriqAuthManager.java`: cuentas y sesión; `AeriqTokenStore.java`: token cifrado.
 - `data/AeriqFieldClient.java`: asignaciones, historial y envío autenticado.
 - `data/ApiRoutes.java`: único origen web/cuentas/captura/mapa.

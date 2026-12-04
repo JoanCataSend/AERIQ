@@ -40,7 +40,7 @@ public final class WorkScreens {
     public void sensor(LinearLayout body, AeriqBleController ble, List<OrbAssignment> assignments,
                        String assignmentStatus, String serverStatus, boolean sending, List<StoredReading> history) {
         OrbAssignment found = null;
-        for (OrbAssignment orb : assignments) if (orb.address.equalsIgnoreCase(ble.selectedAddress)) found = orb;
+        for (OrbAssignment sensor : assignments) if (sensor.address.equalsIgnoreCase(ble.selectedAddress)) found = sensor;
         final OrbAssignment selected = found;
         double medium = selected == null ? 60 : selected.medium, high = selected == null ? 100 : selected.high;
 
@@ -51,7 +51,7 @@ public final class WorkScreens {
         deviceRow.addView(photo, new LinearLayout.LayoutParams(ui.dp(66), ui.dp(66)));
         LinearLayout identity = ui.column();
         identity.setPadding(ui.dp(16), 0, ui.dp(8), 0);
-        TextView name = ui.text(selected == null ? "Sin Orb vinculado" : activity.sensorName(selected), 19, true, INK);
+        TextView name = ui.text(selected == null ? "Sin sensor vinculado" : activity.sensorName(selected), 19, true, INK);
         name.setSingleLine(true);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         identity.addView(name);
@@ -164,10 +164,10 @@ public final class WorkScreens {
 
         // ---- Estado y configuración
         LinearLayout shortcuts = ui.row();
-        shortcuts.addView(shortcut(R.drawable.ic_pulse, "Estado del Orb", true,
+        shortcuts.addView(shortcut(R.drawable.ic_pulse, "Estado del sensor", true,
             () -> sensorStatus(ble, selected)), new LinearLayout.LayoutParams(0, ui.dp(132), 1));
         shortcuts.addView(new android.view.View(activity), new LinearLayout.LayoutParams(ui.dp(12), 1));
-        shortcuts.addView(shortcut(R.drawable.ic_sliders, "Detalles del Orb", false,
+        shortcuts.addView(shortcut(R.drawable.ic_sliders, "Detalles del sensor", false,
             () -> activity.go(Screen.CONFIG)), new LinearLayout.LayoutParams(0, ui.dp(132), 1));
         ui.add(body, shortcuts);
 
@@ -183,13 +183,13 @@ public final class WorkScreens {
         shareTexts.addView(ui.text(selected == null ? "Envío a tu campaña" : sending ? "Enviando a tu campaña" : "Envío en pausa",
             17, true, INK));
         shareTexts.addView(ui.text(selected == null
-            ? "Cuando tengas un Orb asignado, cada lectura se enviará sola con su posición y hora."
+            ? "Cuando tengas un sensor asignado, cada lectura se enviará sola con su posición y hora."
             : "Cada lectura se envía sola con su posición y hora. El admin de tu campaña decide si sale en el mapa público.",
             13, false, MUTED));
         share.addView(shareTexts, new LinearLayout.LayoutParams(0, -2, 1));
         ui.add(body, share);
         if (selected == null) {
-            ui.button(body, "Vincular un Orb", () -> activity.go(Screen.LINK));
+            ui.button(body, "Vincular un sensor", () -> activity.go(Screen.LINK));
             ui.note(body, assignmentStatus);
         }
 
@@ -214,7 +214,7 @@ public final class WorkScreens {
             dot.setShape(android.graphics.drawable.GradientDrawable.OVAL);
             dot.setColor(dotColor);
             receptionDot.setBackground(dot);
-            // Batería en directo del Orb; si no llega, la última guardada. Sin medidor: "—", nunca inventada.
+            // Batería en directo del sensor; si no llega, la última guardada. Sin medidor: "—", nunca inventada.
             battery.setText(ble.batteryPercent >= 0 ? ble.batteryPercent + "%"
                 : selected != null && selected.batteryPercent >= 0 ? selected.batteryPercent + "% (última)" : "—");
 
@@ -363,7 +363,7 @@ public final class WorkScreens {
         // 0 = sin datos, 1 = correcto, 2 = a revisar, 3 = fallo.
         int severity = flags < 0 ? 0 : (flags & 128) != 0 || (flags & 8) != 0 || (flags & 1) == 0 ? 3
             : (flags & 2) != 0 || (flags & 32) != 0 ? 2 : 1;
-        String diagnostic = flags < 0 ? "Aún no ha llegado ningún diagnóstico del Orb."
+        String diagnostic = flags < 0 ? "Aún no ha llegado ningún diagnóstico del sensor."
             : (flags & 128) != 0 ? "Señal fuera de rango (VGAS y VREF difieren más de 60 mV): revisa el cableado del sensor."
             : (flags & 8) != 0 ? "VREF no está cerca de la mitad de la alimentación: revisa el cable de VREF y el buffer."
             : (flags & 1) == 0 ? "Lectura inválida. Comprueba alimentación y cableado."
@@ -374,7 +374,7 @@ public final class WorkScreens {
         int[] softs = {0xffeff3f1, Quality.soft(0), Quality.soft(1), Quality.soft(2)};
         String[] headlines = {"Sin datos del sensor", "Funciona correctamente", "Revisa el sensor", "El sensor tiene un fallo"};
 
-        AppSheet sheet = new AppSheet(activity, ui, "Estado del Orb",
+        AppSheet sheet = new AppSheet(activity, ui, "Estado del sensor",
             selected == null ? "Ningún sensor seleccionado" : activity.sensorName(selected) + " · " + selected.campaign);
 
         LinearLayout summary = ui.row();
@@ -458,8 +458,8 @@ public final class WorkScreens {
         shop.addView(bag, new LinearLayout.LayoutParams(ui.dp(28), ui.dp(28)));
         LinearLayout shopTexts = ui.column();
         shopTexts.setPadding(ui.dp(16), 0, ui.dp(12), 0);
-        shopTexts.addView(ui.text("¿Tu organización aún no tiene Orb?", 17, true, INK));
-        TextView shopText = ui.text("Los Orb se venden en kits para ayuntamientos y empresas, con una cuenta de la app para cada persona del equipo. "
+        shopTexts.addView(ui.text("¿Tu organización aún no tiene sensor?", 17, true, INK));
+        TextView shopText = ui.text("Los sensores se venden en kits para ayuntamientos y empresas, con una cuenta de la app para cada persona del equipo. "
             + "Solicita información en la web.", 14, false, MUTED);
         shopText.setPadding(0, ui.dp(4), 0, 0);
         shopTexts.addView(shopText);
@@ -574,9 +574,9 @@ public final class WorkScreens {
         Runnable action = () -> {
             if (selected) { activity.go(Screen.SENSOR); return; }
             if (assigned != null) { activity.selectOrb(device.address); return; }
-            // La app no se asigna Orb: lo hace el administrador de campaña desde el panel web (sensor-link.php responde 403).
-            new android.app.AlertDialog.Builder(activity).setTitle("Este Orb no está asignado a tu cuenta")
-                .setMessage("Los Orb los asigna el administrador de tu campaña desde el panel web de AERIQ. "
+            // La app no se asigna sensor: lo hace el administrador de campaña desde el panel web (sensor-link.php responde 403).
+            new android.app.AlertDialog.Builder(activity).setTitle("Este sensor no está asignado a tu cuenta")
+                .setMessage("Los sensores los asigna el administrador de tu campaña desde el panel web de AERIQ. "
                     + "Pídeselo indicando este identificador: " + device.address + ". Cuando lo asigne, aparecerá aquí.")
                 .setNegativeButton("Cerrar", null)
                 .setPositiveButton("Actualizar", (dialog, which) -> activity.refreshAssignments()).show();
@@ -618,7 +618,7 @@ public final class WorkScreens {
             place.setPadding(0, ui.dp(4), 0, 0);
             who.addView(place);
         }
-        TextView intro = ui.text("Desde la app puedes asignar Orb con el móvil y responder avisos. Las campañas, los operadores "
+        TextView intro = ui.text("Desde la app puedes asignar sensor con el móvil y responder avisos. Las campañas, los operadores "
             + "y los informes se gestionan en el panel web, con el mismo correo y contraseña.", 14, false, MUTED);
         intro.setPadding(0, ui.dp(12), 0, 0);
         intro.setLineSpacing(ui.dp(2), 1);
@@ -627,12 +627,12 @@ public final class WorkScreens {
         List<String> tasks = new ArrayList<>();
         if (user.can(AeriqAuthManager.User.PERMISSION_CAMPAIGNS)) {
             tasks.add("Crear campañas y nombrar a su admin");
-            tasks.add("Seguir el estado de cada campaña y sus Orb");
+            tasks.add("Seguir el estado de cada campaña y sus sensor");
             tasks.add("Atender las solicitudes de kits y estudios");
         }
         if (user.can(AeriqAuthManager.User.PERMISSION_TEAM)) {
             tasks.add("Crear operadores y reenviar o desactivar sus cuentas");
-            tasks.add("Registrar los Orb y asignar uno a cada operador (también desde aquí, con el móvil)");
+            tasks.add("Registrar los sensor y asignar uno a cada operador (también desde aquí, con el móvil)");
             tasks.add("Ajustar umbrales y radio, y decidir si la campaña sale en el mapa público");
             tasks.add("Consultar informes y exportar CSV");
         }
@@ -653,8 +653,8 @@ public final class WorkScreens {
             }
         }
         if (user.can(AeriqAuthManager.User.PERMISSION_TEAM)) {
-            Button assign = ui.button(body, "Asignar un Orb con el móvil", () -> activity.go(Screen.ASSIGN));
-            assign.setContentDescription("Buscar Orb por Bluetooth y asignarlos a operadores");
+            Button assign = ui.button(body, "Asignar un sensor con el móvil", () -> activity.go(Screen.ASSIGN));
+            assign.setContentDescription("Buscar sensor por Bluetooth y asignarlos a operadores");
             ui.outline(body, "Abrir el panel web", () -> activity.open(ApiRoutes.BASE + "portal.html"));
         } else {
             Button open = ui.button(body, "Abrir el panel web", () -> activity.open(ApiRoutes.BASE + "portal.html"));
@@ -664,7 +664,7 @@ public final class WorkScreens {
     }
 
     /**
-     * Asignar Orb (admin de campaña): busca los Orb cercanos por Bluetooth para no teclear la MAC, y registra o
+     * Asignar sensor (admin de campaña): busca los sensor cercanos por Bluetooth para no teclear la MAC, y registra o
      * reasigna el elegido a un operador de su campaña. El operador lo recibe solo al abrir su app.
      */
     /**
@@ -673,8 +673,8 @@ public final class WorkScreens {
      */
     public void assign(LinearLayout body, AeriqBleController ble, CampaignTeam team, String status) {
         LinearLayout intro = panel(body, 18);
-        intro.addView(ui.text("Asigna un Orb a un operador", 19, true, INK));
-        TextView how = ui.text("Enciende el Orb y acércalo al móvil. Toca el que quieras y elige el operador: le aparecerá "
+        intro.addView(ui.text("Asigna un sensor a un operador", 19, true, INK));
+        TextView how = ui.text("Enciende el sensor y acércalo al móvil. Toca el que quieras y elige el operador: le aparecerá "
             + "en su app sin que tenga que hacer nada.", 14, false, MUTED);
         how.setPadding(0, ui.dp(8), 0, 0);
         how.setLineSpacing(ui.dp(2), 1);
@@ -696,14 +696,14 @@ public final class WorkScreens {
             LinearLayout row = ui.column();
             row.setPadding(0, ui.dp(10), 0, 0);
             row.addView(ui.text(operator.name, 15, true, INK));
-            row.addView(ui.text((operator.orb.isEmpty() ? "Sin Orb" : "Lleva " + operator.orb)
+            row.addView(ui.text((operator.sensor.isEmpty() ? "Sin sensor" : "Lleva " + operator.sensor)
                 + (operator.pending ? " · invitación pendiente" : !operator.active ? " · cuenta desactivada" : ""), 13, false, MUTED));
             people.addView(row);
         }
 
         LinearLayout near = panel(body, 18);
         LinearLayout head = ui.row();
-        head.addView(ui.text("Orb cercanos", 17, true, INK), new LinearLayout.LayoutParams(0, -2, 1));
+        head.addView(ui.text("Sensores cercanos", 17, true, INK), new LinearLayout.LayoutParams(0, -2, 1));
         TextView scan = ui.text("", 14, true, GREEN);
         scan.setGravity(android.view.Gravity.CENTER);
         scan.setMinHeight(ui.dp(48));
@@ -718,11 +718,11 @@ public final class WorkScreens {
         String[] shown = {null};
         activity.updateLive(() -> {
             scan.setText(ble.scanning ? "Detener" : "Buscar");
-            scan.setContentDescription(ble.scanning ? "Detener la búsqueda de Orb" : "Buscar Orb cercanos por Bluetooth");
+            scan.setContentDescription(ble.scanning ? "Detener la búsqueda de sensor" : "Buscar sensor cercanos por Bluetooth");
             List<AeriqBleController.FoundDevice> found = ble.devices();
-            scanState.setText(ble.scanning ? (found.isEmpty() ? "Buscando Orb encendidos cerca…" : found.size() + " Orb detectados")
-                : found.isEmpty() ? "Pulsa Buscar para encontrar los Orb encendidos." : "Búsqueda detenida.");
-            // Solo se rehace la lista si cambian los Orb o su señal, para no parpadear cada segundo.
+            scanState.setText(ble.scanning ? (found.isEmpty() ? "Buscando sensor encendidos cerca…" : found.size() + " sensor detectados")
+                : found.isEmpty() ? "Pulsa Buscar para encontrar los sensor encendidos." : "Búsqueda detenida.");
+            // Solo se rehace la lista si cambian los sensor o su señal, para no parpadear cada segundo.
             StringBuilder key = new StringBuilder();
             for (AeriqBleController.FoundDevice device : found) key.append(device.address).append(signal(device.rssi));
             if (key.toString().equals(shown[0])) return;
@@ -736,7 +736,7 @@ public final class WorkScreens {
 
     /**
      * Diseño lógico: device: Text, team: Text --> nearbyOrb() --> Text
-     * Descripción: Procesa nearby orb y devuelve el resultado correspondiente.
+     * Descripción: Procesa nearby sensor y devuelve el resultado correspondiente.
      */
     private android.view.View nearbyOrb(AeriqBleController.FoundDevice device, CampaignTeam team) {
         CampaignTeam.Device registered = team.byAddress(device.address);
@@ -745,7 +745,7 @@ public final class WorkScreens {
         card.setPadding(0, ui.dp(12), 0, ui.dp(12));
         card.setMinimumHeight(ui.dp(56));
         LinearLayout texts = ui.column();
-        texts.addView(ui.text(registered != null ? registered.name : "Orb sin registrar", 15, true, INK));
+        texts.addView(ui.text(registered != null ? registered.name : "Sensor sin registrar", 15, true, INK));
         texts.addView(ui.text(device.address + " · " + signal(device.rssi), 13, false, MUTED));
         texts.addView(ui.text(holder != null ? "Lo lleva " + holder.name
             : registered != null ? "Registrado, sin operador" : "Se registrará en tu campaña al asignarlo", 13, false,
@@ -754,7 +754,7 @@ public final class WorkScreens {
         TextView action = ui.text(holder != null ? "Cambiar" : "Asignar", 15, true, GREEN);
         action.setPadding(ui.dp(12), 0, 0, 0);
         card.addView(action);
-        card.setContentDescription((registered != null ? registered.name : "Orb sin registrar") + ", " + device.address
+        card.setContentDescription((registered != null ? registered.name : "sensor sin registrar") + ", " + device.address
             + ". Toca para asignarlo a un operador.");
         card.setOnClickListener(view -> chooseOperator(device.address, registered, team));
         return card;
@@ -773,10 +773,10 @@ public final class WorkScreens {
         }
         LinearLayout form = ui.column();
         form.setPadding(ui.dp(22), ui.dp(8), ui.dp(22), 0);
-        form.addView(ui.text("Nombre del Orb", 13, true, INK));
+        form.addView(ui.text("Nombre del sensor", 13, true, INK));
         EditText name = new EditText(activity);
         name.setSingleLine(true);
-        name.setText(registered != null ? registered.name : "Orb " + address.substring(Math.max(0, address.length() - 5)));
+        name.setText(registered != null ? registered.name : "Sensor " + address.substring(Math.max(0, address.length() - 5)));
         form.addView(name, new LinearLayout.LayoutParams(-1, -2));
         TextView pick = ui.text("Operador", 13, true, INK);
         pick.setPadding(0, ui.dp(12), 0, 0);
@@ -787,12 +787,12 @@ public final class WorkScreens {
             RadioButton option = new RadioButton(activity);
             option.setId(i + 1);
             option.setMinHeight(ui.dp(48));
-            option.setText(operator.name + (operator.orb.isEmpty() ? " · sin Orb" : " · lleva " + operator.orb));
+            option.setText(operator.name + (operator.sensor.isEmpty() ? " · sin sensor" : " · lleva " + operator.sensor));
             option.setButtonTintList(android.content.res.ColorStateList.valueOf(GREEN));
             group.addView(option);
         }
         form.addView(group);
-        TextView rule = ui.text("Cada operador lleva un solo Orb: si ya tenía otro, quedará libre.", 12, false, MUTED);
+        TextView rule = ui.text("Cada operador lleva un solo sensor: si ya tenía otro, quedará libre.", 12, false, MUTED);
         rule.setPadding(0, ui.dp(8), 0, 0);
         form.addView(rule);
         new android.app.AlertDialog.Builder(activity).setTitle(address).setView(form)
@@ -812,7 +812,7 @@ public final class WorkScreens {
      */
     public void services(LinearLayout body) {
         // Ayuda primero: lo que se busca al tocar «Ayuda y contacto».
-        LinearLayout help = section(body, "¿Cómo funciona la app?", "Vuelve a ver la introducción: el mapa, tu cuenta, el Orb y los permisos.");
+        LinearLayout help = section(body, "¿Cómo funciona la app?", "Vuelve a ver la introducción: el mapa, tu cuenta, el sensor y los permisos.");
         ui.button(help, "Ver el tutorial de la app", activity::showTutorial);
         if (activity.noticesAvailable()) {
             LinearLayout contact = section(body, "¿Algo no funciona?", "Escribe un aviso a tu admin o a tu equipo: lo verán en la web y en la app, y podréis seguir la conversación.");
@@ -822,12 +822,12 @@ public final class WorkScreens {
             ui.button(contact, "Escribir a Código Norte", () -> activity.open(ApiRoutes.BASE + "solicitar.html?interes=asesoramiento"));
         }
         // Después, la oferta para organizaciones (T52): se venden kits, no la app. La app es gratuita y el mapa no pide
-        // cuenta; cada kit trae los Orb y las cuentas para el equipo. Los estudios son un servicio complementario.
+        // cuenta; cada kit trae los sensor y las cuentas para el equipo. Los estudios son un servicio complementario.
         ui.label(body, "Kits para tu organización", 17, true, INK);
-        ui.note(body, "La app es gratuita y el mapa no necesita cuenta. Cada kit trae los Orb y las cuentas de la app para tu equipo: "
+        ui.note(body, "La app es gratuita y el mapa no necesita cuenta. Cada kit trae los sensor y las cuentas de la app para tu equipo: "
             + "con ellas se mide, se gestiona el equipo y se consultan los informes.");
-        service(body, "Kits para administraciones", "Orb y cuentas para campañas municipales en parques, calles y zonas de interés.", "administracion");
-        service(body, "Kits para empresas", "Un Orb y una cuenta para cada operario, con los datos privados de tu organización.", "empresa");
+        service(body, "Kits para administraciones", "Sensores y cuentas para campañas municipales en parques, calles y zonas de interés.", "administracion");
+        service(body, "Kits para empresas", "Un sensor y una cuenta para cada operario, con los datos privados de tu organización.", "empresa");
         ui.label(body, "Servicio complementario", 17, true, INK);
         service(body, "Estudios ambientales por encargo", "Para un estudio puntual: Código Norte pone los sensores, hace la campaña y entrega un informe. Sin comprar el kit.", "estudio");
         ui.note(body, "Los presupuestos se preparan al revisar las necesidades.");

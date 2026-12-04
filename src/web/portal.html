@@ -11,7 +11,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#ffffff">
-<meta name="description" content="Panel de organización de AERIQ: equipo, campañas, Orb e informes.">
+<meta name="description" content="Panel de organización de AERIQ: equipo, campañas, sensor e informes.">
 <title>Organización · AERIQ</title>
 <link rel="icon" href="assets/aeriq_mark.png">
 <link rel="stylesheet" href="aeriq.css">
@@ -27,7 +27,7 @@
 <header class="site-header">
   <div class="container header-inner">
     <a href="index.html" class="brand" aria-label="AERIQ, inicio"><img src="assets/aeriq_logo.png" alt="AERIQ" width="926" height="288"></a>
-    <nav class="main-nav" id="primary-navigation" aria-label="Principal"><a href="mapa.html">Mapa</a><a href="sensor.html">El Orb</a><a href="organizaciones.html">Organizaciones</a><a href="nosotros.html">Nosotros</a><a class="nav-cta" href="solicitar.html">Solicitar presupuesto</a></nav>
+    <nav class="main-nav" id="primary-navigation" aria-label="Principal"><a href="mapa.html">Mapa</a><a href="sensor.html">El sensor</a><a href="organizaciones.html">Organizaciones</a><a href="nosotros.html">Nosotros</a><a class="nav-cta" href="solicitar.html">Solicitar presupuesto</a></nav>
     <div class="header-actions">
       <a href="login.html" class="link-login" id="account-link">Iniciar sesión</a>
       <a href="solicitar.html" class="btn btn-primary btn-sm">Solicitar presupuesto</a>
@@ -39,7 +39,7 @@
   <div class="container">
     <div class="page-head"><h1 id="portal-title">Tu organización</h1><p id="portal-feedback" class="status" role="status" aria-live="polite">Comprobando acceso…</p></div>
     <div class="workspace-layout">
-      <aside class="workspace-nav" aria-label="Secciones de la organización"><a href="#campaign" data-workspace-view="campaign" data-perm="equipo.gestionar mediciones.registrar">Mi campaña</a><a href="#overview" data-workspace-view="overview" data-perm="campanas.gestionar">Resumen</a><a href="#campaigns" data-workspace-view="campaigns" data-perm="campanas.gestionar">Campañas</a><a href="#workers" data-workspace-view="workers" id="workers-link" data-perm="campanas.gestionar equipo.gestionar">Equipo</a><a href="#devices" data-workspace-view="devices" data-perm="equipo.gestionar">Dispositivos Orb</a><a href="#orbs" data-workspace-view="orbs" data-perm="campanas.gestionar">Orb por campaña</a><a href="#reports" data-workspace-view="reports" data-perm="informes.ver">Informes y CSV</a><a href="#requests" data-workspace-view="requests" data-perm="solicitudes.gestionar">Solicitudes</a><a href="#notices" data-workspace-view="notices" data-perm="campanas.gestionar equipo.gestionar mediciones.registrar">Avisos <span class="nav-badge" id="notices-badge" hidden></span></a></aside>
+      <aside class="workspace-nav" aria-label="Secciones de la organización"><a href="#campaign" data-workspace-view="campaign" data-perm="equipo.gestionar mediciones.registrar">Mi campaña</a><a href="#overview" data-workspace-view="overview" data-perm="campanas.gestionar">Resumen</a><a href="#campaigns" data-workspace-view="campaigns" data-perm="campanas.gestionar">Campañas</a><a href="#workers" data-workspace-view="workers" id="workers-link" data-perm="campanas.gestionar equipo.gestionar">Equipo</a><a href="#devices" data-workspace-view="devices" data-perm="equipo.gestionar">Dispositivos sensor</a><a href="#orbs" data-workspace-view="orbs" data-perm="campanas.gestionar">sensor por campaña</a><a href="#reports" data-workspace-view="reports" data-perm="informes.ver">Informes y CSV</a><a href="#requests" data-workspace-view="requests" data-perm="solicitudes.gestionar">Solicitudes</a><a href="#notices" data-workspace-view="notices" data-perm="campanas.gestionar equipo.gestionar mediciones.registrar">Avisos <span class="nav-badge" id="notices-badge" hidden></span></a></aside>
       <div>
         <div id="organization-panel" hidden>
           <section data-view="campaign" data-perm="equipo.gestionar">
@@ -50,10 +50,10 @@
               <div class="campaign-progress" id="my-campaign-progress"><div class="campaign-progress-bar"><span></span></div><small id="my-campaign-days"></small></div>
               <div class="stats-grid">
                 <article class="stat"><strong id="my-campaign-workers">—</strong><small>Operadores</small></article>
-                <article class="stat"><strong id="my-campaign-devices">—</strong><small>Orb asignados</small></article>
+                <article class="stat"><strong id="my-campaign-devices">—</strong><small>sensor asignados</small></article>
                 <article class="stat"><strong id="my-campaign-public">—</strong><small>Mapa público</small></article>
               </div>
-              <div class="button-row"><a class="btn btn-primary" href="#workers" data-workspace-view="workers">Añadir operador</a><a class="btn btn-secondary" href="#devices" data-workspace-view="devices">Registrar y asignar Orb</a><a class="btn btn-outline" href="#reports" data-workspace-view="reports">Ver informes y CSV</a></div>
+              <div class="button-row"><a class="btn btn-primary" href="#workers" data-workspace-view="workers">Añadir operador</a><a class="btn btn-secondary" href="#devices" data-workspace-view="devices">Registrar y asignar sensor</a><a class="btn btn-outline" href="#reports" data-workspace-view="reports">Ver informes y CSV</a></div>
             </div>
             <div class="panel portal-section">
               <h2>Ajustes de la campaña</h2>
@@ -71,8 +71,8 @@
             </div>
             <div class="op-grid">
               <article class="panel portal-section op-card">
-                <h3>Tu Orb</h3>
-                <p class="op-device" id="op-orb">—</p>
+                <h3>Tu sensor</h3>
+                <p class="op-device" id="op-sensor">—</p>
                 <p class="op-status" id="op-status"></p>
                 <div class="op-battery"><div class="op-battery-bar"><span id="op-battery-fill"></span></div><small id="op-battery">—</small></div>
                 <dl class="op-facts"><dt>Asignado desde</dt><dd id="op-since">—</dd><dt>Última lectura</dt><dd id="op-last">—</dd></dl>
@@ -86,15 +86,15 @@
               <article class="panel portal-section op-card">
                 <h3>Tu admin de campaña</h3>
                 <div id="op-admins" class="op-admins"></div>
-                <p class="text-muted">Para cambiar de Orb, de campaña o cualquier dato, habla con tu admin.</p>
+                <p class="text-muted">Para cambiar de sensor, de campaña o cualquier dato, habla con tu admin.</p>
               </article>
             </div>
-            <div class="panel portal-section"><div class="fleet-head"><div><h2>Tus últimas mediciones</h2><p>Las 20 más recientes de tu Orb en esta campaña.</p></div><a class="btn btn-outline" href="mapa.html">Ver en el mapa</a></div><div id="op-readings" class="table-scroll"></div></div>
+            <div class="panel portal-section"><div class="fleet-head"><div><h2>Tus últimas mediciones</h2><p>Las 20 más recientes de tu sensor en esta campaña.</p></div><a class="btn btn-outline" href="mapa.html">Ver en el mapa</a></div><div id="op-readings" class="table-scroll"></div></div>
           </section>
           <section data-view="overview" data-perm="campanas.gestionar">
             <div class="stats-grid">
               <article class="stat"><strong id="sum-campaigns">—</strong><small>Campañas activas</small></article>
-              <article class="stat"><strong id="sum-orbs">—</strong><small>Orb en uso</small></article>
+              <article class="stat"><strong id="sum-orbs">—</strong><small>sensor en uso</small></article>
               <a class="stat stat-link" href="#requests" data-workspace-view="requests"><strong id="sum-requests">—</strong><small>Solicitudes pendientes · Ver</small></a>
             </div>
             <div class="panel portal-section">
@@ -104,7 +104,7 @@
             </div>
             <div class="panel portal-section"><h2>Estado de las campañas</h2><div id="campaigns-summary" class="table-scroll"></div></div>
           </section>
-          <section data-view="orbs" data-perm="campanas.gestionar" class="panel portal-section"><h2>Orb por campaña</h2><p>Qué Orb lleva cada campaña, quién los usa y cuáles llevan tiempo sin medir. Los registra y asigna el admin de cada campaña.</p><div id="orbs-by-campaign"></div></section>
+          <section data-view="orbs" data-perm="campanas.gestionar" class="panel portal-section"><h2>sensor por campaña</h2><p>Qué sensor lleva cada campaña, quién los usa y cuáles llevan tiempo sin medir. Los registra y asigna el admin de cada campaña.</p><div id="orbs-by-campaign"></div></section>
           <section data-view="workers" class="panel portal-section" data-perm="campanas.gestionar equipo.gestionar">
             <h2 id="worker-title">Añadir a una persona</h2>
             <form id="worker-form" class="form-grid"><label class="full pill-select" data-perm="campanas.gestionar">Campaña que gestionará<select name="campaign" id="worker-campaign"></select></label><label>Nombre<input name="name" required maxlength="90"></label><label>Apellidos<input name="last" required maxlength="120"></label><label>Correo<input name="email" type="email" required></label><label>Teléfono (opcional)<input name="phone" type="tel" maxlength="40"></label><div class="button-row full"><button type="submit" class="btn btn-primary">Crear cuenta y enviar acceso temporal</button></div></form>
@@ -120,14 +120,14 @@
             <div id="campaigns-list" class="table-scroll"></div>
           </section>
           <section data-view="devices" id="fleet">
-            <div class="fleet-head"><div><h2>Dispositivos Orb</h2><p>Qué Orb están enviando lecturas y qué operador lleva cada uno.</p></div><button class="btn btn-primary" type="button" id="add-device" hidden><svg aria-hidden="true"><use href="#i-plus"/></svg>Registrar Orb</button></div>
-            <div id="fleet-table" class="panel portal-section"><p>Consultando los Orb…</p></div>
-            <p class="note">Dar de baja un Orb conserva sus mediciones.</p>
-            <dialog id="device-modal" class="modal"><form method="dialog" id="device-edit-form"><h2>Editar Orb</h2><p class="text-muted">El Orb se asigna a un operador de tu campaña.</p><label>Nombre del dispositivo<input id="device-new-name" required></label><div class="button-pair"><button type="button" class="btn btn-outline" id="device-modal-close">Cancelar</button><button type="submit" class="btn btn-primary">Guardar</button></div></form></dialog>
+            <div class="fleet-head"><div><h2>Dispositivos sensor</h2><p>Qué sensor están enviando lecturas y qué operador lleva cada uno.</p></div><button class="btn btn-primary" type="button" id="add-device" hidden><svg aria-hidden="true"><use href="#i-plus"/></svg>Registrar sensor</button></div>
+            <div id="fleet-table" class="panel portal-section"><p>Consultando los sensor…</p></div>
+            <p class="note">Dar de baja un sensor conserva sus mediciones.</p>
+            <dialog id="device-modal" class="modal"><form method="dialog" id="device-edit-form"><h2>Editar sensor</h2><p class="text-muted">El sensor se asigna a un operador de tu campaña.</p><label>Nombre del dispositivo<input id="device-new-name" required></label><div class="button-pair"><button type="button" class="btn btn-outline" id="device-modal-close">Cancelar</button><button type="submit" class="btn btn-primary">Guardar</button></div></form></dialog>
           </section>
           <section data-view="reports" class="panel portal-section">
             <h2>Informes y exportación</h2>
-            <form id="report-form" class="form-grid"><label>Magnitud<select name="type"><option value="14">Ozono · ppb</option><option value="12">Temperatura · °C</option><option value="all">Ozono y temperatura (series separadas)</option></select></label><label>Agrupar por<select name="group"><option value="auto">Automática (según el periodo)</option><option value="hour">Horas</option><option value="day">Días</option><option value="week">Semanas</option></select></label><label>Campaña<select id="report-campaign" name="campaign"></select></label><label>Zona<select id="report-zone" name="zone"><option value="">Todas las zonas</option></select></label><fieldset class="full report-devices"><legend>Orb <small>(sin marcar ninguno = todos)</small></legend><div id="report-device" class="check-pills"></div></fieldset><label>Desde<input name="from" type="date"></label><label>Hasta<input name="to" type="date"></label><div class="button-row full"><button class="btn btn-primary" type="submit">Generar informe</button></div></form>
+            <form id="report-form" class="form-grid"><label>Magnitud<select name="type"><option value="14">Ozono · ppb</option><option value="12">Temperatura · °C</option><option value="all">Ozono y temperatura (series separadas)</option></select></label><label>Agrupar por<select name="group"><option value="auto">Automática (según el periodo)</option><option value="hour">Horas</option><option value="day">Días</option><option value="week">Semanas</option></select></label><label>Campaña<select id="report-campaign" name="campaign"></select></label><label>Zona<select id="report-zone" name="zone"><option value="">Todas las zonas</option></select></label><fieldset class="full report-devices"><legend>sensor <small>(sin marcar ninguno = todos)</small></legend><div id="report-device" class="check-pills"></div></fieldset><label>Desde<input name="from" type="date"></label><label>Hasta<input name="to" type="date"></label><div class="button-row full"><button class="btn btn-primary" type="submit">Generar informe</button></div></form>
             <p id="report-summary" role="status"></p>
             <button id="export-report" class="btn btn-outline" type="button" disabled data-perm="datos.exportar">Descargar CSV</button>
             <p class="note">Las series reales y simuladas se muestran por separado; sus estadísticas no se mezclan.</p>
@@ -150,7 +150,7 @@
   <div class="container">
     <div class="footer-top">
       <a href="index.html" class="footer-brand"><img src="assets/aeriq_logo.png" alt="AERIQ" width="926" height="288"><span>Medir para comprender.</span></a>
-      <nav aria-label="Pie de página"><a href="mapa.html">Mapa</a><a href="sensor.html">El Orb</a><a href="organizaciones.html">Organizaciones</a><a href="nosotros.html">Nosotros</a><a href="solicitar.html">Solicitar presupuesto</a></nav>
+      <nav aria-label="Pie de página"><a href="mapa.html">Mapa</a><a href="sensor.html">El sensor</a><a href="organizaciones.html">Organizaciones</a><a href="nosotros.html">Nosotros</a><a href="solicitar.html">Solicitar presupuesto</a></nav>
     </div>
     <div class="footer-bottom"><span>© 2026 AERIQ · Código Norte</span></div>
   </div>

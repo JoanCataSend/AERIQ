@@ -41,7 +41,7 @@ public final class AeriqBleController {
         }
     }
 
-    public String status = "Pulsa Buscar para detectar el Orb";
+    public String status = "Pulsa Buscar para detectar el sensor";
     public boolean scanning;
     public String selectedAddress;
     public long lastAdvertisementAt;
@@ -192,21 +192,21 @@ public final class AeriqBleController {
         String name = record.getDeviceName();
         int diagnostic = reading.typeId == IBeaconParser.STATUS_ID ? reading.value
             : IBeaconParser.parseDiagnostic(record.getServiceData(ParcelUuid.fromString(IBeaconParser.STATUS_UUID)), reading.counter);
-        devices.put(address, new FoundDevice(address, name == null ? "Orb" : name, rssi, received, diagnostic));
+        devices.put(address, new FoundDevice(address, name == null ? "sensor" : name, rssi, received, diagnostic));
         if (selectedAddress == null && address.equalsIgnoreCase(preferredAddress)) {
             select(address);
             if (onAutoSelect != null) onAutoSelect.run();
         }
         if (selectedAddress == null) {
             status = reading.typeId == IBeaconParser.STATUS_ID
-                ? "Orb detectado, con error de lectura (estado 0x" + Integer.toHexString(reading.value) + "). Selecciónalo para diagnosticar."
-                : "Orb detectado. Selecciónalo para recibir mediciones.";
+                ? "sensor detectado, con error de lectura (estado 0x" + Integer.toHexString(reading.value) + "). Selecciónalo para diagnosticar."
+                : "sensor detectado. Selecciónalo para recibir mediciones.";
         }
         if (!address.equalsIgnoreCase(selectedAddress)) return;
         lastAdvertisementAt = received;
         sensorDiagnostic = diagnostic;
         if (reading.typeId == IBeaconParser.BATTERY_ID) {
-            // La batería es estado del Orb: se muestra y se envía aparte, nunca como medición.
+            // La batería es estado del sensor: se muestra y se envía aparte, nunca como medición.
             batteryPercent = reading.value;
             batteryAt = received;
             if (onBattery != null) onBattery.accept(address, reading.value);
@@ -216,7 +216,7 @@ public final class AeriqBleController {
             lastO3 = null;
             lastTemperature = null;
             counters.clear();
-            status = "Orb detectado, pero sin medición válida. Estado 0x"
+            status = "sensor detectado, pero sin medición válida. Estado 0x"
                 + Integer.toHexString(reading.value) + ". Revisa el monitor serie y el cableado.";
             return; // Nunca enviar banderas de diagnóstico a la API como temperatura/O3.
         }
@@ -225,7 +225,7 @@ public final class AeriqBleController {
         LiveMeasurement live = new LiveMeasurement(address, reading, rssi, received);
         if (reading.typeId == IBeaconParser.O3_ID) lastO3 = live;
         else lastTemperature = live;
-        status = "Recibiendo mediciones del Orb seleccionado";
+        status = "Recibiendo mediciones del sensor seleccionado";
         onReading.accept(live);
     }
 
@@ -251,7 +251,7 @@ public final class AeriqBleController {
         if (address.equalsIgnoreCase(selectedAddress)) return;
         unlink();
         selectedAddress = address;
-        status = "Orb seleccionado. Esperando nueva medición…";
+        status = "sensor seleccionado. Esperando nueva medición…";
     }
 
     /**
@@ -267,6 +267,6 @@ public final class AeriqBleController {
         lastO3 = null;
         lastTemperature = null;
         counters.clear();
-        status = "Orb desvinculado de esta sesión";
+        status = "sensor desvinculado de esta sesión";
     }
 }

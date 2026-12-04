@@ -78,7 +78,7 @@ public final class AuthScreens {
                 title = (auth.user != null && auth.user.mustChangePassword) ? "Sustituye tu contraseña temporal" : "Cambiar contraseña";
                 description = "Elige una contraseña diferente: al menos 8 caracteres, con mayúscula, minúscula, número y símbolo.";
                 break;
-            default: title = "Iniciar sesión"; description = "Entra con la cuenta que te dio tu organización para ver tu Orb, tus mediciones y tus datos personales.";
+            default: title = "Iniciar sesión"; description = "Entra con la cuenta que te dio tu organización para ver tu sensor, tus mediciones y tus datos personales.";
         }
         TextView heading = ui.label(body, title, 30, true, INK);
         heading.setGravity(Gravity.CENTER);

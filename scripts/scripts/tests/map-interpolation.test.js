@@ -8,7 +8,7 @@
 
 process.env.TZ='UTC'; // fechas deterministas: la web muestra la hora local
 /* T25 · Prueba DOM del mapa: zonas estimadas (círculos del radio, no cuadrados), datos insuficientes, sin datos,
-   radio configurable, consulta de un punto y ruta del Orb en «Mi organización».
+   radio configurable, consulta de un punto y ruta del sensor en «Mi organización».
    Ejecuta public-map.js en jsdom con un doble de Leaflet (proyección lineal de 1 m por píxel) y un lienzo falso
    que guarda la imagen pintada. No renderiza píxeles reales. */
 'use strict';
@@ -123,7 +123,7 @@ async function page(measurements,{organization=false,mine=measurements}={}){
   const disc=Math.PI*30*30/16;assert(Math.abs(c.grey.length-disc)/disc<.05,`${c.grey.length} puntos para un disco de ~${Math.round(disc)}`);
   // El lienzo de las zonas no recibe toques.
   assert(p.q('canvas.map-zones'));assert.equal(p.q('canvas.map-zones').parentElement.style.pointerEvents,'none');
-  // Mapa público: sin Orb identificado no hay control de ruta.
+  // Mapa público: sin sensor identificado no hay control de ruta.
   assert(p.q('#route-control').hidden);
   assert.deepEqual(p.errors,[]);p.close();
 
@@ -177,24 +177,24 @@ async function page(measurements,{organization=false,mine=measurements}={}){
   assert(p.click(38.9967,-0.1658).includes('No hay mediciones publicadas.'));
   assert.deepEqual(p.errors,[]);p.close();
 
-  // Ruta del Orb en «Mi organización»: posiciones en orden de captura, tramos partidos por huecos > 10 min.
+  // Ruta del sensor en «Mi organización»: posiciones en orden de captura, tramos partidos por huecos > 10 min.
   /**
-   * Diseño lógico: id: Text, name: Text --> orb() --> Text
-   * Descripción: Procesa orb y devuelve el resultado correspondiente.
+   * Diseño lógico: id: Text, name: Text --> sensor() --> Text
+   * Descripción: Procesa sensor y devuelve el resultado correspondiente.
    */
-  const orb=(id,name)=>({dispositivo_id:id,dispositivo:name});
+  const sensor=(id,name)=>({dispositivo_id:id,dispositivo:name});
   const walk=[
-    {...dense[2],...orb(7,'Orb Norte'),id:201,capturada_en:'2026-11-10 12:02:00.000'},
-    {...dense[0],...orb(7,'Orb Norte'),id:200,capturada_en:'2026-11-10 12:00:00.000'},
-    {...dense[4],...orb(7,'Orb Norte'),id:202,capturada_en:'2026-11-10 12:05:00.000'},
-    {...dense[14],...orb(7,'Orb Norte'),id:203,capturada_en:'2026-11-10 12:40:00.000'},
-    {...dense[13],...orb(7,'Orb Norte'),id:204,capturada_en:'2026-11-10 12:41:00.000'},
-    {...dense[5],...orb(3,'Orb Albufera'),id:300,capturada_en:'2026-11-10 12:00:00.000'}];
+    {...dense[2],...sensor(7,'sensor Norte'),id:201,capturada_en:'2026-11-10 12:02:00.000'},
+    {...dense[0],...sensor(7,'sensor Norte'),id:200,capturada_en:'2026-11-10 12:00:00.000'},
+    {...dense[4],...sensor(7,'sensor Norte'),id:202,capturada_en:'2026-11-10 12:05:00.000'},
+    {...dense[14],...sensor(7,'sensor Norte'),id:203,capturada_en:'2026-11-10 12:40:00.000'},
+    {...dense[13],...sensor(7,'sensor Norte'),id:204,capturada_en:'2026-11-10 12:41:00.000'},
+    {...dense[5],...sensor(3,'sensor Albufera'),id:300,capturada_en:'2026-11-10 12:00:00.000'}];
   p=await page(dense,{organization:true,mine:walk});
   assert(p.q('#route-control').hidden,'en «Públicos» no hay ruta');
   p.q('[data-source="mine"]').click();await wait();
   assert(!p.q('#route-control').hidden);
-  assert.deepEqual([...p.q('#route-device').options].map(o=>o.textContent),['Orb Albufera','Orb Norte']);
+  assert.deepEqual([...p.q('#route-device').options].map(o=>o.textContent),['sensor Albufera','sensor Norte']);
   assert(p.q('#route-device').disabled);assert.equal(p.routes.length,0);
   p.q('#route-device').value='7';p.change('#route-toggle',true);
   assert(!p.q('#route-device').disabled);
@@ -204,14 +204,14 @@ async function page(measurements,{organization=false,mine=measurements}={}){
   assert(p.routes.every(r=>r.options.pane==='aeriq-ruta'&&r.options.interactive===false));
   assert.equal(p.ends.length,2);assert(p.ends[0].tooltip.startsWith('Inicio · 10 nov 2026, 12:00'));assert(p.ends[1].tooltip.startsWith('Última posición · 10 nov 2026, 12:41'));
   assert(p.q('#route-note').textContent.startsWith('5 posiciones en 2 tramos.'));assert(!p.q('#legend-route').hidden);
-  // Otro Orb: su ruta sustituye a la anterior. Con una sola posición no hay línea, solo el punto de inicio.
+  // Otro sensor: su ruta sustituye a la anterior. Con una sola posición no hay línea, solo el punto de inicio.
   p.q('#route-device').value='3';p.change('#route-device');
   assert.equal(p.routes.length,0);assert.equal(p.ends.length,1);assert(p.q('#route-note').textContent.startsWith('1 posición en 1 tramo.'));
-  // La ficha de una medición de la organización nombra su Orb.
+  // La ficha de una medición de la organización nombra su sensor.
   p.change('#route-toggle',false);assert.equal(p.ends.length,0);assert(p.q('#legend-route').hidden);
-  p.q('#map-sensor-list button').click();assert(p.q('#map-info').textContent.includes('Orb Norte'));
+  p.q('#map-sensor-list button').click();assert(p.q('#map-info').textContent.includes('sensor Norte'));
   // Volver a «Públicos» oculta el control.
   p.q('[data-source="all"]').click();await wait();assert(p.q('#route-control').hidden);
   assert.deepEqual(p.errors,[]);p.close();
-  console.log('AERIQ mapa OK: zonas circulares del radio, datos insuficientes, sin datos, radio 20–50 m, consulta de punto y ruta del Orb.');
+  console.log('AERIQ mapa OK: zonas circulares del radio, datos insuficientes, sin datos, radio 20–50 m, consulta de punto y ruta del sensor.');
 })().catch(e=>{console.error(e);process.exit(1);});

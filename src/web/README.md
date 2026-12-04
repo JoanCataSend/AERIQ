@@ -6,10 +6,10 @@ Raíz desplegable del producto AERIQ de Código Norte. Se conserva el diseño de
 
 | Página | Función actual |
 | --- | --- |
-| `index.html` | Portada original, vista explosionada 3D del Orb con el scroll (`orb-explode.js` + GSAP/ScrollTrigger), Orb 3D, tres soluciones y acceso al mapa |
+| `index.html` | Portada original, vista explosionada 3D del sensor con el scroll (`sensor-explode.js` + GSAP/ScrollTrigger), sensor 3D, tres soluciones y acceso al mapa |
 | `sensor.html` | Galería de cuatro vistas y preparación de un kit |
 | `mapa.html` | Público/organización, real/simulado, periodo, búsqueda, capas y aspecto |
-| `portal.html` | Panel según el rol. Admin principal: resumen, equipo, campañas, Orb (consulta), informes sin CSV y solicitudes. Admin de campaña: Mi campaña, equipo, flota de Orb (tabla con filtros, edición y asignación), informes con CSV |
+| `portal.html` | Panel según el rol. Admin principal: resumen, equipo, campañas, sensor (consulta), informes sin CSV y solicitudes. Admin de campaña: Mi campaña, equipo, flota de sensor (tabla con filtros, edición y asignación), informes con CSV |
 | `perfil.html` | Mi cuenta: datos, contraseña, organización y campaña |
 | `login.html` | Acceso con correo/contraseña o Google mediante Firebase (solo cuentas ya invitadas) |
 | `recuperar.html`, `cambiar-clave.html` | Códigos de correo, recuperación y activación inicial |
@@ -51,9 +51,9 @@ Firebase se usa como proveedor de identidad de Google. La configuración web (`a
 | `assets/mapa_*_mockup.webp` | Capturas estáticas de presentación |
 | `assets/aeriq_sensor_3d.glb` | Modelo 3D del visor de producto (unos 59 MB) |
 | `assets/google-g.svg`, `apple-mark-white.svg` | Botones sociales de demostración |
-| `assets/explode/orb-*.webp`, `pieza-*.webp` | Capas alineadas de la vista explosionada de la portada |
+| `assets/explode/sensor-*.webp`, `pieza-*.webp` | Capas alineadas de la vista explosionada de la portada |
 
-Las carcasas de `assets/explode/` comparten recorte y alineación con `orb-cerrado`; las piezas están recortadas a su área visible y su posición la calcula `orb-explode.js`. Las rutas de recursos son relativas a las páginas. El modelo 3D y las imágenes locales se incluyen en el paquete de Plesk; Leaflet, model-viewer, GSAP, las fuentes de Google y las teselas de OpenStreetMap requieren conexión a Internet. Las notas de procedencia gráfica anteriores están en el [histórico web](../../doc/historico/web/README_prototipo.md); esta reorganización no atribuye una licencia global nueva a los recursos.
+Las carcasas de `assets/explode/` comparten recorte y alineación con `sensor-cerrado`; las piezas están recortadas a su área visible y su posición la calcula `sensor-explode.js`. Las rutas de recursos son relativas a las páginas. El modelo 3D y las imágenes locales se incluyen en el paquete de Plesk; Leaflet, model-viewer, GSAP, las fuentes de Google y las teselas de OpenStreetMap requieren conexión a Internet. Las notas de procedencia gráfica anteriores están en el [histórico web](../../doc/historico/web/README_prototipo.md); esta reorganización no atribuye una licencia global nueva a los recursos.
 
 ---
 

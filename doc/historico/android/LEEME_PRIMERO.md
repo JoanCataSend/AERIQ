@@ -24,7 +24,7 @@ El **manual corporativo** adjunto especifica *Space Grotesk* para títulos e *IB
 
 **No se incluyen ficheros de fuentes en el ZIP.** Por eso, hasta importar fuentes al proyecto Android Studio, se usa el fallback sans-serif del sistema. Es una diferencia real respecto al diseño, no debe considerarse pixel-perfect. Si importas las familias con licencia adecuada en `app/src/main/res/font/`, cambia `AeriqFonts.headings` / `AeriqFonts.body` a los correspondientes `FontFamily(Font(R.font...))`.
 
-**Fotografía del sensor:** el frame de Figma presenta un dispositivo blanco PBIO (un relleno de imagen original) y el manual corporativo adjunto trae fotografías del producto AERIQ Orb. Este paquete incluye fotografía del manual, no el relleno raster original de ese nodo de Figma. Para reproducir esa parte exactamente faltaría exportar el bitmap original `devf1-image` de Figma (nodo `176:6253`) e incorporarlo como recurso. No lo sustituyas por una captura completa de la pantalla.
+**Fotografía del sensor:** el frame de Figma presenta un dispositivo blanco PBIO (un relleno de imagen original) y el manual corporativo adjunto trae fotografías del producto AERIQ sensor. Este paquete incluye fotografía del manual, no el relleno raster original de ese nodo de Figma. Para reproducir esa parte exactamente faltaría exportar el bitmap original `devf1-image` de Figma (nodo `176:6253`) e incorporarlo como recurso. No lo sustituyas por una captura completa de la pantalla.
 
 **Varias ilustraciones/gráficas de datos** se reconstruyen en Compose, porque deben ser dibujables y dinámicas; sus datos siguen siendo de demostración. No es una certificación de paridad píxel a píxel ni de compilación final en Android SDK (no disponible aquí).
 

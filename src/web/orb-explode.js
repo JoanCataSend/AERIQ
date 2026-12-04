@@ -1,19 +1,19 @@
 /*
- * Fichero: orb-explode.js
+ * Fichero: sensor-explode.js
  * Autor: Codigo Norte
- * Descripción: Vista explosionada 3D del Orb en la portada («Cinco piezas. Un llavero.»).
+ * Descripción: Vista explosionada 3D del sensor en la portada («Cinco piezas. Un llavero.»).
  * Fecha: 2026-11-29
  * Copyright (c) 2026 Codigo Norte
  */
 
-/* AERIQ · Vista explosionada del Orb con GSAP + ScrollTrigger (implementación propia).
+/* AERIQ · Vista explosionada del sensor con GSAP + ScrollTrigger (implementación propia).
    La escena es CSS 3D: cada pieza es un plano con su foto real, colocado en X, Y y Z dentro de una escena con
    perspectiva que se inclina y gira hasta una vista de tres cuartos. Cada plano compensa casi todo el giro para
    que la foto (ya tomada en tres cuartos) no se deforme; las posiciones, la profundidad y el orden sí son 3D.
    - Scroll fijado y reversible (ScrollTrigger, scrub). El despiece reacciona a la velocidad y vuelve con un muelle.
    - Etiquetas 01–05 con línea SVG que se dibuja; su posición se calcula en cada fotograma sin solaparse.
    - Pasar el cursor, tocar o enfocar una pieza la aísla: las demás se atenúan y las vecinas se separan.
-   - Movimiento reducido o GSAP sin cargar: Orb abierto y quieto. Sin JS: columna estática del CSS. */
+   - Movimiento reducido o GSAP sin cargar: sensor abierto y quieto. Sin JS: columna estática del CSS. */
 'use strict';
 (function(){
   const root=document.querySelector('[data-xv]');
@@ -27,12 +27,12 @@
     perspective:1600,       // px de perspectiva de la escena
     tilt:22,                // grados de inclinación final (rotateX)
     turn:-34,               // grados de giro final (rotateY): vista de tres cuartos
-    zoomStart:1.7,         // escala del Orb cerrado al empezar
+    zoomStart:1.7,         // escala del sensor cerrado al empezar
     zoomEnd:1,              // escala final de la escena (el tamaño abierto lo ajusta measure())
     gap:.06,                // hueco entre piezas abiertas (fracción de la unidad u)
     depth:.3,               // separación en profundidad entre piezas (fracción de u)
     shift:.12,              // desplazamiento de la pila hacia las etiquetas (fracción del ancho del escenario)
-    openBy:.78,             // fracción del scroll en la que el Orb queda abierto del todo
+    openBy:.78,             // fracción del scroll en la que el sensor queda abierto del todo
     billboard:.82,          // parte del giro que compensa cada foto (1 = siempre de frente)
     stagger:[0,.12,.2,.28,0], // retraso de cada pieza (tapa y carcasa se abren primero)
     open:.38,               // a partir de esta apertura se puede aislar una pieza
@@ -97,7 +97,7 @@
     }
     const box=openBox();
     geo.ox=box.sx-box.cx+(mobile?0:CONFIG.shift*W);geo.oy=box.sy-box.cy;
-    // Cerrado, el Orb empieza en el centro de la página; al abrirse se desplaza hacia su columna.
+    // Cerrado, el sensor empieza en el centro de la página; al abrirse se desplaza hacia su columna.
     const br=body.getBoundingClientRect();geo.x0=mobile?0:br.left+br.width/2-box.sx;
     layers.forEach(L=>{L.ch=L.callout?.offsetHeight||0;});
     if(svg){const r=body.getBoundingClientRect();svg.setAttribute('viewBox',`0 0 ${Math.round(r.width)} ${Math.round(r.height)}`);}
@@ -107,7 +107,7 @@
     geo.u=u;stage.style.setProperty('--u',u+'px');
     const gap=CONFIG.gap*u,total=layers.reduce((s,L)=>s+L.el.offsetHeight,0)+gap*(n-1);
     let y=-total/2;
-    const wc=.5*u,hc=wc*577/1324; // caja del Orb cerrado (las carcasas comparten recorte con orb-cerrado)
+    const wc=.5*u,hc=wc*577/1324; // caja del sensor cerrado (las carcasas comparten recorte con sensor-cerrado)
     layers.forEach(L=>{
       L.h=L.el.offsetHeight;L.y=y+L.h/2;y+=L.h+gap;
       if(L.closedSpec){const [cx,cy,cw]=L.closedSpec;L.cx=(cx-.5)*wc;L.cy=(cy-.5)*hc;L.cs=cw*wc/(L.w*u);}
@@ -126,7 +126,7 @@
     return {w:r-l,h:b-t,cx:(l+r)/2,cy:(t+b)/2,sx:sr.left+sr.width/2,sy:sr.top+sr.height/2};
   }
 
-  /* Un fotograma: escena, piezas, pared frontal, Orb cerrado, etiquetas y leyenda. */
+  /* Un fotograma: escena, piezas, pared frontal, sensor cerrado, etiquetas y leyenda. */
   function render(probe){
     if(!probe)frame=0;
     if(!geo)return;
@@ -210,7 +210,7 @@
     legendIdx=idx;
     const L=layers[idx];
     q('[data-xv-legend-num]').textContent=L?String(idx+1).padStart(2,'0'):'';
-    q('[data-xv-legend-name]').textContent=L?L.name:'Desliza para abrir el Orb pieza a pieza.';
+    q('[data-xv-legend-name]').textContent=L?L.name:'Desliza para abrir el sensor pieza a pieza.';
     q('[data-xv-legend-note]').textContent=L?L.note:'';
     dots.forEach((d,i)=>{d.classList.toggle('is-on',i===idx);d.setAttribute('aria-pressed',String(i===pinnedIdx));});
   }

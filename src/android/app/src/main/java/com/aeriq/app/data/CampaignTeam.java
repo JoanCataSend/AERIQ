@@ -20,12 +20,12 @@ import java.util.List;
 public final class CampaignTeam {
     public static final class Operator {
         public final long id;
-        public final String name, orb;
+        public final String name, sensor;
         public final boolean active, pending;
         Operator(JSONObject data) throws JSONException {
             id = data.getLong("id");
             name = data.optString("nombre");
-            orb = data.isNull("orb") ? "" : data.optString("orb");
+            sensor = data.isNull("sensor") ? "" : data.optString("sensor");
             active = data.optBoolean("activo");
             pending = data.optBoolean("pendiente");
         }
