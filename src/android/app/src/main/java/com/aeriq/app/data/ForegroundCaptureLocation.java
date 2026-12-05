@@ -20,12 +20,19 @@ public final class ForegroundCaptureLocation {
     private final Context context;
     private final LocationManager manager;
     private Location last;
+    // Posiciones de los últimos minutos: con la pantalla apagada las lecturas llegan en lotes, a veces minutos
+    // después, y cada una debe llevar la posición del momento en que se midió, no la de cuando llegó el lote.
+    private final java.util.ArrayDeque<Location> recent = new java.util.ArrayDeque<>();
+    static final long HISTORY_MS = 15 * 60_000L, MATCH_MS = 60_000L;
     private final LocationListener listener = new LocationListener() {
         /**
          * Diseño lógico: (Location location) --> onLocationChanged()
          * Descripción: Describe la operación realizada y su resultado.
          */
-        @Override public void onLocationChanged(Location location) { if (better(location, last)) last = location; }
+        @Override public void onLocationChanged(Location location) {
+            if (better(location, last)) last = location;
+            remember(location);
+        }
         /**
          * Diseño lógico: (String provider) --> onProviderEnabled()
          * Descripción: Describe la operación realizada y su resultado.
@@ -86,6 +93,7 @@ public final class ForegroundCaptureLocation {
                 if (!manager.isProviderEnabled(provider)) continue;
                 Location cached = manager.getLastKnownLocation(provider);
                 if (cached != null && better(cached, last)) last = cached;
+                if (cached != null) remember(cached);
                 // Distancia mínima 0: con el móvil quieto también llegan posiciones nuevas. Con 3 m, una
                 // persona parada dejaba de recibirlas y, pasado un minuto, las lecturas se enviaban sin GPS.
                 // Cada 1 s: el sensor anuncia ozono cada ~1,5 s y cada lectura debe llevar su propia posición.
@@ -123,6 +131,44 @@ public final class ForegroundCaptureLocation {
     }
 
     /**
+     * Diseño lógico: location: Text --> remember()
+     * Descripción: Guarda la posición en el historial y descarta las de hace más de 15 min.
+     */
+    private void remember(Location location) {
+        if (location == null || !location.hasAccuracy()) return;
+        recent.addLast(location);
+        long newest = location.getTime();
+        while (!recent.isEmpty() && newest - recent.peekFirst().getTime() > HISTORY_MS) recent.removeFirst();
+        while (recent.size() > 2000) recent.removeFirst();
+    }
+
+    /**
+     * Diseño lógico: millis: Z --> at() --> Text
+     * Descripción: Posición del momento indicado (UTC, ms): la del historial más cercana en el tiempo, dentro de
+     * ±60 s, penalizando la imprecisión. Si no hay ninguna, null (la lectura se guarda sin posición).
+     */
+    public Location at(long millis) {
+        if (!allowed()) return null;
+        return closest(recent, millis);
+    }
+
+    /**
+     * Diseño lógico: candidates: [ Text ], millis: Z --> closest() --> Text
+     * Descripción: Elige la posición con menor precisión (m) + 2 m por cada segundo de diferencia.
+     */
+    static Location closest(Iterable<Location> candidates, long millis) {
+        Location best = null;
+        double bestScore = Double.MAX_VALUE;
+        for (Location candidate : candidates) {
+            long gap = Math.abs(candidate.getTime() - millis);
+            if (gap > MATCH_MS || !candidate.hasAccuracy()) continue;
+            double score = candidate.getAccuracy() + 2.0 * gap / 1000.0;
+            if (score < bestScore) { bestScore = score; best = candidate; }
+        }
+        return best;
+    }
+
+    /**
      * Diseño lógico: stop()
      * Descripción: Procesa stop y devuelve el resultado correspondiente..
      */
@@ -132,5 +178,6 @@ public final class ForegroundCaptureLocation {
             catch (SecurityException ignored) { /* El permiso pudo revocarse durante la captura. */ }
         }
         last = null;
+        recent.clear();
     }
 }

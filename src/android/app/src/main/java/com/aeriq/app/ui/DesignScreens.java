@@ -567,14 +567,36 @@ public final class DesignScreens {
     // ================================================================= Detalles del sensor
 
     /**
+     * Diseño lógico: backgroundSheet()
+     * Descripción: Aviso de que el ahorro de batería del móvil puede cortar la medición en segundo plano y
+     * acceso directo a los ajustes para quitar la restricción.
+     */
+    public void backgroundSheet() {
+        AppSheet sheet = new AppSheet(activity, ui, "Medir con el móvil bloqueado",
+            "El ahorro de batería puede cortar la medición");
+        sheet.section("Qué pasa");
+        text(sheet.content, "AERIQ sigue midiendo en segundo plano y te lo indica con una notificación fija. Algunos móviles "
+            + "(Xiaomi, Huawei, Samsung…) cierran las apps en segundo plano para ahorrar batería y la medición se cortaría.",
+            14, false, MUTED, 4);
+        sheet.section("Qué hacer");
+        text(sheet.content, "Pulsa «Abrir ajustes» y permite que AERIQ funcione sin restricciones de batería. "
+            + "Si tu móvil tiene su propio gestor de batería, busca AERIQ ahí y elige «Sin restricciones».",
+            14, false, MUTED, 4);
+        sheet.primary("Abrir ajustes", activity::openBackgroundSettings);
+        sheet.secondary("Ahora no", null);
+        sheet.show();
+    }
+
+    /**
      * Detalles del sensor para el operador: solo consulta. El nombre del sensor, su campaña y si se publica los
      * gestiona el admin de campaña en el panel web; el envío y la posición van siempre. Reconectar sí se ofrece.
      */
     /**
-     * Diseño lógico: body: Text, ble: Text, sensor: Text, locationAllowed: B --> details()
+     * Diseño lógico: body: Text, ble: Text, sensor: Text, locationAllowed: B, backgroundAllowed: B --> details()
      * Descripción: Procesa details y devuelve el resultado correspondiente..
      */
-    public void details(LinearLayout body, AeriqBleController ble, OrbAssignment sensor, boolean locationAllowed) {
+    public void details(LinearLayout body, AeriqBleController ble, OrbAssignment sensor, boolean locationAllowed,
+                        boolean backgroundAllowed) {
         LinearLayout state = panel(body, 18);
         LinearLayout head = ui.row();
         head.addView(ui.text("Estado del sensor", 18, true, INK), new LinearLayout.LayoutParams(0, -2, 1));
@@ -597,8 +619,9 @@ public final class DesignScreens {
 
         LinearLayout capture = panel(body, 18);
         text(capture, "Envío y ubicación", 18, true, INK, 0);
-        text(capture, "Con la app abierta, cada lectura del sensor se envía sola a tu campaña con su posición y hora. "
-            + "Sin ubicación la lectura se guarda, pero no puede salir en el mapa.", 14, false, MUTED, 8);
+        text(capture, "Mientras mides, cada lectura del sensor se envía sola a tu campaña con su posición y hora, "
+            + "también con el móvil bloqueado o la app en segundo plano. Sin conexión se guarda en el móvil y se envía "
+            + "al volver la cobertura. Sin ubicación la lectura se guarda, pero no puede salir en el mapa.", 14, false, MUTED, 8);
         infoRow(capture, "Permiso de ubicación", locationAllowed ? "Permitido" : "Falta", false);
         if (!locationAllowed) {
             LinearLayout allow = wideButton(R.drawable.aeriq_location, "Permitir ubicación", WHITE, GREEN, 0);
@@ -606,6 +629,14 @@ public final class DesignScreens {
             LinearLayout.LayoutParams allowParams = new LinearLayout.LayoutParams(-1, ui.dp(52));
             allowParams.topMargin = ui.dp(8);
             capture.addView(allow, allowParams);
+        }
+        infoRow(capture, "Segundo plano", backgroundAllowed ? "Sin restricciones" : "Limitado por ahorro de batería", false);
+        if (!backgroundAllowed) {
+            LinearLayout unrestricted = wideButton(R.drawable.ic_battery, "Permitir en segundo plano", INK, WHITE, 0xffd5dcd9);
+            unrestricted.setOnClickListener(view -> activity.openBackgroundSettings());
+            LinearLayout.LayoutParams unrestrictedParams = new LinearLayout.LayoutParams(-1, ui.dp(52));
+            unrestrictedParams.topMargin = ui.dp(8);
+            capture.addView(unrestricted, unrestrictedParams);
         }
 
         LinearLayout reconnect = wideButton(R.drawable.ic_refresh, "Reconectar sensor", INK, WHITE, 0xffd5dcd9);

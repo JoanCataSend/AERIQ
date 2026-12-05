@@ -63,7 +63,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
     private static final EnumSet<Screen> NOTICE_SCREENS = EnumSet.of(Screen.NOTICES, Screen.NOTICE, Screen.NOTICE_NEW);
     private static final EnumSet<Screen> PUBLIC = EnumSet.of(
         Screen.LOGIN, Screen.FORGOT, Screen.RESET, Screen.MAP, Screen.LEARN, Screen.COMPARE);
-    private static final int BLE_PERMISSION = 1, ENABLE_BLUETOOTH = 2, GPS_CAPTURE = 3, GPS_MAP = 4, EXPORT = 5, EXPORT_PDF = 6;
+    private static final int BLE_PERMISSION = 1, ENABLE_BLUETOOTH = 2, GPS_CAPTURE = 3, GPS_MAP = 4, EXPORT = 5, EXPORT_PDF = 6, NOTIFICATIONS = 7;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService maps = Executors.newSingleThreadExecutor();
     private Screen current = Screen.LOGIN;
@@ -79,6 +79,8 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
     private FrameLayout stage; // contenedor a pantalla completa (mapa)
     private ScrollView scroll;
     private boolean sharing, started, restoring = true;
+    // Medición en segundo plano: cada permiso o aviso se pide una vez por apertura de la app.
+    private boolean notificationsAsked, backgroundAdvised, locationAsking;
     private long lastSyncAt;
     private List<OrbAssignment> assignments = Collections.emptyList();
     private List<StoredReading> history = Collections.emptyList();
@@ -90,12 +92,13 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
     private Runnable updateLive;
     private final Runnable tick = new Runnable() {
         @Override public void run() {
-            if (updateLive != null) updateLive.run();
+            // Con la app en segundo plano (midiendo) solo se reintentan los envíos: la pantalla no se toca.
+            if (started && updateLive != null) updateLive.run();
             long now = android.os.SystemClock.elapsedRealtime();
             if (workerAccount() && now - lastSyncAt >= 30000) {
                 lastSyncAt = now;
                 field.flushPending(status -> serverStatus = status);
-                if (current == Screen.SENSOR || current == Screen.HISTORY) refreshHistory();
+                if (started && (current == Screen.SENSOR || current == Screen.HISTORY)) refreshHistory();
             }
             main.postDelayed(this, 1000);
         }
@@ -123,6 +126,17 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         location = new ForegroundCaptureLocation(this);
         ble = new AeriqBleController(this, this::receive);
         ble.onBattery = this::receiveBattery;
+        // «Parar de medir» desde la notificación fija.
+        MeasurementService.onStopRequested = () -> {
+            setSharing(false);
+            if (!started) {
+                main.removeCallbacks(tick);
+                ble.stopScan();
+            } else {
+                render();
+                message("Medición parada.", TONE_OK);
+            }
+        };
         // El operador no tiene que vincular a mano su único sensor: al verlo por Bluetooth se conecta y empieza a enviar.
         ble.onAutoSelect = () -> {
             OrbAssignment sensor = selected();
@@ -288,7 +302,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
                 break;
             case CONFIG:
                 title("Detalles del sensor", Screen.SENSOR);
-                design.details(body, ble, selected(), location.allowed());
+                design.details(body, ble, selected(), location.allowed(), backgroundAllowed());
                 break;
             case COMPARE:
                 title("Comparar zonas", Screen.MAP);
@@ -731,17 +745,18 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
      */
     private void receive(LiveMeasurement reading) {
         OrbAssignment assignment = assigned(reading.address);
-        if (!started || !sharing || assignment == null) return;
+        // También con la app en segundo plano: mientras se mide, MeasurementService la mantiene viva.
+        if (!sharing || assignment == null) return;
         // HU35: se comprueba el rango antes de enviar. Se envía igualmente: el servidor la guarda como no válida.
         if (!assignment.inRange(reading.reading.typeId, reading.reading.value)) {
             serverStatus = "Lectura descartada: " + reading.reading.value + " " + reading.reading.unit()
                 + " está fuera del rango admitido (" + assignment.range(reading.reading.typeId) + ")";
-            field.upload(reading, assignment, location.current(), status -> serverStatus = status);
+            field.upload(reading, assignment, location.at(reading.receivedAtMillis), status -> serverStatus = status);
             return;
         }
         serverStatus = "Enviando " + reading.reading.label() + "…";
         // La posición va siempre: sin ella la lectura no puede salir en el mapa de la campaña.
-        field.upload(reading, assignment, location.current(), status -> serverStatus = status);
+        field.upload(reading, assignment, location.at(reading.receivedAtMillis), status -> serverStatus = status);
     }
 
     private String batterySentAddress;
@@ -778,7 +793,77 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         if (!sharing) location.stop();
         else if (location.allowed()) {
             if (started) location.start();
-        } else requestPermissions(locationPermissions(), GPS_CAPTURE);
+        } else {
+            locationAsking = true;
+            requestPermissions(locationPermissions(), GPS_CAPTURE);
+        }
+        syncMeasurementService();
+    }
+
+    /**
+     * Diseño lógico: measuring() --> B
+     * Descripción: Indica si se está midiendo con un sensor real (lo que mantiene la app en segundo plano).
+     */
+    private boolean measuring() { return sharing && selected() != null; }
+
+    /**
+     * Diseño lógico: syncMeasurementService()
+     * Descripción: Arranca el servicio en primer plano mientras se mide y lo para al dejar de medir. Solo se
+     * arranca con la app delante (Android no lo permite desde segundo plano); onStart() lo vuelve a intentar.
+     */
+    private void syncMeasurementService() {
+        if (!measuring()) {
+            MeasurementService.stop(this);
+            return;
+        }
+        if (!started) return;
+        MeasurementService.start(this, sensorName(selected()));
+        // Los permisos se piden de uno en uno: primero la ubicación (setSharing), después las notificaciones.
+        if (locationAsking) return;
+        if (Build.VERSION.SDK_INT >= 33 && !notificationsAsked
+            && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            notificationsAsked = true;
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTIFICATIONS);
+            return;
+        }
+        if (!backgroundAdvised && !backgroundAllowed()) {
+            backgroundAdvised = true;
+            new DesignScreens(this, ui).backgroundSheet();
+        }
+    }
+
+    /**
+     * Diseño lógico: backgroundAllowed() --> B
+     * Descripción: Indica si Android deja la app sin restricciones de batería (no la duerme en segundo plano).
+     */
+    public boolean backgroundAllowed() {
+        android.os.PowerManager power = getSystemService(android.os.PowerManager.class);
+        return power == null || power.isIgnoringBatteryOptimizations(getPackageName());
+    }
+
+    /**
+     * Diseño lógico: openBackgroundSettings()
+     * Descripción: Pide a Android quitar las restricciones de batería a AERIQ; si el móvil no ofrece ese
+     * diálogo, abre la lista de optimización de batería o, en último caso, la ficha de la app.
+     */
+    @android.annotation.SuppressLint("BatteryLife")
+    public void openBackgroundSettings() {
+        if (backgroundAllowed()) {
+            message("AERIQ ya puede funcionar en segundo plano sin restricciones.", TONE_OK);
+            return;
+        }
+        Intent[] options = {
+            new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName())),
+            new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+            new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null))
+        };
+        for (Intent option : options) {
+            try {
+                startActivity(option);
+                return;
+            } catch (android.content.ActivityNotFoundException | SecurityException unavailable) { /* siguiente opción */ }
+        }
+        message("Quita las restricciones de batería a AERIQ desde los ajustes de Android.", TONE_WARN);
     }
 
     /**
@@ -901,8 +986,13 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
             if (ble.hasScanPermissions()) scanWithBluetooth();
             else message("No se han concedido los permisos Bluetooth", TONE_ERROR);
         } else if (request == GPS_CAPTURE) {
+            locationAsking = false;
             if (sharing && started) location.start();
+            // Con la ubicación ya decidida, el servicio se actualiza (tipo ubicación) y se piden las notificaciones.
+            syncMeasurementService();
             if (current == Screen.CONFIG) render();
+        } else if (request == NOTIFICATIONS) {
+            syncMeasurementService(); // sigue con el aviso de batería si hace falta
         }
         else if (request == GPS_MAP && mapScreen != null) mapScreen.locate();
     }
@@ -1372,8 +1462,11 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         started = true;
         if ((ble.selectedAddress != null || ble.preferredAddress != null) && ble.hasScanPermissions() && ble.bluetoothEnabled()) ble.startScan();
         if (sharing) location.start();
+        // Al volver a la app se arranca (o se actualiza) el servicio si se está midiendo.
+        syncMeasurementService();
         if (mapScreen != null) mapScreen.resume();
         if (!restoring) refreshNotices(); // al volver a la app se actualizan los avisos nuevos
+        main.removeCallbacks(tick); // si se estaba midiendo en segundo plano, el tick ya iba: no duplicarlo
         main.post(tick);
     }
 
@@ -1383,9 +1476,13 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
      */
     @Override protected void onStop() {
         started = false;
-        main.removeCallbacks(tick);
-        ble.stopScan();
-        location.stop();
+        // Midiendo, la captura sigue con el móvil bloqueado o en otra app: BLE, GPS y reintentos de envío
+        // continúan y MeasurementService mantiene viva la app. Sin medir, se para todo como antes.
+        if (!measuring() || !MeasurementService.isRunning()) {
+            main.removeCallbacks(tick);
+            ble.stopScan();
+            location.stop();
+        }
         if (mapScreen != null) mapScreen.pause();
         super.onStop();
     }
@@ -1395,6 +1492,12 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
      * Descripción: Describe la operación realizada y su resultado.
      */
     @Override protected void onDestroy() {
+        // La captura vive en esta actividad: sin ella el servicio no tiene nada que mantener.
+        MeasurementService.onStopRequested = null;
+        MeasurementService.stop(this);
+        main.removeCallbacks(tick);
+        ble.stopScan();
+        location.stop();
         if (mapScreen != null) mapScreen.close();
         auth.close();
         field.close();
