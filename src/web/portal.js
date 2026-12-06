@@ -117,7 +117,7 @@ async function refresh(){
   const pick=document.querySelector('#report-device');
   if(pick){const keep=new Set([...pick.querySelectorAll('input:checked')].map(i=>i.value));pick.replaceChildren();
     for(const d of dashboard.devices){const l=el('label');l.className='check-pill';const i=el('input');i.type='checkbox';i.value=d.id;i.checked=keep.has(String(d.id));l.append(i,el('span',d.nombre));pick.append(l);}
-    if(!dashboard.devices.length)pick.append(el('small','Todavía no hay sensor registrados.'));}
+    if(!dashboard.devices.length)pick.append(el('small','Todavía no hay sensores registrados.'));}
   // Una sola campaña o zona: el selector no aporta nada y se oculta.
   for(const [id,n] of [['report-campaign',dashboard.campaigns.length],['report-zone',(dashboard.zones||[]).length]]){const l=document.getElementById(id)?.closest('label');if(l)l.hidden=n<=1;}
   table(document.querySelector('#campaigns-list'),['Campaña','Zona','Fechas','Estado','Admin','Mapa público'],dashboard.campaigns.map(c=>({cells:[c.nombre,c.zona,c.inicio+' — '+c.fin,statePill(c),c.admin_nombre||'Sin admin',Number(c.publicar)?'Sí':'No'],source:c})),can(me,'campanas.gestionar')?c=>{const f=document.querySelector('#campaign-form');f.reset();fill(f,{id:c.id,name:c.nombre,zone:c.zona,start:c.inicio,end:c.fin});campaignMode(c);f.scrollIntoView({behavior:'smooth',block:'center'});}:null);
@@ -153,7 +153,7 @@ function renderWorkers(){
   const manages=can(me,'campanas.gestionar')?'admin_campana':can(me,'equipo.gestionar')?'trabajador':null;
   document.querySelector('#workers-title').textContent=manages==='trabajador'?'Operadores de tu campaña':'Admins de campaña';
   const t=el('table');t.className='devices-table';const head=el('tr');
-  for(const h of ['Nombre','Contacto',...(manages==='trabajador'?['sensor']:['Campaña']),'Acceso',...(manages?['Acciones']:[])])head.append(el('th',h));t.append(head);
+  for(const h of ['Nombre','Contacto',...(manages==='trabajador'?['Sensor']:['Campaña']),'Acceso',...(manages?['Acciones']:[])])head.append(el('th',h));t.append(head);
   // El admin de campaña ve solo a sus operadores (no a sí mismo).
   for(const w of dashboard.workers.filter(w=>!manages||w.rol===manages)){
     const tr=el('tr');for(const v of [w.nombre+' '+w.apellidos,contact(w),...(manages==='trabajador'?[w.sensor||'Sin sensor']:[w.campana||'Sin campaña']),accessText(w)])tr.append(el('td',v));
@@ -262,10 +262,10 @@ function summary(){
   set('sum-campaigns',dashboard.campaigns.filter(c=>c.estado==='activa').length);
   set('sum-admins',dashboard.workers.filter(w=>w.rol==='admin_campana'&&Number(w.activo)).length);
   set('sum-orbs',dashboard.campaigns.reduce((n,c)=>n+Number(c.orbs_en_uso||0),0));
-  table(document.querySelector('#campaigns-summary'),['Campaña','Admin','Operadores','sensor en uso','Estado'],dashboard.campaigns.map(c=>({cells:[c.nombre,c.admin_nombre||'Sin admin',String(c.operadores),String(c.orbs_en_uso),statePill(c)]})));
+  table(document.querySelector('#campaigns-summary'),['Campaña','Admin','Operadores','Sensores en uso','Estado'],dashboard.campaigns.map(c=>({cells:[c.nombre,c.admin_nombre||'Sin admin',String(c.operadores),String(c.orbs_en_uso),statePill(c)]})));
   const host=document.querySelector('#orbs-by-campaign');if(!host||typeof AeriqDeviceTable==='undefined')return;
   // Una sola tabla con la campaña como columna: se filtra por campaña, estado, actividad y operador y se ordena por columna.
-  orbsTable||=AeriqDeviceTable.mount(host,{columns:['nombre','campana','operador','actividad','ultima','bateria'],campaigns:true,empty:'Todavía no hay sensor registrados en la organización.'});
+  orbsTable||=AeriqDeviceTable.mount(host,{columns:['nombre','campana','operador','actividad','ultima','bateria'],campaigns:true,empty:'Todavía no hay sensores registrados en la organización.'});
   orbsTable.set(dashboard.devices);
 }
 let orbsTable=null;
@@ -489,7 +489,7 @@ function discardedBlock(rows){
   if(!rows?.length)return null;
   const box=el('section');box.className='report-block report-discarded';
   box.append(el('h3',`Mediciones descartadas · ${rows.length}`),el('p','Se guardan como no válidas para dejar constancia. No salen en el mapa, en este informe, en el historial ni en el CSV.'));
-  reportTable(box,'Ver mediciones descartadas',['Fecha','sensor','Valor','Motivo','Origen'],rows.map(r=>({cells:[AeriqDomain.when(r.capturada_en,{seconds:true}),r.dispositivo,`${r.valor} ${r.unidad}`,discardReason(r),originOf(r)]})));
+  reportTable(box,'Ver mediciones descartadas',['Fecha','Sensor','Valor','Motivo','Origen'],rows.map(r=>({cells:[AeriqDomain.when(r.capturada_en,{seconds:true}),r.dispositivo,`${r.valor} ${r.unidad}`,discardReason(r),originOf(r)]})));
   return box;
 }
 /**
@@ -543,7 +543,7 @@ function renderReport(rows,group,info,discarded=[]){
     reportTable(block,'Evolución temporal',['Periodo','Mínimo','Máximo','Media'],stats.series.map(s=>({cells:[AeriqDomain.when(s.date,{hour:group==='hour'}),s.min,s.max,s.mean.toFixed(2)]})));
     block.append(el('p',thermal?'Temperatura del módulo en °C. No se aplican los umbrales de ozono.':`${stats.exceedances.length} lecturas alcanzan o superan el umbral medio de su campaña.`));
     if(stats.exceedances.length)reportTable(block,'Superaciones de umbral',['Fecha del suceso','Origen','Valor','Unidad','Umbral medio','Umbral alto','Nivel'],stats.exceedances.map(r=>({cells:[AeriqDomain.when(r.capturada_en,{seconds:true}),originOf(r),r.valor,r.unidad,r.umbral_medio,r.umbral_alto,levelOf(r)]})));
-    reportTable(block,'Todas las mediciones',['Fecha','sensor','Zona','Valor','Unidad','Nivel','Origen','Coordenadas'],set.map(r=>({cells:[AeriqDomain.when(r.capturada_en,{seconds:true}),r.dispositivo,r.zona,r.valor,r.unidad,thermal?'—':levelOf(r),originOf(r),r.latitud===null?'Sin ubicación':Number(r.latitud).toFixed(5)+', '+Number(r.longitud).toFixed(5)]})));
+    reportTable(block,'Todas las mediciones',['Fecha','Sensor','Zona','Valor','Unidad','Nivel','Origen','Coordenadas'],set.map(r=>({cells:[AeriqDomain.when(r.capturada_en,{seconds:true}),r.dispositivo,r.zona,r.valor,r.unidad,thermal?'—':levelOf(r),originOf(r),r.latitud===null?'Sin ubicación':Number(r.latitud).toFixed(5)+', '+Number(r.longitud).toFixed(5)]})));
   }
   if(info)host.prepend(reportHeader(lastReport));
   lastReport.discarded=discarded||[];
@@ -674,7 +674,7 @@ function printReport(){
     sec.append(h('h3',{},'Evolución temporal'),tableOf(['Periodo',`Mínimo (${unit})`,`Máximo (${unit})`,`Media (${unit})`],st.series.map(x=>[AeriqDomain.when(x.date,{hour:s.group==='hour'}),x.min,x.max,x.mean.toFixed(2)])));
     if(!s.thermal){
       sec.append(h('h3',{},'Superaciones de umbral'));
-      if(st.exceedances.length)sec.append(tableOf(['Fecha','sensor','Origen','Valor','Umbral medio','Umbral alto','Nivel'],st.exceedances.map(r=>[AeriqDomain.when(r.capturada_en,{seconds:true}),r.dispositivo,s.simulated?'Simulado':'Real',`${r.valor} ${r.unidad}`,r.umbral_medio,r.umbral_alto,levelOf(r)]),(c,col)=>col===6?String(c):col===2&&c==='Simulado'?'sim':undefined));
+      if(st.exceedances.length)sec.append(tableOf(['Fecha','Sensor','Origen','Valor','Umbral medio','Umbral alto','Nivel'],st.exceedances.map(r=>[AeriqDomain.when(r.capturada_en,{seconds:true}),r.dispositivo,s.simulated?'Simulado':'Real',`${r.valor} ${r.unidad}`,r.umbral_medio,r.umbral_alto,levelOf(r)]),(c,col)=>col===6?String(c):col===2&&c==='Simulado'?'sim':undefined));
       else sec.append(h('p',{class:'note'},'Ninguna lectura alcanza el umbral medio de su campaña en este periodo.'));
     }
     sec.append(h('h3',{},'Anexo: lecturas'));
@@ -683,11 +683,11 @@ function printReport(){
      * Descripción: Describe la operación realizada y su resultado.
      */
     const rows=s.set.slice(0,ANNEX_MAX).map(r=>({cells:[AeriqDomain.when(r.capturada_en,{seconds:true}),r.dispositivo,`${r.campana} / ${r.zona}`,`${r.valor} ${r.unidad}`,s.thermal?'—':levelOf(r),s.simulated?'Simulado':'Real']}));
-    reportTable(sec,'Anexo: lecturas',['Fecha','sensor','Campaña / zona','Valor','Nivel','Origen'],rows);
+    reportTable(sec,'Anexo: lecturas',['Fecha','Sensor','Campaña / zona','Valor','Nivel','Origen'],rows);
     if(s.set.length>ANNEX_MAX)sec.append(h('p',{class:'note'},`Se muestran las primeras ${ANNEX_MAX} de ${s.set.length} lecturas. El listado completo está en «Descargar CSV».`));
   });
   if(report.discarded?.length){const sec=h('section',{});body.append(sec);sec.append(h('h2',{},`Mediciones descartadas · ${report.discarded.length}`),h('p',{class:'note'},'Guardadas como no válidas: no se usan en ningún cálculo de este informe.'),
-    tableOf(['Fecha','sensor','Valor','Motivo','Origen'],report.discarded.map(r=>[AeriqDomain.when(r.capturada_en,{seconds:true}),r.dispositivo,`${r.valor} ${r.unidad}`,discardReason(r),originOf(r)])));}
+    tableOf(['Fecha','Sensor','Valor','Motivo','Origen'],report.discarded.map(r=>[AeriqDomain.when(r.capturada_en,{seconds:true}),r.dispositivo,`${r.valor} ${r.unidad}`,discardReason(r),originOf(r)])));}
   body.append(h('p',{class:'footer'},'AERIQ · Código Norte. Ozono en ppb y temperatura en °C. Solo se incluyen lecturas válidas autorizadas para esta cuenta; los datos simulados se identifican como tales.'));
   /**
    * Diseño lógico: win() --> Text
@@ -741,7 +741,9 @@ const reqPill=r=>{const p=el('span',r.estado_nombre);p.className='pill '+(REQ_PI
 function requestsBadge(n){const b=document.getElementById('requests-badge');if(!b)return;b.hidden=!n;b.textContent=n;b.setAttribute('aria-label',`${n} ${n===1?'solicitud pendiente':'solicitudes pendientes'}`);}
 // Cada minuto se mira si ha llegado alguna; si cambia el número se recarga la bandeja.
 function watchRequests(){setInterval(async()=>{if(document.hidden)return;try{const {pending}=await Aeriq.portal('request-pending');
-  if(pending!==req.list.filter(r=>r.estado==='pendiente').length)await commercial();}catch{}},60000);}
+  if(pending!==reqAttention())await commercial();}catch{}},60000);}
+// Solicitudes que piden atención: pendientes o con mensajes nuevos del solicitante.
+function reqAttention(){return req.list.filter(r=>r.estado==='pendiente'||r.sin_leer>0).length;}
 async function commercial(){
   const {requests,states=[]}=await Aeriq.consultar_panel('solicitudes');req.list=requests;req.states=states;
   renderRequests();
@@ -764,7 +766,7 @@ function renderRequests(){
    * Descripción: Describe la operación realizada y su resultado.
    */
   const pending=document.getElementById('sum-requests');if(pending)pending.textContent=req.list.filter(r=>r.estado==='pendiente').length;
-  requestsBadge(req.list.filter(r=>r.estado==='pendiente').length);
+  requestsBadge(reqAttention());
   const tabs=document.querySelector('#requests-filter'),host=document.querySelector('#requests-list');if(!host)return;
   tabs.replaceChildren();
   for(const s of [...req.states,{codigo:'',nombre:'Todas'}]){
@@ -782,6 +784,7 @@ function renderRequests(){
   for(const r of shown){
     const row=el('button');row.type='button';row.className='inbox-row'+(r.id===req.sel?' selected':'');row.setAttribute('aria-current',String(r.id===req.sel));
     const bottom=el('span');bottom.className='inbox-row-top';bottom.append(el('small',when(r.recibida_en)),reqPill(r));
+    if(r.sin_leer>0){const dot=el('span',`${r.sin_leer} nuevo${r.sin_leer>1?'s':''}`);dot.className='inbox-new';bottom.insertBefore(dot,bottom.lastChild);row.classList.add('has-new');}
     row.title=r.entidad;row.append(el('strong',`#${r.id} · ${r.entidad}`),bottom);row.onclick=()=>{req.sel=r.id;req.note='';renderRequests();};host.append(row);
   }
   if(!shown.length)host.append(el('p',req.list.length?'No hay solicitudes con este filtro.':'Todavía no hay solicitudes.'));
@@ -837,8 +840,10 @@ function renderRequestDetail(r){
   if(next&&next.codigo!=='cerrada'&&r.estado!=='cerrada'){const c=el('button','Cerrar solicitud');c.type='button';c.className='btn btn-outline';c.onclick=()=>{c.disabled=true;setRequestState(r,'cerrada');};actions.append(c);}
   if(!next||Number(req.states[at]?.final)){const o=el('button','Reabrir');o.type='button';o.className='btn btn-outline';o.title='Vuelve a «En revisión» y queda en el historial';o.onclick=()=>{o.disabled=true;setRequestState(r,'en_revision',true);};actions.append(o);}
   const note=el('small');note.className='request-saved';note.setAttribute('role','status');aeriqStatus(note,req.note,req.noteTone||'ok');actions.append(note);
-  host.append(actions,el('p',REQ_HELP[r.estado]||''));host.lastChild.className='note';
-  host.append(replyBox(r));
+  host.append(actions);
+  host.append(requestChat(r));
+  // Abrir el chat marca como vistos los mensajes del solicitante.
+  if(r.sin_leer>0){r.sin_leer=0;requestsBadge(reqAttention());Aeriq.portal('request-seen',{id:r.id}).catch(()=>{});}
   // Ficha: etiqueta a la izquierda, dato a la derecha.
   const info=el('dl');info.className='request-sheet';
   /**
@@ -853,38 +858,50 @@ function renderRequestDetail(r){
   if(r.objetivos?.length)add('Objetivos',r.objetivos.join(', '));
   if(r.resultados?.length)add('Resultados',r.resultados.join(', '));
   if(r.duracion||r.superficie!=null||r.inicio_deseado)add('Estudio',`${r.superficie!=null?r.superficie+' m²':'Superficie por estimar'} · ${r.duracion||'Duración sin indicar'} · Inicio ${r.inicio_deseado?r.inicio_deseado.slice(0,7):'sin indicar'}`);
-  const needs=el('p',r.necesidades);needs.className='request-needs';add('Necesita',needs);
-  if(r.respuestas?.length){const list=el('ol');list.className='request-replies';list.setAttribute('aria-label',`Respuestas enviadas en la solicitud ${r.id}`);
-    for(const x of r.respuestas){const li=el('li');const meta=el('small',[when(x.enviada_en,true),x.usuario,x.correo_enviado?'enviada por correo':'⚠ no se pudo enviar el correo'].filter(Boolean).join(' · '));const p=el('p',x.mensaje);li.append(meta,p);list.append(li);}
-    add('Respuestas',list);}
   if(r.historial?.length){const log=el('ol');log.className='request-history';log.setAttribute('aria-label',`Historial de la solicitud ${r.id}`);r.historial.forEach((x,i)=>log.append(el('li',[x.reapertura?`Reabierta → ${x.estado_nombre}`:x.estado_nombre,when(x.cambiado_en,true),x.usuario||(i?'':'Formulario público')].filter(Boolean).join(' · '))));add('Historial',log);}
   host.append(info);
 }
-// Responder desde el panel: el servidor guarda la respuesta, la envía por correo con el estilo de AERIQ y, si estaba
-// pendiente o en revisión, la pasa a «Respondida». Lo que conteste el solicitante llega al buzón de Código Norte.
+// Chat de la solicitud: el primer mensaje es lo que pidió en el formulario; después, los mensajes de los dos lados
+// y los cambios de estado. Lo que escribe el admin sale por correo; el solicitante contesta desde el enlace de sus
+// correos (solicitud.html) o respondiendo al correo (eso llega al buzón de Código Norte).
 /**
- * Diseño lógico: r: Solicitud --> replyBox() --> Nodo
- * Descripción: caja para escribir y enviar la respuesta al solicitante sin salir de la página.
+ * Diseño lógico: r: Solicitud --> requestChat() --> Nodo
+ * Descripción: conversación con el solicitante y caja para escribirle sin salir de la página.
  */
-function replyBox(r){
-  const box=el('form');box.className='request-reply';box.noValidate=true;
+function requestChat(r){
+  // Misma forma que el chat de «Mensajes»: burbujas con autor y fecha, y «Responder» debajo.
+  const wrap=el('section');wrap.className='request-chat';wrap.setAttribute('aria-label',`Conversación con ${r.contacto}`);
+  wrap.append(el('h4',`Conversación con ${r.contacto}`));
+  const log=el('ol');log.className='notice-thread';log.setAttribute('aria-label','Mensajes de la solicitud');
+  const bubble=(mine,who,text,meta)=>{const li=el('li');li.className='notice-message'+(mine?' is-mine':'');const p=el('p',text);li.append(el('strong',who),p,el('small',meta));log.append(li);};
+  const items=[{t:r.recibida_en,k:'first'},...(r.respuestas||[]).map(m=>({t:m.enviada_en,k:'msg',m})),...(r.historial||[]).slice(1).map(h=>({t:h.cambiado_en,k:'state',h}))]
+    .sort((x,y)=>String(x.t).localeCompare(String(y.t)));
+  for(const it of items){
+    if(it.k==='first')bubble(false,r.contacto,r.necesidades,`${when(r.recibida_en,true)} · formulario de solicitud`);
+    else if(it.k==='state'){const li=el('li',`${it.h.reapertura?'Reabierta → ':'Estado: '}${it.h.estado_nombre} · ${when(it.h.cambiado_en,true)}`);li.className='chat-event';log.append(li);}
+    else if(it.m.de_solicitante)bubble(false,r.contacto,it.m.mensaje,`${when(it.m.enviada_en,true)}${it.m.por_correo?' · por correo':''}`);
+    else bubble(true,it.m.usuario||'Código Norte',it.m.mensaje,`${when(it.m.enviada_en,true)}${it.m.correo_enviado?'':' · ⚠ el correo no salió'}`);
+  }
+  wrap.append(log);
   const closed=Boolean(Number(req.states.find(s=>s.codigo===r.estado)?.final));
-  const label=el('label',`Responder a ${r.contacto}`);const area=el('textarea');area.name='message';area.rows=4;area.maxLength=6000;area.required=true;
-  area.placeholder=closed?'Reabre la solicitud para responder.':'Escribe tu respuesta. Le llegará por correo a '+r.email+'.';area.disabled=closed;label.append(area);
-  const foot=el('div');foot.className='request-reply-foot';
-  const hint=el('small',closed?'':(['pendiente','en_revision'].includes(r.estado)?'Al enviarla, la solicitud pasará a «Respondida».':'Se enviará por correo y quedará guardada en la ficha.'));
-  const send=el('button','Enviar respuesta');send.type='submit';send.className='btn btn-primary';send.disabled=closed;
-  const out=el('small');out.className='request-saved';out.setAttribute('role','status');
-  foot.append(hint,out,send);box.append(label,foot);
-  box.onsubmit=async e=>{e.preventDefault();const text=area.value.trim();if(!text){aeriqStatus(out,'Escribe la respuesta antes de enviarla.','warn');area.focus();return;}
-    send.disabled=true;aeriqStatus(out,'Enviando…','ok');
+  if(closed){wrap.append(el('p','Solicitud cerrada: reábrela para volver a escribir.'));wrap.lastChild.className='note';requestAnimationFrame(()=>{log.scrollTop=log.scrollHeight;});return wrap;}
+  const form=el('form');form.className='notice-reply';form.noValidate=true;
+  const label=el('label','Responder');const area=el('textarea');area.name='message';area.rows=3;area.maxLength=6000;area.placeholder='Escribe tu respuesta…';label.append(area);
+  const actions=el('div');actions.className='button-row';const send=el('button','Enviar respuesta');send.type='submit';send.className='btn btn-primary';
+  const out=el('small');out.className='request-saved';out.setAttribute('role','status');actions.append(send,out);
+  form.append(label,actions);wrap.append(form);
+  area.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))form.requestSubmit();});
+  form.onsubmit=async e=>{e.preventDefault();const text=area.value.trim();if(!text){aeriqStatus(out,'Escribe el mensaje antes de enviarlo.','warn');area.focus();return;}
+    send.disabled=true;
     try{const res=await Aeriq.portal('request-reply',{id:r.id,message:text});
       const me2=[me.name,me.last].filter(Boolean).join(' '),now=new Date().toISOString().slice(0,19).replace('T',' ');
-      (r.respuestas||=[]).push({mensaje:text,enviada_en:now,correo_enviado:res.mailed!==false,usuario:me2});
+      (r.respuestas||=[]).push({mensaje:text,de_solicitante:false,enviada_en:now,correo_enviado:res.mailed!==false,usuario:me2});
       if(res.estado&&res.estado!==r.estado){(r.historial||=[]).push({estado_nombre:res.estado_nombre,cambiado_en:now,usuario:me2});Object.assign(r,{estado:res.estado,estado_nombre:res.estado_nombre});}
-      req.keep.add(r.id);req.note=res.mailed===false?res.message:'';req.noteTone='warn';renderRequests();}
+      req.keep.add(r.id);req.note=res.mailed===false?res.message:'';req.noteTone='warn';renderRequests();
+      const l2=document.querySelector('#request-detail .notice-thread');if(l2)l2.scrollTop=l2.scrollHeight;}
     catch(err){aeriqStatus(out,err.message,'error');send.disabled=false;}};
-  return box;
+  requestAnimationFrame(()=>{log.scrollTop=log.scrollHeight;});
+  return wrap;
 }
 document.querySelector('#requests-search')?.addEventListener('input',e=>{req.q=e.target.value;req.keep.clear();renderRequests();});
 (async()=>{try{

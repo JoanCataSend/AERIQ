@@ -7,7 +7,7 @@ Para instalar la base hacen falta dos archivos, y sirven en cualquier ordenador 
 | Archivo | Qué hace | ¿Obligatorio? |
 |---|---|---|
 | [1-instalar.sql](1-instalar.sql) | **Borra** todo lo que haya en la base e instala las 32 tablas, las 4 vistas, los catálogos (roles, permisos, magnitudes, servicios…), la organización **AERIQ Gandia** y el admin principal. | Sí |
-| [3-actualizar.sql](3-actualizar.sql) | Pone al día una base **con datos** sin borrar nada: rangos y motivo de descarte de las mediciones (HU35), tablas de mensajes internos (HU36) y respuestas a solicitudes desde el panel. Solo si la base se instaló antes del 6 de diciembre de 2026. Se puede repetir. | Solo en bases antiguas |
+| [3-actualizar.sql](3-actualizar.sql) | Pone al día una base **con datos** sin borrar nada: rangos y motivo de descarte de las mediciones (HU35), tablas de mensajes internos (HU36) y chat de las solicitudes (respuestas desde el panel y mensajes del solicitante). Solo si la base se instaló antes del 6 de diciembre de 2026. Se puede repetir. | Solo en bases antiguas |
 | [2-simulacion.sql](2-simulacion.sql) | Añade datos de prueba: 3 campañas con un perfil de calidad del aire cada una (bueno, regular y malo), 3 AERIQ simulados con 90 lecturas de las últimas 24 h (y 2 descartadas de ejemplo, guardadas como no válidas), 4 cuentas de prueba y 3 solicitudes. No borra nada y se puede repetir. | No |
 | [4-prueba-mapa.sql](4-prueba-mapa.sql) | Añade una campaña pública, un operador y un AERIQ simulado con 23 lecturas de ozono: grupos bajo, moderado y alto, más dos posiciones con datos insuficientes para probar el gris. Importar después de `1-instalar.sql`; no borra datos y se puede repetir. | No |
 

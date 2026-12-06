@@ -40,8 +40,16 @@ final class AeriqQueryCatalog {
     public const MAP_PRIVATE_JOIN = ' JOIN dispositivos d ON d.id=a.dispositivo_id';
     public const OWNED_RESOURCE = 'SELECT * FROM %s WHERE id=? AND organizacion_id=?';
     public const REQUEST_HISTORY = 'SELECT h.solicitud_id,e.codigo AS estado,e.nombre AS estado_nombre,e.final,h.cambiado_en,CONCAT(u.nombre,\' \',u.apellidos) AS usuario FROM solicitudes_historial h JOIN estados_solicitud e ON e.id=h.estado_id LEFT JOIN usuarios u ON u.id=h.usuario_id WHERE h.solicitud_id IN (%s) ORDER BY h.cambiado_en,h.id';
-    public const REQUEST_REPLIES = 'SELECT r.solicitud_id,r.mensaje,r.enviada_en,r.correo_enviado,CONCAT(u.nombre,\' \',u.apellidos) AS usuario FROM solicitud_respuestas r LEFT JOIN usuarios u ON u.id=r.usuario_id WHERE r.solicitud_id IN (%s) ORDER BY r.enviada_en,r.id';
-    public const Q_AERIQ_REQUEST_REPLY_1 = 'INSERT INTO solicitud_respuestas(solicitud_id,usuario_id,mensaje) VALUES(?,?,?)';
+    public const REQUEST_REPLIES = 'SELECT r.solicitud_id,r.mensaje,r.de_solicitante,(r.id_correo IS NOT NULL) AS por_correo,r.enviada_en,r.correo_enviado,CONCAT(u.nombre,\' \',u.apellidos) AS usuario FROM solicitud_respuestas r LEFT JOIN usuarios u ON u.id=r.usuario_id WHERE r.solicitud_id IN (%s) ORDER BY r.enviada_en,r.id';
+    public const Q_AERIQ_REQUEST_REPLY_1 = 'INSERT INTO solicitud_respuestas(solicitud_id,usuario_id,mensaje,de_solicitante,enviada_en) VALUES(?,?,?,0,UTC_TIMESTAMP())';
+    public const Q_AERIQ_REQUEST_CLIENT_MSG = 'INSERT INTO solicitud_respuestas(solicitud_id,usuario_id,mensaje,de_solicitante,enviada_en) VALUES(?,NULL,?,1,UTC_TIMESTAMP())';
+    public const Q_AERIQ_REQUEST_KEY_GET = 'SELECT clave_chat FROM solicitudes WHERE id=?';
+    public const Q_AERIQ_REQUEST_KEY_SET = 'UPDATE solicitudes SET clave_chat=? WHERE id=? AND clave_chat IS NULL';
+    public const Q_AERIQ_REQUEST_SEEN = 'UPDATE solicitudes SET visto_admin_en=UTC_TIMESTAMP() WHERE id=?';
+    public const Q_AERIQ_REQUEST_PUBLIC = 'SELECT s.id,s.entidad,s.contacto,s.email,s.clave_chat,s.necesidades,s.recibida_en,sv.nombre AS servicio,e.codigo AS estado,e.nombre AS estado_nombre,e.final FROM solicitudes s JOIN servicios sv ON sv.id=s.servicio_id JOIN estados_solicitud e ON e.id=s.estado_id WHERE s.id=?';
+    public const Q_AERIQ_REQUEST_PUBLIC_MSGS = 'SELECT mensaje,de_solicitante,enviada_en FROM solicitud_respuestas WHERE solicitud_id=? ORDER BY enviada_en,id';
+    public const Q_AERIQ_REQUEST_PUBLIC_HISTORY = 'SELECT e.nombre AS estado_nombre,h.cambiado_en FROM solicitudes_historial h JOIN estados_solicitud e ON e.id=h.estado_id WHERE h.solicitud_id=? ORDER BY h.cambiado_en,h.id';
+    public const Q_AERIQ_REQUEST_ATTENTION = 'SELECT COUNT(*) AS n FROM solicitudes s JOIN estados_solicitud e ON e.id=s.estado_id WHERE e.codigo=\'pendiente\' OR EXISTS (SELECT 1 FROM solicitud_respuestas r WHERE r.solicitud_id=s.id AND r.de_solicitante=1 AND (s.visto_admin_en IS NULL OR r.enviada_en>s.visto_admin_en))';
     public const Q_AERIQ_REQUEST_REPLY_2 = 'UPDATE solicitud_respuestas SET correo_enviado=1 WHERE id=?';
     public const Q_AERIQ_REQUEST_PENDING = 'SELECT COUNT(*) AS n FROM solicitudes s JOIN estados_solicitud e ON e.id=s.estado_id WHERE e.codigo=\'pendiente\'';
     public const REQUEST_OBJECTIVES = 'SELECT so.solicitud_id,o.nombre FROM solicitud_objetivos so JOIN objetivos_medicion o ON o.id=so.objetivo_id WHERE so.solicitud_id IN (%s) ORDER BY o.orden,o.id';

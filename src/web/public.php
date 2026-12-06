@@ -15,5 +15,10 @@ try {
     if ($method==='POST' && $action==='request') {
         aeriq_https();auth_rate('service-request','',8,3600);auth_responder(201,aeriq_enviar_solicitud(aeriq_json_body()));
     }
+    // Chat del solicitante desde el enlace de sus correos (sin cuenta): ver su solicitud y escribir.
+    if ($method==='GET' && $action==='request-thread') auth_responder(200,aeriq_request_thread($_GET));
+    if ($method==='POST' && $action==='request-message') {
+        aeriq_https();$d=aeriq_json_body();auth_rate('request-message',(string)($d['n']??''),10,3600);auth_responder(200,aeriq_request_client_message($d));
+    }
     throw new AeriqError('Operación no disponible.','method_not_allowed');
 } catch (Throwable $e) { aeriq_failure($e); }

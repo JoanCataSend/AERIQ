@@ -38,12 +38,14 @@ function aeriq_notice_perm(string $u,string $p): string {
 function aeriq_notice_contacts(array $a,?int $only=null): array {
     $org=aeriq_org($a);
     if (aeriq_can($a,'campanas.gestionar')) {
-        $rule='1=1';$params=[$org,(int)$a['usuario_id']];
+        // El admin principal solo habla con los admins de campaña (no con los operadores).
+        $rule=aeriq_notice_perm('u','equipo.gestionar');$params=[$org,(int)$a['usuario_id']];
+    } elseif (aeriq_can($a,'equipo.gestionar')) {
+        // El admin de campaña: con el admin principal y con todo su equipo.
+        $rule=aeriq_notice_perm('u','campanas.gestionar').' OR u.campana_id=?';$params=[$org,(int)$a['usuario_id'],(int)($a['campana_id']??0)];
     } else {
-        $campaign=(int)($a['campana_id']??0);
-        // Con el admin principal siempre; dentro de la campaña, si una de las dos personas gestiona el equipo.
-        $rule=aeriq_notice_perm('u','campanas.gestionar').' OR (u.campana_id=? AND ('.(aeriq_can($a,'equipo.gestionar')?'1=1':aeriq_notice_perm('u','equipo.gestionar')).'))';
-        $params=[$org,(int)$a['usuario_id'],$campaign];
+        // El operador: solo con el admin de su campaña.
+        $rule='u.campana_id=? AND '.aeriq_notice_perm('u','equipo.gestionar');$params=[$org,(int)$a['usuario_id'],(int)($a['campana_id']??0)];
     }
     $sql='SELECT u.id,TRIM(CONCAT(u.nombre,\' \',u.apellidos)) AS nombre,r.nombre AS rol_nombre,c.nombre AS campana FROM usuarios u JOIN roles r ON r.id=u.rol_id LEFT JOIN campanas c ON c.id=u.campana_id'
         .' WHERE u.organizacion_id=? AND u.id<>? AND (u.activo=1 OR u.debe_cambiar_clave=1) AND r.requiere_organizacion=1 AND ('.$rule.')';
@@ -120,7 +122,9 @@ function aeriq_notice(array $a,int $id): array {
     foreach ($messages as &$m) {$m['id']=(int)$m['id'];$m['mio']=(bool)(int)$m['mio'];}
     unset($m);
     return ['notice'=>['id'=>(int)$n['id'],'asunto'=>$n['asunto'],'estado'=>$state['codigo'],'estado_nombre'=>$state['nombre'],'cerrado'=>(bool)(int)$state['final'],
-        'creado_en'=>$n['creado_en'],'mio'=>(int)$n['creado_por']===$me,'con_id'=>$other,'con_nombre'=>$who['nombre']??'','con_rol'=>$who['rol']??''],'messages'=>$messages];
+        'creado_en'=>$n['creado_en'],'mio'=>(int)$n['creado_por']===$me,'con_id'=>$other,'con_nombre'=>$who['nombre']??'','con_rol'=>$who['rol']??'',
+        // Solo se contesta si esa persona sigue siendo alguien a quien puedes escribir (p. ej. el admin principal no escribe a operadores).
+        'puede_responder'=>(bool)aeriq_notice_contacts($a,$other)],'messages'=>$messages];
 }
 
 /**
@@ -152,6 +156,7 @@ function aeriq_notice_reply(array $a,array $d): array {
     $db=conexionBD();$db->begin_transaction();
     try {
         $n=aeriq_notice_own($a,$id,true);$creator=(int)$n['creado_por']===$me;
+        if (!aeriq_notice_contacts($a,$creator?(int)$n['destinatario_id']:(int)$n['creado_por'])) throw new AeriqError('No puedes enviar mensajes a esa persona.','forbidden');
         aeriq_sql('INSERT INTO aviso_mensajes(aviso_id,autor_id,texto,creado_en) VALUES(?,?,?,UTC_TIMESTAMP(3))',[$id,$me,$text]);
         aeriq_sql('UPDATE avisos SET estado_id=(SELECT id FROM estados_aviso WHERE codigo=?),actualizado_en=UTC_TIMESTAMP(3),'.($creator?'visto_creador_en':'visto_destinatario_en').'=UTC_TIMESTAMP(3) WHERE id=?',[$creator?'abierto':'respondido',$id]);
         $db->commit();

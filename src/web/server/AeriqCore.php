@@ -9,6 +9,7 @@
 declare(strict_types=1);
 require_once __DIR__.'/AeriqMail.php';
 require_once __DIR__.'/Avisos.php';
+require_once __DIR__.'/RequestInbox.php';
 require_once __DIR__.'/../business_logic/DomainError.php';
 require_once __DIR__.'/../communication/MailTransport.php';
 require_once __DIR__.'/../database/SqlGateway.php';
@@ -55,7 +56,7 @@ function aeriq_ready(array $u, ?string $permission = null): array {
  */
 function aeriq_portal_access(array $user,string $action,string $method,array $filters=[]): array {
     if ($action==='map' && $method==='GET') return aeriq_ready($user,'mapa.organizacion');
-    if (($action==='requests' && $method==='GET') || ($action==='request-pending' && $method==='GET') || (in_array($action,['request-status','request-reopen','request-reply'],true) && $method==='POST')) return aeriq_ready($user,'solicitudes.gestionar');
+    if (($action==='requests' && $method==='GET') || ($action==='request-pending' && $method==='GET') || (in_array($action,['request-status','request-reopen','request-reply','request-seen'],true) && $method==='POST')) return aeriq_ready($user,'solicitudes.gestionar');
     if ($action==='my-campaign' && $method==='GET') return aeriq_ready($user,'mediciones.registrar');
 
     $access=aeriq_ready($user);
@@ -722,7 +723,8 @@ function aeriq_request(array $d): array {
             ['p','Gracias por contactar con Código Norte. Tu solicitud ha llegado correctamente y la revisaremos en los próximos días laborables. Te escribiremos a este correo cada vez que cambie de estado.'],
             ['facts',$facts],
             ['p',AERIQ_PRESUPUESTO_AVISO],
-            ['note','Guarda el número de solicitud: te servirá si necesitas escribirnos. Puedes responder a este correo para añadir información.'],
+            ['button','Ver mi solicitud',aeriq_request_link($id)],
+            ['note','Guarda el número de solicitud. Si quieres añadir algo, responde a este correo: lo verá el equipo en la conversación de tu solicitud.'],
         ],'Solicitud #'.$id.' recibida');
         aeriq_mail($email,'AERIQ · Hemos recibido tu solicitud #'.$id,$mail['text'],(getenv('AERIQ_COMMERCIAL_EMAIL')?:AERIQ_COMMERCIAL_EMAIL_DEFAULT),$mail['html']);
     } catch (Throwable $e) { $sent=false;error_log('AERIQ: solicitud registrada; confirmación al solicitante no entregada.'); }
@@ -770,6 +772,8 @@ function aeriq_consultar_servicios(): array { return aeriq_request_catalogs(); }
  * Descripción: Procesa aeriq requests y devuelve el resultado correspondiente.
  */
 function aeriq_requests(): array {
+    // Antes de enseñar la bandeja, se recogen las respuestas que los solicitantes han mandado por correo.
+    try { aeriq_request_inbox_sync(); } catch (Throwable $e) { error_log('AERIQ: no se pudo leer el buzón ('.$e->getMessage().').'); }
     $rows=AeriqRepository::rows(AeriqQueryCatalog::Q_AERIQ_REQUESTS_1);
     $history=[];$objectives=[];$results=[];$replies=[];
     if ($rows) {
@@ -786,9 +790,12 @@ function aeriq_requests(): array {
         foreach (AeriqRepository::requestResults($ids) as $o) $results[(int)$o['solicitud_id']][]=$o['nombre'];
         // Si la base aún no tiene solicitud_respuestas (falta importar 3-actualizar.sql), la bandeja sigue funcionando.
         try { $replyRows=AeriqRepository::requestReplies($ids); } catch (Throwable $e) { $replyRows=[];error_log('AERIQ: falta solicitud_respuestas; importa src/database/3-actualizar.sql.'); }
-        foreach ($replyRows as $o) $replies[(int)$o['solicitud_id']][]=['mensaje'=>$o['mensaje'],'enviada_en'=>$o['enviada_en'],'correo_enviado'=>(bool)(int)$o['correo_enviado'],'usuario'=>$o['usuario']];
+        foreach ($replyRows as $o) $replies[(int)$o['solicitud_id']][]=['mensaje'=>$o['mensaje'],'de_solicitante'=>(bool)(int)($o['de_solicitante']??0),'por_correo'=>(bool)(int)($o['por_correo']??0),'enviada_en'=>$o['enviada_en'],'correo_enviado'=>(bool)(int)$o['correo_enviado'],'usuario'=>$o['usuario']];
     }
-    foreach ($rows as &$r) { unset($r['servicio_id'],$r['tipo_organizacion_id'],$r['estado_id']); $r['objetivos']=$objectives[(int)$r['id']]??[]; $r['resultados']=$results[(int)$r['id']]??[]; $r['historial']=$history[(int)$r['id']]??[]; $r['respuestas']=$replies[(int)$r['id']]??[]; }
+    foreach ($rows as &$r) { unset($r['servicio_id'],$r['tipo_organizacion_id'],$r['estado_id']); $r['objetivos']=$objectives[(int)$r['id']]??[]; $r['resultados']=$results[(int)$r['id']]??[]; $r['historial']=$history[(int)$r['id']]??[]; $r['respuestas']=$replies[(int)$r['id']]??[];
+        // Mensajes del solicitante que el admin aún no ha visto (los posteriores a la última vez que abrió el chat).
+        $seen=$r['visto_admin_en']??null;$r['sin_leer']=count(array_filter($r['respuestas'],fn($m)=>$m['de_solicitante'] && ($seen===null || $m['enviada_en']>$seen)));
+        unset($r['clave_chat']); }
     unset($r);
     return ['requests'=>$rows,'states'=>AeriqRepository::rows(AeriqQueryCatalog::Q_AERIQ_REQUESTS_2)];
 }
@@ -870,7 +877,8 @@ function aeriq_request_reply(array $a,array $d): array {
         // Sin saludo automático: el mensaje lo escribe entero quien responde.
         $mail=aeriq_mail_compose('Respuesta a tu solicitud',[['p',$message],
             ['facts',['Número de solicitud'=>'#'.$id,'Servicio'=>$r['servicio'],'Organización'=>$r['entidad'],'Estado actual'=>$r['estado']]],
-            ['note','Puedes responder a este correo: tu mensaje le llegará directamente al equipo de Código Norte.']],'Código Norte ha respondido a tu solicitud #'.$id);
+            ['note','Para contestarnos, responde a este correo: tu respuesta se añade a la conversación de la solicitud.'],
+            ['button','Ver la conversación',aeriq_request_link($id)]],'Código Norte ha respondido a tu solicitud #'.$id);
         aeriq_mail($r['email'],'AERIQ · Respuesta a tu solicitud #'.$id,$mail['text'],(getenv('AERIQ_COMMERCIAL_EMAIL')?:AERIQ_COMMERCIAL_EMAIL_DEFAULT),$mail['html']);
         AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_REQUEST_REPLY_2,[$reply]);
     } catch (Throwable $e) { $sent=false;error_log('AERIQ: respuesta guardada; correo al solicitante no entregado.'); }
@@ -878,7 +886,67 @@ function aeriq_request_reply(array $a,array $d): array {
         'message'=>$sent?'Respuesta enviada a '.$r['email'].'.':'La respuesta se ha guardado, pero no se pudo enviar el correo. Avisa al solicitante por otra vía.'];
 }
 /** Número de solicitudes pendientes (sin mirar): el contador rojo del menú «Solicitudes». */
-function aeriq_request_pending(): array { return ['pending'=>(int)(AeriqRepository::one(AeriqQueryCatalog::Q_AERIQ_REQUEST_PENDING)['n']??0)]; }
+function aeriq_request_pending(): array {
+    // Pendientes + con mensajes nuevos del solicitante. Si la base aún no tiene el chat (3-actualizar.sql), solo pendientes.
+    try { aeriq_request_inbox_sync(); } catch (Throwable $e) { error_log('AERIQ: no se pudo leer el buzón ('.$e->getMessage().').'); }
+    try { $n=AeriqRepository::one(AeriqQueryCatalog::Q_AERIQ_REQUEST_ATTENTION); }
+    catch (Throwable $e) { $n=AeriqRepository::one(AeriqQueryCatalog::Q_AERIQ_REQUEST_PENDING); }
+    return ['pending'=>(int)($n['n']??0)];
+}
+/** El admin principal ha abierto el chat de la solicitud: sus mensajes nuevos dejan de contar. */
+function aeriq_request_seen(array $d): array {
+    try { AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_REQUEST_SEEN,[aeriq_int($d['id']??null)]); } catch (Throwable $e) {}
+    return ['ok'=>true];
+}
+/** Clave del enlace privado de una solicitud (se crea la primera vez que hace falta). */
+function aeriq_request_key(int $id): string {
+    $k=AeriqRepository::one(AeriqQueryCatalog::Q_AERIQ_REQUEST_KEY_GET,[$id])['clave_chat']??null;
+    if (!$k) { AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_REQUEST_KEY_SET,[bin2hex(random_bytes(24)),$id]);$k=AeriqRepository::one(AeriqQueryCatalog::Q_AERIQ_REQUEST_KEY_GET,[$id])['clave_chat']; }
+    return (string)$k;
+}
+/** Enlace que recibe el solicitante en sus correos: su solicitud y el chat, sin cuenta. Si la base no tiene el chat, la portada. */
+function aeriq_request_link(int $id): string {
+    try { return aeriq_public_url('solicitud.html?n='.$id.'&k='.aeriq_request_key($id)); }
+    catch (Throwable $e) { return aeriq_public_url(); }
+}
+/** Lee la solicitud del enlace privado; una clave que no coincide se trata igual que una solicitud inexistente. */
+function aeriq_request_public_get(array $d): array {
+    $id=aeriq_int($d['n']??null);$key=is_string($d['k']??null)?$d['k']:'';
+    $r=$id?AeriqRepository::one(AeriqQueryCatalog::Q_AERIQ_REQUEST_PUBLIC,[$id]):null;
+    if (!$r || !$r['clave_chat'] || !hash_equals((string)$r['clave_chat'],$key)) throw new AeriqError('Este enlace no es válido o ha caducado. Escríbenos a '.AERIQ_COMMERCIAL_EMAIL_DEFAULT.'.','not_found');
+    return $r;
+}
+/**
+ * Diseño lógico: d: {n, k} --> aeriq_request_thread() --> Conversación
+ * Descripción: el solicitante ve su solicitud (estado, pasos y chat) desde el enlace de sus correos.
+ */
+function aeriq_request_thread(array $d): array {
+    $r=aeriq_request_public_get($d);$id=(int)$r['id'];
+    return ['id'=>$id,'entidad'=>$r['entidad'],'contacto'=>$r['contacto'],'servicio'=>$r['servicio'],'estado'=>$r['estado'],'estado_nombre'=>$r['estado_nombre'],
+        'cerrada'=>(bool)(int)$r['final'],'recibida_en'=>$r['recibida_en'],'necesidades'=>$r['necesidades'],
+        'mensajes'=>array_map(fn($m)=>['mensaje'=>$m['mensaje'],'de_solicitante'=>(bool)(int)$m['de_solicitante'],'enviada_en'=>$m['enviada_en']],AeriqRepository::rows(AeriqQueryCatalog::Q_AERIQ_REQUEST_PUBLIC_MSGS,[$id])),
+        'historial'=>AeriqRepository::rows(AeriqQueryCatalog::Q_AERIQ_REQUEST_PUBLIC_HISTORY,[$id]),
+        'estados'=>AeriqRepository::rows(AeriqQueryCatalog::Q_AERIQ_REQUESTS_2)];
+}
+/**
+ * Diseño lógico: d: {n, k, message} --> aeriq_request_client_message() --> Conversación
+ * Descripción: el solicitante escribe en el chat de su solicitud. Se guarda, sale en la bandeja del admin principal
+ * (cuenta en el número rojo) y se avisa por correo al buzón de Código Norte.
+ */
+function aeriq_request_client_message(array $d): array {
+    $r=aeriq_request_public_get($d);$id=(int)$r['id'];
+    if ((int)$r['final']) throw new AeriqError('Esta solicitud está cerrada. Si quieres retomarla, escríbenos a '.AERIQ_COMMERCIAL_EMAIL_DEFAULT.'.','conflict');
+    $message=trim(is_string($d['message']??null)?str_replace("\r\n","\n",$d['message']):'');
+    if ($message==='' || mb_strlen($message)>6000) throw new AeriqError('Escribe tu mensaje (máximo 6000 caracteres).','invalid_input','message');
+    AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_REQUEST_CLIENT_MSG,[$id,$message]);
+    $notify=getenv('AERIQ_COMMERCIAL_EMAIL')?:AERIQ_COMMERCIAL_EMAIL_DEFAULT;
+    try {
+        $mail=aeriq_mail_compose('Nuevo mensaje en la solicitud #'.$id,[['p',$r['contacto'].' ('.$r['entidad'].') ha escrito:'],['p',$message],
+            ['button','Contestar en el panel',aeriq_public_url('portal.html#requests')]],$r['contacto'].' ha escrito en la solicitud #'.$id);
+        aeriq_mail($notify,'AERIQ · Nuevo mensaje en la solicitud #'.$id.' · '.$r['entidad'],$mail['text'],$r['email'],$mail['html']);
+    } catch (Throwable $e) { error_log('AERIQ: mensaje del solicitante guardado; aviso a Código Norte no entregado.'); }
+    return aeriq_request_thread($d);
+}
 /**
  * Diseño lógico: id: Z, kind: Text --> aeriq_request_notify() --> Text
  * Descripción: Procesa aeriq request notify y devuelve el resultado correspondiente.
@@ -900,7 +968,7 @@ function aeriq_request_notify(int $id,string $kind): array {
     try {
         $mail=aeriq_mail_compose($title,[['p','Hola, '.$r['contacto'].':'],['p',$intro],
             ['facts',['Número de solicitud'=>'#'.$id,'Servicio'=>$r['servicio'],'Organización'=>$r['entidad'],'Estado actual'=>$r['estado']]],
-            ['p',$detail]],$intro);
+            ['p',$detail],['button','Ver la conversación',aeriq_request_link($id)]],$intro);
         aeriq_mail($r['email'],$subject,$mail['text'],(getenv('AERIQ_COMMERCIAL_EMAIL')?:AERIQ_COMMERCIAL_EMAIL_DEFAULT),$mail['html']);
     } catch (Throwable $e) { $sent=false;error_log('AERIQ: estado de la solicitud guardado; correo al solicitante no entregado.'); }
     return ['ok'=>true,'changed'=>true,'estado'=>$r['codigo'],'estado_nombre'=>$r['estado'],'mailed'=>$sent,

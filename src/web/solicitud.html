@@ -1,0 +1,60 @@
+<!--
+ * Fichero: solicitud.html
+ * Autor: Codigo Norte
+ * Descripción: Archivo fuente de src/web.
+ * Fecha: 2026-09-25
+ * Copyright (c) 2026 Codigo Norte
+-->
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<meta name="description" content="Estado de tu solicitud a Código Norte y conversación con el equipo.">
+<title>Tu solicitud · AERIQ</title>
+<link rel="icon" href="assets/aeriq_mark.png">
+<link rel="stylesheet" href="aeriq.css">
+<script src="auth-client.js"></script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+</svg>
+<header class="site-header">
+  <div class="container header-inner">
+    <a href="index.html" class="brand" aria-label="AERIQ, inicio"><img src="assets/aeriq_logo.png" alt="AERIQ" width="926" height="288"></a>
+    <nav class="main-nav" id="primary-navigation" aria-label="Principal"><a href="mapa.html">Mapa</a><a href="sensor.html">El sensor</a><a href="organizaciones.html">Organizaciones</a><a href="nosotros.html">Nosotros</a><a class="nav-cta" href="solicitar.html">Solicitar presupuesto</a></nav>
+    <div class="header-actions">
+      <a href="login.html" class="link-login" id="account-link">Iniciar sesión</a>
+      <a href="solicitar.html" class="btn btn-primary btn-sm">Solicitar presupuesto</a>
+    </div>
+    <button class="mobile-toggle" type="button" data-menu-toggle aria-controls="primary-navigation" aria-expanded="false" aria-label="Abrir menú"><svg aria-hidden="true"><use href="#i-menu"/></svg></button>
+  </div>
+</header>
+<main class="page">
+  <div class="container request-page thread-page">
+    <div class="page-head is-centered"><h1 id="thread-title">Tu solicitud</h1><p id="thread-sub">Cargando…</p></div>
+    <section class="panel thread-panel" id="thread" aria-live="polite">
+      <p class="note" id="thread-feedback" role="status"></p>
+    </section>
+  </div>
+</main>
+<footer class="footer">
+  <div class="container">
+    <div class="footer-top">
+      <a href="index.html" class="footer-brand"><img src="assets/codigo-norte-logo.svg?v=2" alt="Código Norte" width="220" height="41"><span>Medir para comprender.</span></a>
+      <nav aria-label="Pie de página"><a href="mapa.html">Mapa</a><a href="sensor.html">El sensor</a><a href="organizaciones.html">Organizaciones</a><a href="nosotros.html">Nosotros</a><a href="solicitar.html">Solicitar presupuesto</a></nav>
+    </div>
+    <div class="footer-bottom"><span>© 2026 AERIQ · Código Norte</span></div>
+  </div>
+</footer>
+
+<script src="aeriq-client.js" defer></script>
+<script src="aeriq-domain.js" defer></script>
+<script src="solicitud-chat.js" defer></script>
+<script src="workspace-nav.js" defer></script>
+</body>
+</html>

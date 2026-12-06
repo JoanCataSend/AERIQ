@@ -67,6 +67,9 @@ const Aeriq = (() => {
    * Descripción: Obtiene los servicios y catálogos disponibles para el formulario público.
    */
   function consultar_servicios() { return request('public.php','services'); }
+  // Chat del solicitante desde el enlace de sus correos (solicitud.html), sin cuenta.
+  function consultar_conversacion(n,k) { return request('public.php','request-thread',undefined,{n,k}); }
+  function escribir_en_solicitud(n,k,message) { return request('public.php','request-message',{n,k,message}); }
   /* Compatibilidad con vistas antiguas: traduce los selectores de interfaz al contrato lógico del mapa. */
   /**
    * Diseño lógico: modo: Text, procedencia: Text, horas: N --> map() --> ResultadoMapa
@@ -81,6 +84,8 @@ const Aeriq = (() => {
     consultar_mapa,
     enviar_solicitud,
     consultar_servicios,
+    consultar_conversacion,
+    escribir_en_solicitud,
     portal:(action,payload,filters)=>request('portal.php',action,payload,filters),
     map,
     submit:enviar_solicitud,

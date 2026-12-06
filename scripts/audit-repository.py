@@ -118,7 +118,7 @@ def main():
             check_reference(doc, ref)
 
     pages = sorted(WEB.glob("*.html"))
-    check(len(pages) == 11, f"Se esperaban 11 páginas (con organizaciones y nosotros); encontradas {len(pages)}")
+    check(len(pages) == 12, f"Se esperaban 12 páginas (con organizaciones, nosotros y solicitud); encontradas {len(pages)}")
     for page in pages:
         parser = References()
         parser.feed(page.read_text(encoding="utf-8-sig"))

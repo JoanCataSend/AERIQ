@@ -376,6 +376,10 @@ CREATE TABLE solicitudes (
  necesidades TEXT NOT NULL,
  consentimiento_en DATETIME NULL DEFAULT CURRENT_TIMESTAMP,
  recibida_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ -- Clave del enlace que recibe el solicitante para ver su solicitud y escribir en el chat (sin cuenta).
+ clave_chat CHAR(48) NULL UNIQUE,
+ -- Última vez que el admin principal abrió el chat: los mensajes del solicitante posteriores cuentan como nuevos.
+ visto_admin_en DATETIME NULL,
  FOREIGN KEY (servicio_id) REFERENCES servicios(id),
  FOREIGN KEY (tipo_organizacion_id) REFERENCES tipos_organizacion(id),
  FOREIGN KEY (estado_id) REFERENCES estados_solicitud(id),
@@ -413,14 +417,17 @@ CREATE TABLE solicitudes_historial (
  FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE SET NULL,
  INDEX (solicitud_id,cambiado_en)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
--- Respuestas que el admin principal escribe al solicitante desde el panel; cada una sale por correo.
+-- Chat de cada solicitud: mensajes del admin principal (salen por correo) y del solicitante (desde su enlace).
 CREATE TABLE solicitud_respuestas (
  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
  solicitud_id BIGINT UNSIGNED NOT NULL,
  usuario_id BIGINT UNSIGNED NULL,
  mensaje TEXT NOT NULL,
+ de_solicitante BOOLEAN NOT NULL DEFAULT FALSE,
  enviada_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
  correo_enviado BOOLEAN NOT NULL DEFAULT FALSE,
+ -- Message-ID del correo con el que respondió el solicitante (se lee del buzón): evita guardarlo dos veces.
+ id_correo VARCHAR(255) NULL UNIQUE,
  FOREIGN KEY (solicitud_id) REFERENCES solicitudes(id) ON DELETE CASCADE,
  FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE SET NULL,
  INDEX (solicitud_id,enviada_en)

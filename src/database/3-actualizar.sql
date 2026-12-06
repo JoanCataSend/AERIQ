@@ -19,7 +19,8 @@
 --     descarte en las mediciones (las descartadas se guardan como no válidas).
 --   · HU36: tablas de avisos entre personas (estados_aviso, avisos,
 --     aviso_mensajes).
---   · Respuestas a solicitudes desde el panel (solicitud_respuestas).
+--   · Chat de las solicitudes: respuestas desde el panel y mensajes del solicitante
+--     desde su enlace (solicitud_respuestas, solicitudes.clave_chat y visto_admin_en).
 --   · Solicitudes: catálogo de resultados o informes pedidos
 --     (resultados_solicitud, solicitud_resultados) y vista_solicitudes.
 -- Se importa en phpMyAdmin con la base seleccionada. Se puede repetir.
@@ -151,6 +152,14 @@ CREATE TABLE IF NOT EXISTS solicitud_respuestas (
  FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE SET NULL,
  INDEX (solicitud_id,enviada_en)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+-- Chat con el solicitante: quién escribe cada mensaje, enlace privado de la solicitud y último visto del admin.
+ALTER TABLE solicitud_respuestas ADD COLUMN IF NOT EXISTS de_solicitante BOOLEAN NOT NULL DEFAULT FALSE AFTER mensaje;
+ALTER TABLE solicitudes ADD COLUMN IF NOT EXISTS clave_chat CHAR(48) NULL AFTER recibida_en;
+ALTER TABLE solicitudes ADD COLUMN IF NOT EXISTS visto_admin_en DATETIME NULL AFTER clave_chat;
+CREATE UNIQUE INDEX IF NOT EXISTS clave_chat ON solicitudes (clave_chat);
+-- Respuestas por correo del solicitante (leídas del buzón): su Message-ID, para no guardarlas dos veces.
+ALTER TABLE solicitud_respuestas ADD COLUMN IF NOT EXISTS id_correo VARCHAR(255) NULL AFTER correo_enviado;
+CREATE UNIQUE INDEX IF NOT EXISTS id_correo ON solicitud_respuestas (id_correo);
 
 SELECT 'Base actualizada' AS resultado,
  (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE') AS tablas;

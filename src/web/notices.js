@@ -110,7 +110,9 @@
       area.placeholder=n.cerrado?'Escribe para volver a abrir la conversación…':'Escribe tu respuesta…';label.append(area);
       const actions=node('div',null,'button-row');const send=node('button','Enviar respuesta','btn btn-primary');send.type='submit';actions.append(send);
       if(!n.cerrado){const close=node('button','Cerrar conversación','btn btn-outline');close.type='button';close.onclick=async()=>{close.disabled=true;try{const r=await Aeriq.portal('notice-close',{id});status(r.message,'ok');await load(true);}catch(e){status(e.message,'error');close.disabled=false;}};actions.append(close);}
-      form.append(label,actions);host.append(form);
+      form.append(label,actions);
+      // Conversación con alguien a quien ya no puedes escribir (p. ej. un operador, para el admin principal): solo lectura.
+      if(n.puede_responder===false){host.append(node('p','Solo lectura: no puedes escribir a esta persona.','note'));}else host.append(form);
       form.onsubmit=async e=>{e.preventDefault();if(!area.value.trim()){status('Escribe el mensaje antes de enviarlo.','warn');return;}send.disabled=true;
         try{const r=await Aeriq.portal('notice-reply',{id,message:area.value});status(r.message,'ok');await load(true);}catch(err){status(err.message,'error');send.disabled=false;}};
       thread.lastElementChild?.scrollIntoView({block:'nearest'});

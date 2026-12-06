@@ -130,7 +130,7 @@ async function page(name,search=''){
    * Descripción: Describe la operación realizada y su resultado.
    */
   const navShown=[...p.document.querySelectorAll('.workspace-nav a')].filter(a=>!a.hidden).map(a=>a.firstChild.textContent.trim());
-  assert.deepEqual(navShown,['Resumen','Campañas','Admins de campaña','sensor por campaña','Solicitudes','Mensajes']);
+  assert.deepEqual(navShown,['Resumen','Campañas','Admins de campaña','Sensores por campaña','Solicitudes','Mensajes']);
   assert.equal(p.document.querySelector('#notices-badge').textContent,'1');assert(!p.document.querySelector('#notices-badge').hidden);
   // Avisos (HU36): bandeja con filtro, punto en los nuevos, conversación, respuesta y aviso nuevo con destinatario del servidor.
   p.document.querySelector('[data-workspace-view="notices"]').click();await wait();assert(!p.document.querySelector('#notices-panel').hidden);
@@ -169,11 +169,13 @@ async function page(name,search=''){
   assert.deepEqual([...d.querySelectorAll('#requests-filter button')].map(b=>b.textContent),['Pendiente 1','Cerrada 1','Todas 2']);
   assert.equal(rows().length,1);assert(d.querySelector('#request-detail').textContent.includes('Ayto. Prueba'));assert(!d.querySelector('#request-detail').textContent.includes('UTC'));
   // Se responde desde la página (sin enlaces a Gmail/Outlook) y el menú muestra las pendientes en rojo.
-  assert(!d.querySelector('#request-detail .reply-menu'));assert.equal(d.querySelector('#requests-badge').textContent,'1');assert(!d.querySelector('#requests-badge').hidden);
-  {const box=d.querySelector('#request-detail .request-reply'),area=box.querySelector('textarea');area.value='Te proponemos 2 sensores.';
+  assert(!d.querySelector('#request-detail .reply-menu'));assert(!d.querySelector('#request-detail').textContent.includes('Ha llegado y nadie la ha mirado'));assert(!d.querySelector('#request-detail').textContent.includes('Al enviar, la solicitud pasa'));assert.equal(d.querySelector('#requests-badge').textContent,'1');assert(!d.querySelector('#requests-badge').hidden);
+  // Chat: el primer mensaje es lo que pidió en el formulario; lo que se escribe aquí sale como burbuja propia.
+  assert.equal(d.querySelector('#request-detail .notice-thread .notice-message:not(.is-mine) p').textContent,'Medir');
+  {const box=d.querySelector('#request-detail .request-chat .notice-reply'),area=box.querySelector('textarea');area.value='Te proponemos 2 sensores.';
   box.dispatchEvent(new p.w.Event('submit',{cancelable:true,bubbles:true}));await new Promise(r=>setTimeout(r,20));
   assert.deepEqual(p.calls.filter(c=>c.action==='request-reply').map(c=>c.body),[{id:7,message:'Te proponemos 2 sensores.'}]);
-  assert(d.querySelector('#request-detail .request-replies').textContent.includes('Te proponemos 2 sensores.'));}
+  assert.equal(d.querySelector('#request-detail .notice-message.is-mine p').textContent,'Te proponemos 2 sensores.');}
   d.querySelectorAll('#requests-filter button')[2].click();assert.equal(rows().length,2);
   const q=d.querySelector('#requests-search');q.value='#8';q.dispatchEvent(new p.w.Event('input'));assert.equal(rows().length,1);assert(d.querySelector('#request-detail').textContent.includes('Colegio'));
   q.value='colegio';q.dispatchEvent(new p.w.Event('input'));assert.equal(rows().length,1);
@@ -207,7 +209,7 @@ async function page(name,search=''){
   p.document.querySelector('[data-workspace-view="campaigns"]').click();assert(!p.document.querySelector('[data-view="campaign"]').hidden);
   // Equipo del admin de campaña: sus operadores con su sensor y acciones (editar, reenviar invitación).
   p.document.querySelector('[data-workspace-view="workers"]').click();const team=p.document.querySelector('#workers-list');
-  assert.equal(p.document.querySelector('#workers-title').textContent,'Operadores de tu campaña');assert([...team.querySelectorAll('th')].some(th=>th.textContent==='sensor'));
+  assert.equal(p.document.querySelector('#workers-title').textContent,'Operadores de tu campaña');assert([...team.querySelectorAll('th')].some(th=>th.textContent==='Sensor'));
   /**
    * Diseño lógico: ('.row-actions button') → buttons() → resultado de la operación; según scripts/README.md.
    * Descripción: Describe la operación realizada y su resultado.
