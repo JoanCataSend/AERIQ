@@ -25,7 +25,7 @@ def deploy_files():
             yield path
     for path in sorted((WEB / "assets").rglob("*")):
         if path.is_file() and path.suffix.lower() in {
-            ".png", ".jpg", ".jpeg", ".webp", ".svg", ".glb", ".ico",
+            ".png", ".jpg", ".jpeg", ".webp", ".svg", ".glb", ".hdr", ".ico",
         }:
             yield path
     license_file = WEB / "assets" / "model-viewer-LICENSE.txt"  # opcional: no está en todas las copias

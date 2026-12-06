@@ -50,6 +50,7 @@ Firebase se usa como proveedor de identidad de Google. La configuración web (`a
 | `assets/sensor_view_*.png`, `sensor_view_*.jpg` | Galería del sensor, con transparencia o conservada de la entrega |
 | `assets/mapa_*_mockup.webp` | Capturas estáticas de presentación |
 | `assets/aeriq_sensor_3d.glb` | Modelo 3D del visor de producto (unos 59 MB) |
+| `assets/estudio-aeriq.hdr` | Estudio de luz de los visores `<model-viewer>` (`environment-image`), generado con `node scripts/estudio-hdr.mjs`; `app.js` ajusta al cargar el material (plástico satinado y logo esmerilado) para que se vea como los renders de la vista explosionada |
 | `assets/google-g.svg`, `apple-mark-white.svg` | Botones sociales de demostración |
 | `anime-4.5.0.umd.min.js` | anime.js 4.5.0 (MIT), bundle UMD autoalojado para la vista explosionada |
 | `assets/explode/sensor-*.webp`, `render.json` | Tapa (montada, completa y encendida) y carcasa de la vista explosionada, renderizadas del GLB con `scripts/render-explode.mjs` |

@@ -196,7 +196,12 @@ function initModelViewer(){
    * Descripción: Procesa ready y devuelve el resultado correspondiente.
    */
   const ready=()=>{model.closest('.sensor-3d-shell')?.classList.add('is-ready');label?.classList.add('is-ready');};
-  model.addEventListener('load',ready,{once:true});
+  // Material de las fotos de producto (igual que scripts/render-explode.mjs): plástico satinado, que refleja el
+  // estudio de assets/estudio-aeriq.hdr como degradados y filos de luz, y el logo como inserto esmerilado apagado.
+  const look=()=>{for(const m of model.model?.materials||[]){const p=m.pbrMetallicRoughness;
+   if(m.name==='Logo azul hielo'){p.setBaseColorFactor([.05,.055,.065,1]);p.setRoughnessFactor(.85);m.setEmissiveFactor([0,0,0]);}
+   else p.setRoughnessFactor(.42);}};
+  model.addEventListener('load',()=>{look();ready();},{once:true});
   model.addEventListener('progress',e=>{if(e.detail?.totalProgress>=1)ready();});
   model.addEventListener('error',()=>{if(label)label.textContent='Modelo 3D no disponible';});
   if(model.loaded)ready();

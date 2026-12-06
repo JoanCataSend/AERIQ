@@ -21,6 +21,7 @@ python scripts/tests/integration-aeriq.py --php C:/xampp/php/php.exe --mysql-bin
 php scripts/tests/google-auth-unit.php
 python scripts/tests/google-auth-live.py           # solo envía un token inválido al despliegue real
 node scripts/tests/preview-aeriq.js                # vista previa estática con respuestas ficticias en 127.0.0.1:8766 (sin PHP)
+node scripts/estudio-hdr.mjs                       # regenera assets/estudio-aeriq.hdr, la luz de estudio de los visores model-viewer
 node scripts/render-explode.mjs                    # regenera tapa/carcasa de la vista explosionada desde el GLB (three y three-mesh-bvh en .local-backups/test-tools + Chrome)
 ```
 

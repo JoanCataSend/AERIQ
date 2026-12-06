@@ -314,12 +314,13 @@ html[data-session="user"] .site-header:not([data-ready]) .main-nav,html[data-ses
 .plan-badge{display:inline-block;margin-bottom:14px;padding:4px 10px;border-radius:999px;background:rgba(14,107,94,.09);color:var(--brand);font-size:12.5px;font-weight:650}
 /* Modelo de negocio (T52): los kits son el producto; los estudios, un servicio complementario en una franja aparte. */
 .plans-kits{grid-template-columns:repeat(2,minmax(0,1fr));max-width:900px;margin-inline:auto}
+/* Kits y estudios: tarjetas a la altura de su texto, con aire bajo el título y sin hueco antes de lo que incluyen */
+.plans-kits .plan{min-height:0}
+.plans-kits .plan h3+p{margin-top:14px}
+.plans-kits .plan .plan-includes{margin-top:0;padding-top:16px}
 .plans-free{margin-top:14px;font-size:15px;color:var(--ink-3);max-width:60ch;margin-inline:auto}
-.plan-extra{display:flex;align-items:center;justify-content:space-between;gap:24px 40px;max-width:900px;margin:20px auto 0;padding:clamp(22px,3vw,32px);border:1px solid var(--line);border-radius:22px}
-.plan-extra h2,.plan-extra h3{font-size:clamp(20px,1.8vw,24px);letter-spacing:-.02em}
-.plan-extra p:not(.plan-badge){margin-top:6px;font-size:15.5px;color:var(--ink-2);max-width:56ch}
-.plan-extra .plan-badge{margin-bottom:10px}
-.plan-extra .btn{flex:none}
+/* Botón común bajo las dos tarjetas (kits y estudios): un solo formulario, solicitar.html */
+.plans-cta{margin-top:28px;text-align:center}
 
 /* Nosotros y cierre */
 .pending{display:inline-block;margin-top:32px;padding:12px 18px;border:1px dashed var(--line-strong);border-radius:12px;font-size:14.5px;color:var(--ink-3)}
@@ -556,7 +557,6 @@ body[data-page="mapa"]{overflow-x:hidden}
   .header-actions{margin-left:auto}
   .steps{grid-template-columns:1fr;gap:48px}
   .rules-grid,.plans{grid-template-columns:1fr}
-  .plan-extra{flex-direction:column;align-items:flex-start}
   .plan,.plan-featured{min-height:0}
   .plan-featured{transform:none}
   }
