@@ -63,7 +63,8 @@ public final class AuthScreens {
         boolean mandatory = screen == Screen.CHANGE_PASSWORD && auth.user != null && auth.user.mustChangePassword;
         if (screen != Screen.LOGIN && !mandatory) {
             ImageView back = ui.image(R.drawable.ic_back, 48, 48);
-            back.setPadding(0, ui.dp(3), ui.dp(25), ui.dp(23));
+            back.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12));
+            back.setBackground(ui.shape(WHITE, 18, 0));
             back.setContentDescription("Atrás");
             back.setOnClickListener(view -> activity.onBackPressed());
             brand.addView(back, new FrameLayout.LayoutParams(ui.dp(48), ui.dp(48), Gravity.TOP | Gravity.START));
@@ -81,13 +82,14 @@ public final class AuthScreens {
             default: title = "Iniciar sesión"; description = "Entra con la cuenta que te dio tu organización para ver tu sensor, tus mediciones y tus datos personales.";
         }
         TextView heading = ui.label(body, title, 30, true, INK);
-        heading.setGravity(Gravity.CENTER);
+        ui.heading(heading);
+        heading.setGravity(Gravity.START);
         if (screen == Screen.LOGIN) {
             LinearLayout.LayoutParams headingParams = (LinearLayout.LayoutParams) heading.getLayoutParams();
             headingParams.bottomMargin = ui.dp(8);
         }
         TextView intro = ui.label(body, description, 14, false, MUTED);
-        intro.setGravity(Gravity.CENTER);
+        intro.setGravity(Gravity.START);
         if (screen == Screen.LOGIN) {
             intro.setLineSpacing(ui.dp(3), 1f);
             LinearLayout.LayoutParams introParams = (LinearLayout.LayoutParams) intro.getLayoutParams();
@@ -96,9 +98,8 @@ public final class AuthScreens {
         if (mandatory) ui.link(body, "Cerrar sesión", activity::logout);
         LinearLayout card = ui.card(body);
         if (screen == Screen.LOGIN) {
-            card.setBackground(ui.shape(WHITE, 20, 0));
-            card.setElevation(ui.dp(5));
-            card.setPadding(ui.dp(20), ui.dp(24), ui.dp(20), ui.dp(20));
+            ui.surface(card, 32);
+            card.setPadding(ui.dp(22), ui.dp(24), ui.dp(22), ui.dp(24));
             LinearLayout.LayoutParams cardParams = (LinearLayout.LayoutParams) card.getLayoutParams();
             cardParams.bottomMargin = ui.dp(16);
         }
@@ -153,14 +154,14 @@ public final class AuthScreens {
         // En la web su botón avisa de que no está disponible; aquí no se muestra para no confundir.
         LinearLayout googleBtn = ui.socialButton("Continuar con Google", R.drawable.ic_google_logo, WHITE, INK, 26, () -> socialLogin("google"));
         googleBtn.setContentDescription("Continuar con Google");
-        card.addView(googleBtn, new LinearLayout.LayoutParams(-1, ui.dp(52)));
+        card.addView(googleBtn, new LinearLayout.LayoutParams(-1, ui.dp(54)));
 
         LinearLayout.LayoutParams biometricParams = new LinearLayout.LayoutParams(-1, -2);
         biometricParams.topMargin = ui.dp(10);
         LinearLayout biometricButton = ui.socialButton("Entrar con huella o cara", R.drawable.ic_fingerprint, DARK, WHITE, 26,
             activity::loginWithFingerprint);
         biometricButton.setContentDescription("Entrar con huella o cara");
-        biometricParams.height = ui.dp(52);
+        biometricParams.height = ui.dp(54);
         card.addView(biometricButton, biometricParams);
 
         // Banner "Solo quieres ver el aire de tu ciudad"
@@ -181,6 +182,9 @@ public final class AuthScreens {
         TextView mapLink = ui.text("Ver mapa", 13, true, GREEN);
         mapLink.setPaintFlags(mapLink.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
         mapLink.setPadding(ui.dp(8), ui.dp(4), 0, ui.dp(4));
+        mapLink.setMinHeight(ui.dp(48));
+        mapLink.setMinWidth(ui.dp(48));
+        mapLink.setGravity(Gravity.CENTER);
         mapLink.setFocusable(true);
         mapLink.setOnClickListener(v -> activity.go(Screen.MAP));
         mapRow.addView(mapLink);
@@ -204,6 +208,8 @@ public final class AuthScreens {
         TextView kitLink = ui.text("Solicitar un kit", 13, true, GREEN);
         kitLink.setPaintFlags(kitLink.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
         kitLink.setPadding(ui.dp(8), ui.dp(4), 0, ui.dp(4));
+        kitLink.setMinHeight(ui.dp(48));
+        kitLink.setGravity(Gravity.CENTER);
         kitLink.setFocusable(true);
         kitLink.setContentDescription("Solicitar un kit AERIQ en la web");
         kitLink.setOnClickListener(v -> activity.open(com.aeriq.app.data.ApiRoutes.BASE + "solicitar.html"));

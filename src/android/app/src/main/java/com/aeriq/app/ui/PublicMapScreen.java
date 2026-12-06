@@ -161,7 +161,7 @@ public final class PublicMapScreen {
 
         // Buscador (cualquier ciudad, pueblo o dirección del mundo)
         LinearLayout searchBar = ui.row();
-        searchBar.setBackground(ui.shape(WHITE, 20, 0));
+        searchBar.setBackground(ui.shape(WHITE, 30, 0));
         searchBar.setElevation(ui.dp(4));
         searchBar.setPadding(ui.dp(16), 0, ui.dp(8), 0);
         ImageView searchIcon = ui.image(R.drawable.ic_search, 22, 22);
@@ -233,6 +233,7 @@ public final class PublicMapScreen {
         floating.setPadding(ui.dp(12), 0, ui.dp(12), ui.dp(12));
         LinearLayout legendBox = ui.row();
         legendBox.setGravity(Gravity.BOTTOM);
+        legendBox.setPadding(0, 0, ui.dp(8), 0);
         legendBox.addView(legend);
         floating.addView(legendBox, new LinearLayout.LayoutParams(0, -2, 1));
         floating.addView(controls);
@@ -302,7 +303,7 @@ public final class PublicMapScreen {
         LinearLayout sheet = ui.column();
         GradientDrawable sheetBackground = new GradientDrawable();
         sheetBackground.setColor(WHITE);
-        float corner = ui.dp(26);
+        float corner = ui.dp(36);
         sheetBackground.setCornerRadii(new float[]{corner, corner, corner, corner, 0, 0, 0, 0});
         sheet.setBackground(sheetBackground);
         sheet.setElevation(ui.dp(10));
@@ -329,8 +330,8 @@ public final class PublicMapScreen {
         top.addView(names, new LinearLayout.LayoutParams(0, -2, 1));
         LinearLayout valueBox = ui.row();
         valueBox.setGravity(Gravity.BOTTOM);
-        zoneValue = ui.text("—", 44, true, INK);
-        zoneValue.setTypeface(Typeface.create("sans-serif-black", Typeface.BOLD));
+        zoneValue = ui.text("—", 34, true, INK);
+        zoneValue.setLetterSpacing(0);
         zoneValue.setIncludeFontPadding(false);
         zoneUnit = ui.text("", 13, false, MUTED);
         zoneUnit.setPadding(ui.dp(4), 0, 0, ui.dp(4));
@@ -355,7 +356,7 @@ public final class PublicMapScreen {
         LinearLayout actions = ui.row();
         LinearLayout history = ui.row();
         history.setGravity(Gravity.CENTER);
-        history.setBackground(ui.shape(WHITE, 18, 0xffd5dcd9));
+        history.setBackground(ui.shape(WHITE, 28, LINE));
         ImageView chart = ui.image(R.drawable.ic_chart, 20, 20);
         chart.setColorFilter(INK);
         history.addView(chart, new LinearLayout.LayoutParams(ui.dp(20), ui.dp(20)));
@@ -370,7 +371,7 @@ public final class PublicMapScreen {
         historyGap = gap;
         LinearLayout compare = ui.row();
         compare.setGravity(Gravity.CENTER);
-        compare.setBackground(ui.shape(DARK, 18, 0));
+        compare.setBackground(ui.shape(GREEN, 28, 0));
         ImageView scale = ui.image(R.drawable.ic_scale, 20, 20);
         scale.setColorFilter(WHITE);
         compare.addView(scale, new LinearLayout.LayoutParams(ui.dp(20), ui.dp(20)));
@@ -402,7 +403,15 @@ public final class PublicMapScreen {
         bottom.addView(coverageHint, hintParams);
         bottom.addView(floating, new LinearLayout.LayoutParams(-1, -2));
         bottom.addView(sheet, new LinearLayout.LayoutParams(-1, -2));
-        frame.addView(bottom, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+        bottomViewport = new FrameLayout(activity);
+        bottomViewport.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(View view, android.graphics.Outline outline) {
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), ui.dp(28));
+            }
+        });
+        bottomViewport.setClipToOutline(true);
+        bottomViewport.addView(bottom, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+        frame.addView(bottomViewport, new FrameLayout.LayoutParams(-1, -1));
         sheet.addOnLayoutChangeListener((view, l, t, r, b, ol, ot, or, ob) -> {
             int offset = Math.max(0, sheet.getHeight() - grip.getBottom());
             if (offset == hiddenOffset) return;
@@ -445,6 +454,15 @@ public final class PublicMapScreen {
 
         showZone(null, null, null);
         load();
+    }
+
+    private FrameLayout bottomViewport;
+
+    public void setNavigationClearance(int clearance) {
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) bottomViewport.getLayoutParams();
+        if (params.bottomMargin == clearance) return;
+        params.setMargins(ui.dp(12), 0, ui.dp(12), clearance);
+        bottomViewport.setLayoutParams(params);
     }
 
     private LinearLayout grip, bottom;
@@ -796,7 +814,7 @@ public final class PublicMapScreen {
         canvas.drawCircle(full / 2f, full / 2f, size / 2f, paint);
         paint.setColor(Color.WHITE);
         paint.setTextAlign(Paint.Align.CENTER);
-        paint.setTypeface(Typeface.DEFAULT_BOLD);
+        paint.setTypeface(ui.font(true));
         paint.setTextSize(ui.dp(label.length() > 3 ? 11 : 13));
         canvas.drawText(label, full / 2f, full / 2f - (paint.descent() + paint.ascent()) / 2f, paint);
         return bitmap;
@@ -890,7 +908,7 @@ public final class PublicMapScreen {
             marker.setPosition(displayPoint);
             marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER);
             if (cluster.readings.size() > 1) {
-                marker.setIcon(new SampleCountDrawable(cluster.readings.size(), ui.dp(34)));
+                marker.setIcon(new SampleCountDrawable(cluster.readings.size(), ui.dp(34), ui.font(true)));
                 marker.setTitle(cluster.readings.size() + " muestras cercanas. Toca para acercar el mapa.");
                 marker.setOnMarkerClickListener((selected, view) -> {
                     double zoom = map.getZoomLevelDouble();
@@ -953,13 +971,13 @@ public final class PublicMapScreen {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final int size;
         private final String count;
-        SampleCountDrawable(int count, int size) { this.count = count > 99 ? "99+" : String.valueOf(count); this.size = size; }
+        SampleCountDrawable(int count, int size, Typeface font) { paint.setTypeface(font); this.count = count > 99 ? "99+" : String.valueOf(count); this.size = size; }
         @Override public void draw(Canvas canvas) {
             Rect bounds = getBounds();
             float cx = bounds.exactCenterX(), cy = bounds.exactCenterY(), radius = Math.min(bounds.width(), bounds.height()) * .48f;
             paint.setColor(0xff208e69); paint.setStyle(Paint.Style.FILL); canvas.drawCircle(cx, cy, radius, paint);
             paint.setColor(Color.WHITE); paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(Math.max(2, size * .09f)); canvas.drawCircle(cx, cy, radius, paint);
-            paint.setStyle(Paint.Style.FILL); paint.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+            paint.setStyle(Paint.Style.FILL);
             paint.setTextAlign(Paint.Align.CENTER); paint.setTextSize(size * (count.length() > 2 ? .31f : .38f));
             canvas.drawText(count, cx, cy - (paint.ascent() + paint.descent()) / 2, paint);
         }

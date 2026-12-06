@@ -76,15 +76,15 @@ public final class SpotlightTour extends FrameLayout {
         arrow.setColor(WHITE);
 
         card = ui.column();
-        card.setBackground(ui.shape(WHITE, 16, 0));
+        card.setBackground(ui.shape(WHITE, 30, 0));
         card.setElevation(ui.dp(8));
         card.setPadding(ui.dp(18), ui.dp(16), ui.dp(18), ui.dp(12));
         card.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
         counter = ui.text("", 12, true, GREEN);
         counter.setLetterSpacing(0.06f);
         card.addView(counter);
-        title = ui.text("", 18, true, INK);
-        title.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        title = ui.text("", 24, false, INK);
+        ui.heading(title);
         title.setPadding(0, ui.dp(6), 0, ui.dp(6));
         title.setAccessibilityHeading(true);
         card.addView(title);
@@ -102,13 +102,13 @@ public final class SpotlightTour extends FrameLayout {
         skip.setOnClickListener(view -> close());
         skip.setContentDescription("Saltar el tutorial");
         buttons.addView(skip, new LinearLayout.LayoutParams(0, -2, 1));
-        back = ui.action("Atrás", WHITE, INK, 12, this::previous);
+        back = ui.action("Atrás", WHITE, INK, 24, this::previous);
         back.setContentDescription("Paso anterior del tutorial");
-        buttons.addView(back, new LinearLayout.LayoutParams(-2, ui.dp(44)));
+        buttons.addView(back, new LinearLayout.LayoutParams(-2, -2));
         View gap = new View(activity);
         buttons.addView(gap, new LinearLayout.LayoutParams(ui.dp(8), 1));
-        next = ui.action("Siguiente", GREEN, WHITE, 12, this::next);
-        buttons.addView(next, new LinearLayout.LayoutParams(-2, ui.dp(44)));
+        next = ui.action("Siguiente", GREEN, WHITE, 24, this::next);
+        buttons.addView(next, new LinearLayout.LayoutParams(-2, -2));
         card.addView(buttons, new LinearLayout.LayoutParams(-1, -2));
         card.setAlpha(0f);
         addView(card, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START));

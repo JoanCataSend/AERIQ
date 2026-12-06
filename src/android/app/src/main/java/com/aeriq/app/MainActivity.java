@@ -76,8 +76,10 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
     private ForegroundCaptureLocation location;
     private PublicMapScreen mapScreen;
     private LinearLayout root, body, header, navigation;
-    private FrameLayout stage; // contenedor a pantalla completa (mapa)
+    private FrameLayout appFrame, stage; // contenedor a pantalla completa (mapa)
     private ScrollView scroll;
+    private View navigationFade;
+    private int systemBottom, keyboardBottom;
     private boolean sharing, started, restoring = true;
     // Medición en segundo plano: cada permiso o aviso se pide una vez por apertura de la app.
     private boolean notificationsAsked, backgroundAdvised, locationAsking;
@@ -150,6 +152,14 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         }
         setContentView(R.layout.activity_main);
         root = findViewById(R.id.shell);
+        appFrame = findViewById(R.id.app_frame);
+        navigationFade = new View(this);
+        navigationFade.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        navigationFade.setBackground(new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{0x00f5f8f6, 0xe6f5f8f6, Views.BACKGROUND}));
+        FrameLayout.LayoutParams fadeParams = new FrameLayout.LayoutParams(-1, ui.dp(120), Gravity.BOTTOM);
+        appFrame.addView(navigationFade, appFrame.getChildCount() - 1, fadeParams);
         header = findViewById(R.id.header);
         navigation = findViewById(R.id.navigation);
         scroll = findViewById(R.id.scroll);
@@ -157,11 +167,23 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         stage = new FrameLayout(this);
         stage.setVisibility(View.GONE);
         root.addView(stage, root.indexOfChild(scroll) + 1, new LinearLayout.LayoutParams(-1, 0, 1));
-        root.setOnApplyWindowInsetsListener((view, insets) -> {
-            view.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
-                insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+        appFrame.setOnApplyWindowInsetsListener((view, insets) -> {
+            systemBottom = insets.getStableInsetBottom();
+            keyboardBottom = insets.getSystemWindowInsetBottom() > systemBottom + ui.dp(100)
+                ? insets.getSystemWindowInsetBottom() : 0;
+            root.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
+                insets.getSystemWindowInsetRight(), 0);
+            FrameLayout.LayoutParams navParams = (FrameLayout.LayoutParams) navigation.getLayoutParams();
+            navParams.setMargins(ui.dp(16) + insets.getSystemWindowInsetLeft(), 0,
+                ui.dp(16) + insets.getSystemWindowInsetRight(), systemBottom + ui.dp(12));
+            navigation.setLayoutParams(navParams);
+            updateContentInsets();
             return insets.consumeSystemWindowInsets();
         });
+        navigation.addOnLayoutChangeListener((view, l, t, r, b, ol, ot, or, ob) -> {
+            if (b - t != ob - ot) updateContentInsets();
+        });
+        scroll.setClipToPadding(false);
         ui.add(body, new ProgressBar(this));
         // HU34/HU33: la animación sale en cada arranque nuevo (no al recrear la actividad); después, el tutorial si nunca se vio.
         if (state == null) showIntro();
@@ -268,6 +290,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         boolean form = current.ordinal() <= Screen.RESET.ordinal()
             || current == Screen.EDIT_PROFILE || current == Screen.CHANGE_PASSWORD;
         navigation.setVisibility(form ? View.GONE : View.VISIBLE);
+        updateContentInsets();
         header.setVisibility(form ? View.GONE : View.VISIBLE);
         if (form) {
             new AuthScreens(this, ui, auth).show(current, body);
@@ -282,6 +305,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
                 scroll.setVisibility(View.GONE);
                 stage.setVisibility(View.VISIBLE);
                 mapScreen = new PublicMapScreen(this, ui, stage, maps);
+                mapScreen.setNavigationClearance(navigationClearance());
                 if (started) mapScreen.resume();
                 break;
             case LEARN:
@@ -341,10 +365,31 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         }
     }
 
-    /**
-     * Diseño lógico: title: Text, back: Text --> title()
-     * Descripción: Procesa title y devuelve el resultado correspondiente..
-     */
+    /** Espacio seguro para desplazar el contenido por encima de la barra flotante. */
+    private int navigationClearance() {
+        return systemBottom + Math.max(navigation.getHeight(), ui.dp(66)) + ui.dp(24);
+    }
+
+    private void updateContentInsets() {
+        boolean form = navigation.getVisibility() == View.GONE;
+        int bottom = keyboardBottom > 0 ? keyboardBottom
+            : form ? systemBottom : navigationClearance();
+        scroll.setPadding(0, 0, 0, bottom);
+        if (keyboardBottom > 0) scroll.post(() -> {
+            View focus = scroll.findFocus();
+            if (focus != null && focus != scroll) focus.requestRectangleOnScreen(
+                new android.graphics.Rect(0, 0, focus.getWidth(), focus.getHeight()), true);
+        });
+        navigationFade.setVisibility(form || current == Screen.MAP || keyboardBottom > 0 ? View.GONE : View.VISIBLE);
+        FrameLayout.LayoutParams fadeParams = (FrameLayout.LayoutParams) navigationFade.getLayoutParams();
+        int fadeHeight = navigationClearance() + ui.dp(12);
+        if (fadeParams.height != fadeHeight) {
+            fadeParams.height = fadeHeight;
+            navigationFade.setLayoutParams(fadeParams);
+        }
+        if (mapScreen != null) mapScreen.setNavigationClearance(navigationClearance());
+    }
+
     public void title(String title, Screen back) { title(title, back, 0, null); }
 
     /**
@@ -353,24 +398,28 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
      */
     public void title(String title, Screen back, int rightIcon, Runnable rightAction) {
         ImageView left = ui.image(back == null ? R.drawable.aeriq_mark : R.drawable.ic_back, 28, 28);
-        left.setPadding(0, ui.dp(18), ui.dp(20), ui.dp(18));
+        left.setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10));
+        left.setBackground(ui.shape(Views.WHITE, 18, 0));
         if (back != null) {
             left.setContentDescription("Atrás");
             left.setOnClickListener(view -> go(back));
         }
-        header.addView(left, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(66)));
-        TextView label = ui.text(title, 17, true, Views.INK);
-        label.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams leftParams = new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48));
+        leftParams.setMargins(0, ui.dp(10), ui.dp(14), ui.dp(10));
+        header.addView(left, leftParams);
+        TextView label = ui.text(title, 20, true, Views.INK);
+        ui.heading(label);
+        label.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         ui.weighted(header, label);
         if (rightIcon != 0) {
             ImageView right = ui.image(rightIcon, 28, 28);
-            right.setPadding(ui.dp(10), ui.dp(10), 0, ui.dp(10));
+            right.setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10));
             right.setColorFilter(Views.INK);
             right.setOnClickListener(view -> rightAction.run());
             header.addView(right, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
         } else {
             View right = new View(this);
-            header.addView(right, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
+            header.addView(right, new LinearLayout.LayoutParams(ui.dp(12), ui.dp(48)));
         }
     }
 
@@ -379,6 +428,14 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
      * Descripción: Procesa show navigation y devuelve el resultado correspondiente..
      */
     private void showNavigation() {
+        navigation.setBackground(ui.shape(Views.WHITE, 40, Views.LINE));
+        navigation.setElevation(ui.dp(5));
+        FrameLayout.LayoutParams navigationParams = (FrameLayout.LayoutParams) navigation.getLayoutParams();
+        navigationParams.gravity = Gravity.BOTTOM;
+        navigationParams.setMargins(ui.dp(16) + root.getPaddingLeft(), 0,
+            ui.dp(16) + root.getPaddingRight(), systemBottom + ui.dp(12));
+        navigation.setLayoutParams(navigationParams);
+        navigation.setPadding(ui.dp(6), ui.dp(3), ui.dp(6), ui.dp(3));
         // La segunda pestaña depende de los permisos: quien mide ve «Mi sensor»; quien gestiona, «Panel».
         // Sin cuenta no hay segunda pestaña (T55): solo el mapa público, Aprende y Cuenta (para entrar).
         boolean manager = auth.user != null && !auth.user.collects() && auth.user.manages();
@@ -405,11 +462,14 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
             boolean selected = active == route;
             LinearLayout tab = ui.column();
             tab.setGravity(Gravity.CENTER);
-            tab.setPadding(0, ui.dp(8), 0, ui.dp(8));
+            tab.setMinimumHeight(ui.dp(60));
+            tab.setSelected(selected);
+            tab.setFocusable(true);
+            tab.setPadding(0, ui.dp(6), 0, ui.dp(6));
             ImageView icon = ui.image(icons[index], 56, 30);
             icon.setPadding(ui.dp(17), ui.dp(4), ui.dp(17), ui.dp(4));
             icon.setColorFilter(selected ? Views.GREEN : Views.MUTED);
-            if (selected) icon.setBackground(ui.shape(Views.SOFT, 18, 0));
+            if (selected) tab.setBackground(ui.shape(Views.SOFT, 32, 0));
             tab.addView(icon, new LinearLayout.LayoutParams(ui.dp(56), ui.dp(30)));
             // La etiqueta ocupa todo el ancho de la pestaña: hay que centrar su texto
             // para que quede justo debajo del icono (si no, se pega a la izquierda).
@@ -1280,8 +1340,9 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
             try (java.io.OutputStream output = getContentResolver().openOutputStream(uri)) {
                 if (output == null) throw new java.io.IOException("Destino no disponible");
                 android.graphics.Paint bold = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-                bold.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+                bold.setTypeface(ui.font(true));
                 android.graphics.Paint normal = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                normal.setTypeface(ui.font(false));
                 normal.setTextSize(9);
                 normal.setColor(0xff17201d);
                 java.text.SimpleDateFormat local = new java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault());
@@ -1313,7 +1374,8 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
                     canvas.drawText("sensor", 220, y, bold);
                     canvas.drawText("Zona", 390, y, bold);
                     y += 14;
-                    normal.setTextSize(9);
+                    normal.setTypeface(ui.font(false));
+                normal.setTextSize(9);
                     while (index < rows.size() && y < 805) {
                         StoredReading reading = rows.get(index++);
                         long time = com.aeriq.app.ui.Quality.utc(reading.date);

@@ -78,7 +78,7 @@ public final class SplashView extends View {
         reduced = scale == 0f;
         text.setColor(Views.INK);
         text.setTextAlign(Paint.Align.CENTER);
-        text.setTypeface(Typeface.create("sans-serif-black", Typeface.BOLD));
+        text.setTypeface(new Views(context).font(true));
         text.setLetterSpacing(0.12f);
         setContentDescription("AERIQ");
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);

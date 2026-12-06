@@ -47,10 +47,10 @@ public final class DesignScreens {
      */
     private LinearLayout panel(LinearLayout body, int padding) {
         LinearLayout panel = ui.column();
-        panel.setBackground(ui.shape(WHITE, 24, LINE));
-        panel.setPadding(ui.dp(padding), ui.dp(padding), ui.dp(padding), ui.dp(padding));
+        ui.surface(panel, 30);
+        panel.setPadding(ui.dp(Math.max(20, padding)), ui.dp(20), ui.dp(Math.max(20, padding)), ui.dp(20));
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-        params.bottomMargin = ui.dp(14);
+        params.bottomMargin = ui.dp(16);
         body.addView(panel, params);
         return panel;
     }
@@ -74,7 +74,7 @@ public final class DesignScreens {
         ImageView image = ui.image(icon, size, size);
         int pad = Math.round(size * .26f);
         image.setPadding(ui.dp(pad), ui.dp(pad), ui.dp(pad), ui.dp(pad));
-        image.setBackground(ui.shape(background, 12, 0));
+        image.setBackground(ui.shape(background, size / 2, 0));
         image.setColorFilter(tint);
         return image;
     }
@@ -139,7 +139,7 @@ public final class DesignScreens {
     private TextView[] tabs(LinearLayout body, String[] labels, int initial, java.util.function.IntConsumer selected) {
         LinearLayout strip = ui.row();
         strip.setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4));
-        strip.setBackground(ui.shape(0xffe6ebe9, 16, 0));
+        strip.setBackground(ui.shape(SOFT, 28, 0));
         TextView[] items = new TextView[labels.length];
         for (int i = 0; i < labels.length; i++) {
             final int option = i;
@@ -154,7 +154,7 @@ public final class DesignScreens {
         }
         select(items, initial);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-        params.bottomMargin = ui.dp(14);
+        params.bottomMargin = ui.dp(16);
         body.addView(strip, params);
         return items;
     }
@@ -167,7 +167,7 @@ public final class DesignScreens {
         for (int i = 0; i < items.length; i++) {
             items[i].setSelected(i == active);
             items[i].setTextColor(i == active ? INK : MUTED);
-            items[i].setBackground(i == active ? ui.shape(WHITE, 12, 0) : null);
+            items[i].setBackground(i == active ? ui.shape(WHITE, 24, 0) : null);
             items[i].setElevation(i == active ? ui.dp(1) : 0);
         }
     }
@@ -179,7 +179,7 @@ public final class DesignScreens {
     private LinearLayout menuRow(LinearLayout parent, int icon, int tint, int background, String title, int titleColor,
                                  String subtitle, View trailing, Runnable click) {
         LinearLayout row = ui.row();
-        row.setPadding(0, ui.dp(12), 0, ui.dp(12));
+        row.setPadding(0, ui.dp(16), 0, ui.dp(16));
         row.addView(tile(icon, 40, background, tint), new LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)));
         LinearLayout texts = ui.column();
         texts.setPadding(ui.dp(14), 0, ui.dp(8), 0);
@@ -216,7 +216,7 @@ public final class DesignScreens {
      */
     private LinearLayout darkPromo(LinearLayout body, String title, String subtitle, Runnable click) {
         LinearLayout card = ui.row();
-        card.setBackground(ui.shape(DARK, 22, 0));
+        card.setBackground(ui.shape(GREEN, 28, 0));
         card.setPadding(ui.dp(14), ui.dp(16), ui.dp(18), ui.dp(16));
         card.addView(tile(R.drawable.ic_scale, 40, 0xff36403c, WHITE), new LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)));
         LinearLayout texts = ui.column();
@@ -231,7 +231,7 @@ public final class DesignScreens {
         card.addView(arrow, new LinearLayout.LayoutParams(ui.dp(18), ui.dp(18)));
         card.setOnClickListener(view -> click.run());
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-        params.bottomMargin = ui.dp(14);
+        params.bottomMargin = ui.dp(16);
         body.addView(card, params);
         return card;
     }
@@ -254,15 +254,16 @@ public final class DesignScreens {
      * Descripción: Procesa learn y devuelve el resultado correspondiente..
      */
     public void learn(LinearLayout body) {
-        LinearLayout hero = ui.column();
-        hero.setBackground(ui.shape(GREEN, 26, 0));
-        hero.setPadding(ui.dp(20), ui.dp(22), ui.dp(20), ui.dp(22));
-        TextView title = text(hero, "Un aire limpio empieza por conocerlo.", 28, true, WHITE, 0);
-        title.setLineSpacing(0, .95f);
-        text(hero, "Qué contamina, cómo afecta a tu salud y qué dice la normativa.", 14, false, 0xe6ffffff, 8);
-        LinearLayout.LayoutParams heroParams = new LinearLayout.LayoutParams(-1, -2);
-        heroParams.bottomMargin = ui.dp(16);
-        body.addView(hero, heroParams);
+        LinearLayout hero = panel(body, 20);
+        LinearLayout heroHeading = ui.row();
+        ImageView air = tile(R.drawable.ic_air, 44, SOFT, GREEN);
+        LinearLayout.LayoutParams airParams = new LinearLayout.LayoutParams(ui.dp(44), ui.dp(44));
+        airParams.rightMargin = ui.dp(14);
+        heroHeading.addView(air, airParams);
+        TextView title = ui.text("Un aire limpio empieza por conocerlo.", 22, true, INK);
+        heroHeading.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+        hero.addView(heroHeading, new LinearLayout.LayoutParams(-1, -2));
+        text(hero, "Qué contamina, cómo afecta a tu salud y qué dice la normativa.", 14, false, MUTED, 14);
         // HU33: el tutorial de la primera vez se puede volver a ver aquí.
         Button again = ui.action("Ver el tutorial de la app", WHITE, GREEN, 26, activity::showTutorial);
         again.setContentDescription("Volver a ver el tutorial de la app");
@@ -492,7 +493,7 @@ public final class DesignScreens {
         label.setPadding(0, 0, ui.dp(8), ui.dp(6));
         valueRow.addView(label);
         TextView value = ui.text(latest == null ? "—" : Quality.number(latest.value), 48, true, INK);
-        value.setTypeface(Typeface.create("sans-serif-black", Typeface.BOLD));
+        value.setLetterSpacing(0);
         value.setIncludeFontPadding(false);
         valueRow.addView(value);
         TextView unitView = ui.text(unit, 13, false, MUTED);
@@ -553,7 +554,7 @@ public final class DesignScreens {
      */
     private void statTile(LinearLayout row, String label, String value, boolean gap) {
         LinearLayout tile = ui.column();
-        tile.setBackground(ui.shape(0xffeaefed, 18, 0));
+        tile.setBackground(ui.shape(SOFT, 24, 0));
         tile.setPadding(ui.dp(14), ui.dp(14), ui.dp(14), ui.dp(14));
         tile.addView(ui.text(label, 13, false, MUTED));
         TextView number = ui.text(value, 19, true, INK);
@@ -670,7 +671,7 @@ public final class DesignScreens {
      */
     private TextView infoRow(LinearLayout parent, String label, String value, boolean line) {
         LinearLayout row = ui.row();
-        row.setPadding(0, ui.dp(12), 0, ui.dp(12));
+        row.setPadding(0, ui.dp(16), 0, ui.dp(16));
         row.addView(ui.text(label, 14, false, MUTED), new LinearLayout.LayoutParams(0, -2, 1));
         TextView view = ui.text(value, 14, true, INK);
         row.addView(view);
@@ -686,7 +687,8 @@ public final class DesignScreens {
     private LinearLayout wideButton(int icon, String label, int color, int background, int border) {
         LinearLayout button = ui.row();
         button.setGravity(Gravity.CENTER);
-        button.setBackground(ui.shape(background, 18, border));
+        button.setBackground(ui.shape(background, 28, border));
+        button.setMinimumHeight(ui.dp(54));
         ImageView image = ui.image(icon, 22, 22);
         image.setColorFilter(color);
         button.addView(image, new LinearLayout.LayoutParams(ui.dp(22), ui.dp(22)));
@@ -814,7 +816,7 @@ public final class DesignScreens {
             lineColors.add(colors[shown]);
             View dot = legendItem(zone.name, colors[shown]);
             ((TextView) ((LinearLayout) dot).getChildAt(1)).setTextColor(INK);
-            ((TextView) ((LinearLayout) dot).getChildAt(1)).setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            ((TextView) ((LinearLayout) dot).getChildAt(1)).setTypeface(ui.font(true));
             legend.addView(dot);
             shown++;
         }
@@ -843,7 +845,7 @@ public final class DesignScreens {
             Zone zone = ordered.get(i);
             boolean enough = zone.enough();
             LinearLayout row = ui.row();
-            row.setPadding(0, ui.dp(12), 0, ui.dp(12));
+            row.setPadding(0, ui.dp(16), 0, ui.dp(16));
             LinearLayout texts = ui.column();
             texts.addView(ui.text(zone.name, 15, true, enough ? INK : 0xff9aa5a1));
             texts.addView(ui.text(zone.points.size() + (zone.points.size() == 1 ? " punto de medida" : " puntos de medida"),
@@ -875,8 +877,11 @@ public final class DesignScreens {
      * Descripción: Procesa account y devuelve el resultado correspondiente..
      */
     public void account(LinearLayout body, AeriqAuthManager.User user, OrbAssignment sensor, boolean sharing, AppPrefs prefs) {
-        LinearLayout profile = panel(body, 18);
-        LinearLayout identity = ui.row();
+        LinearLayout profile = panel(body, 24);
+        profile.setBackground(ui.shape(SOFT, 36, 0));
+        profile.setElevation(0);
+        LinearLayout identity = ui.column();
+        identity.setGravity(Gravity.CENTER_HORIZONTAL);
         TextView avatar = ui.text(initial(user.name) + initial(user.last), 22, true, GREEN);
         avatar.setGravity(Gravity.CENTER);
         GradientDrawable circle = new GradientDrawable();
@@ -884,10 +889,14 @@ public final class DesignScreens {
         circle.setColor(0xffcfe5de);
         circle.setStroke(ui.dp(4), 0xffe6f1ed);
         avatar.setBackground(circle);
-        identity.addView(avatar, new LinearLayout.LayoutParams(ui.dp(64), ui.dp(64)));
+        identity.addView(avatar, new LinearLayout.LayoutParams(ui.dp(76), ui.dp(76)));
         LinearLayout details = ui.column();
-        details.setPadding(ui.dp(16), 0, 0, 0);
-        details.addView(ui.text(user.fullName().isEmpty() ? user.email : user.fullName(), 19, true, INK));
+        details.setGravity(Gravity.CENTER_HORIZONTAL);
+        details.setPadding(0, ui.dp(14), 0, 0);
+        TextView profileName = ui.text(user.fullName().isEmpty() ? user.email : user.fullName(), 24, true, INK);
+        profileName.setGravity(Gravity.CENTER);
+        ui.heading(profileName);
+        details.addView(profileName);
         TextView email = ui.text(user.email, 13, false, MUTED);
         email.setPadding(0, ui.dp(2), 0, ui.dp(6));
         details.addView(email);
@@ -895,7 +904,7 @@ public final class DesignScreens {
         String scope = !user.campaign.isEmpty() ? user.campaign : user.organization;
         details.addView(chip(user.roleName + (scope.isEmpty() ? "" : " · " + scope), CHIP, MUTED),
             new LinearLayout.LayoutParams(-2, -2));
-        identity.addView(details, new LinearLayout.LayoutParams(0, -2, 1));
+        identity.addView(details, new LinearLayout.LayoutParams(-1, -2));
         profile.addView(identity, new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout data = panel(body, 16);
@@ -956,8 +965,21 @@ public final class DesignScreens {
         menuRow(help, R.drawable.ic_help, GREEN, PANEL_SOFT, "Ayuda y contacto", INK, null, chevron(),
             () -> activity.go(Screen.SERVICES));
 
-        LinearLayout logout = panel(body, 16);
-        menuRow(logout, R.drawable.ic_logout, RED, 0xfffde8e7, "Cerrar sesión", RED, null, null, activity::logout);
+        LinearLayout logout = ui.row();
+        logout.setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(8));
+        logout.setMinimumHeight(ui.dp(48));
+        ImageView exitIcon = ui.image(R.drawable.ic_logout, 20, 20);
+        exitIcon.setColorFilter(RED);
+        LinearLayout.LayoutParams exitParams = new LinearLayout.LayoutParams(ui.dp(20), ui.dp(20));
+        exitParams.rightMargin = ui.dp(12);
+        logout.addView(exitIcon, exitParams);
+        logout.addView(ui.text("Cerrar sesión", 14, true, RED));
+        logout.setBackground(new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x18c8433d), null, ui.shape(WHITE, 24, 0)));
+        logout.setFocusable(true);
+        logout.setContentDescription("Cerrar sesión");
+        logout.setOnClickListener(view -> activity.logout());
+        ui.add(body, logout);
     }
 
     /**

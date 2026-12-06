@@ -106,8 +106,8 @@ public final class WorkScreens {
         LinearLayout valueRow = ui.row();
         valueRow.setGravity(android.view.Gravity.BOTTOM);
         valueRow.setPadding(0, ui.dp(6), 0, 0);
-        TextView ozone = ui.text("—", 56, true, INK);
-        ozone.setTypeface(android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.BOLD));
+        TextView ozone = ui.text("—", 48, true, INK);
+        ozone.setLetterSpacing(0);
         ozone.setIncludeFontPadding(false);
         valueRow.addView(ozone);
         TextView ozoneUnit = ui.text(unit, 15, false, MUTED);
@@ -120,7 +120,7 @@ public final class WorkScreens {
         nowTop.addView(chip);
         now.addView(nowTop, new LinearLayout.LayoutParams(-1, -2));
         SensorWidgets.DayAreaChart chart = new SensorWidgets.DayAreaChart(activity);
-        LinearLayout.LayoutParams chartParams = new LinearLayout.LayoutParams(-1, ui.dp(150));
+        LinearLayout.LayoutParams chartParams = new LinearLayout.LayoutParams(-1, ui.dp(120));
         chartParams.topMargin = ui.dp(18);
         now.addView(chart, chartParams);
         LinearLayout axis = ui.row();
@@ -288,11 +288,11 @@ public final class WorkScreens {
      */
     private LinearLayout panel(LinearLayout body, int padding) {
         LinearLayout panel = ui.column();
-        panel.setBackground(ui.shape(WHITE, 26, LINE));
+        ui.surface(panel, 30);
         panel.setElevation(ui.dp(1));
-        panel.setPadding(ui.dp(padding), ui.dp(padding), ui.dp(padding), ui.dp(padding));
+        panel.setPadding(ui.dp(Math.max(20, padding)), ui.dp(20), ui.dp(Math.max(20, padding)), ui.dp(20));
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-        params.bottomMargin = ui.dp(14);
+        params.bottomMargin = ui.dp(16);
         body.addView(panel, params);
         return panel;
     }
@@ -303,7 +303,7 @@ public final class WorkScreens {
      */
     private TextView tile(LinearLayout row, String label) {
         LinearLayout tile = ui.column();
-        tile.setBackground(ui.shape(0xfff1f4f3, 18, 0));
+        tile.setBackground(ui.shape(SOFT, 24, 0));
         tile.setPadding(ui.dp(16), ui.dp(14), ui.dp(16), ui.dp(14));
         tile.addView(ui.text(label, 14, false, MUTED));
         TextView value = ui.text("—", 22, true, INK);
@@ -319,13 +319,13 @@ public final class WorkScreens {
      */
     private LinearLayout shortcut(int icon, String label, boolean soft, Runnable click) {
         LinearLayout card = ui.column();
-        card.setBackground(ui.shape(WHITE, 26, LINE));
+        ui.surface(card, 30);
         card.setElevation(ui.dp(1));
         card.setPadding(ui.dp(18), ui.dp(18), ui.dp(14), ui.dp(16));
         ImageView picture = ui.image(icon, 46, 46);
         picture.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12));
         picture.setColorFilter(soft ? GREEN : MUTED);
-        picture.setBackground(ui.shape(soft ? SOFT : 0xffeff3f1, 14, 0));
+        picture.setBackground(ui.shape(soft ? SOFT : 0xffeff3f1, 24, 0));
         card.addView(picture, new LinearLayout.LayoutParams(ui.dp(46), ui.dp(46)));
         android.view.View space = new android.view.View(activity);
         card.addView(space, new LinearLayout.LayoutParams(1, 0, 1));
@@ -342,7 +342,7 @@ public final class WorkScreens {
     private LinearLayout arrowButton(String label, Runnable click) {
         LinearLayout button = ui.row();
         button.setGravity(android.view.Gravity.CENTER);
-        button.setBackground(ui.shape(WHITE, 20, 0xffd5dcd9));
+        button.setBackground(ui.shape(WHITE, 28, LINE));
         button.addView(ui.text(label, 16, true, INK));
         ImageView arrow = ui.image(R.drawable.ic_arrow_right, 20, 20);
         arrow.setColorFilter(INK);
@@ -416,7 +416,7 @@ public final class WorkScreens {
         heroParams.bottomMargin = ui.dp(18);
         body.addView(hero, heroParams);
         TextView title = ui.text("Conecta tu sensor", 30, true, INK);
-        title.setTypeface(android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.BOLD));
+        ui.heading(title);
         body.addView(title);
         TextView subtitle = ui.text("Enciende el sensor y acércalo al móvil. AERIQ lo encontrará por Bluetooth.", 16, false, MUTED);
         subtitle.setPadding(0, ui.dp(6), 0, ui.dp(18));
@@ -585,7 +585,7 @@ public final class WorkScreens {
             TextView button = ui.text(selected ? "Vinculado" : "Vincular", 16, true, WHITE);
             button.setGravity(android.view.Gravity.CENTER);
             button.setPadding(ui.dp(22), 0, ui.dp(22), 0);
-            button.setBackground(ui.shape(GREEN, 16, 0));
+            button.setBackground(ui.shape(GREEN, 28, 0));
             button.setOnClickListener(view -> action.run());
             card.addView(button, new LinearLayout.LayoutParams(-2, ui.dp(48)));
         } else {

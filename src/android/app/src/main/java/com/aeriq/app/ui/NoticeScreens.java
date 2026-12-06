@@ -46,10 +46,10 @@ public final class NoticeScreens {
      */
     private LinearLayout panel(LinearLayout body, int padding) {
         LinearLayout panel = ui.column();
-        panel.setBackground(ui.shape(WHITE, 24, LINE));
-        panel.setPadding(ui.dp(padding), ui.dp(padding), ui.dp(padding), ui.dp(padding));
+        ui.surface(panel, 30);
+        panel.setPadding(ui.dp(Math.max(20, padding)), ui.dp(20), ui.dp(Math.max(20, padding)), ui.dp(20));
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-        params.bottomMargin = ui.dp(14);
+        params.bottomMargin = ui.dp(16);
         body.addView(panel, params);
         return panel;
     }
@@ -119,14 +119,14 @@ public final class NoticeScreens {
         // Filtro: abiertos (por defecto) o todos.
         LinearLayout filter = ui.row();
         filter.setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4));
-        filter.setBackground(ui.shape(0xffe9eeec, 14, 0));
+        filter.setBackground(ui.shape(SOFT, 28, 0));
         String[] labels = {"Abiertos · " + inbox.open(), "Todos · " + inbox.notices.size()};
         for (int i = 0; i < 2; i++) {
             boolean active = (i == 0) == onlyOpen;
             TextView tab = ui.text(labels[i], 14, true, active ? INK : MUTED);
             tab.setGravity(Gravity.CENTER);
             tab.setPadding(0, ui.dp(10), 0, ui.dp(10));
-            if (active) tab.setBackground(ui.shape(WHITE, 12, 0));
+            if (active) tab.setBackground(ui.shape(WHITE, 24, 0));
             tab.setSelected(active);
             boolean open = i == 0;
             tab.setOnClickListener(view -> { onlyOpen = open; activity.renderCurrent(); });
@@ -217,7 +217,7 @@ public final class NoticeScreens {
         for (Notices.Message message : notice.messages) {
             LinearLayout bubble = ui.column();
             bubble.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12));
-            bubble.setBackground(ui.shape(message.mine ? SOFT : WHITE, 18, message.mine ? 0 : LINE));
+            bubble.setBackground(ui.shape(message.mine ? SOFT : WHITE, 26, message.mine ? 0 : LINE));
             bubble.addView(ui.text(message.mine ? "Tú" : message.author, 13, true, message.mine ? GREEN : INK));
             TextView text = ui.text(message.text, 15, false, INK);
             text.setPadding(0, ui.dp(4), 0, ui.dp(4));

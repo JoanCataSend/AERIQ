@@ -50,6 +50,7 @@ public final class SensorWidgets {
             fill.setStyle(Paint.Style.FILL);
             fill.setColor(0xffe3f1eb);
             dot.setStrokeWidth(3 * density);
+            dot.setTypeface(new Views(context).font(false));
             setContentDescription("Gráfica de ozono de hoy");
         }
 
@@ -72,9 +73,15 @@ public final class SensorWidgets {
             float width = getWidth(), height = getHeight();
             float pad = 8 * density;
             if (points.isEmpty()) {
-                fill.setColor(0xffeef3f1);
-                canvas.drawRoundRect(0, height * .55f, width, height, 6 * density, 6 * density, fill);
-                fill.setColor(0xffe3f1eb);
+                dot.setStyle(Paint.Style.STROKE);
+                dot.setStrokeWidth(density);
+                dot.setColor(Views.LINE);
+                for (int i = 1; i <= 3; i++) canvas.drawLine(0, height * i / 4, width, height * i / 4, dot);
+                dot.setStyle(Paint.Style.FILL);
+                dot.setColor(Views.MUTED);
+                dot.setTextSize(13 * getResources().getDisplayMetrics().scaledDensity);
+                dot.setTextAlign(Paint.Align.CENTER);
+                canvas.drawText("Sin mediciones hoy", width / 2, height / 2, dot);
                 return;
             }
             long start = Quality.startOfToday();
@@ -190,6 +197,7 @@ public final class SensorWidgets {
         public HistoryBars(Context context) {
             super(context);
             density = context.getResources().getDisplayMetrics().density;
+            text.setTypeface(new Views(context).font(false));
             text.setColor(Views.MUTED);
             text.setTextSize(12 * density);
             setContentDescription("Gráfica de barras de ozono");
@@ -266,6 +274,7 @@ public final class SensorWidgets {
         public CompareChart(Context context) {
             super(context);
             density = context.getResources().getDisplayMetrics().density;
+            text.setTypeface(new Views(context).font(false));
             text.setColor(Views.MUTED);
             text.setTextSize(12 * density);
             setContentDescription("Comparación de zonas");

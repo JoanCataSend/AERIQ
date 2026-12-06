@@ -46,7 +46,7 @@ final class AppSheet {
         sheet = ui.column();
         GradientDrawable background = new GradientDrawable();
         background.setColor(WHITE);
-        float corner = ui.dp(28);
+        float corner = ui.dp(36);
         background.setCornerRadii(new float[]{corner, corner, corner, corner, 0, 0, 0, 0});
         sheet.setBackground(background);
         sheet.setPadding(ui.dp(20), ui.dp(10), ui.dp(20), ui.dp(20));
@@ -59,8 +59,8 @@ final class AppSheet {
         handleParams.gravity = Gravity.CENTER_HORIZONTAL;
         handleParams.bottomMargin = ui.dp(16);
         head.addView(handle, handleParams);
-        TextView heading = ui.text(title, 22, true, INK);
-        heading.setTypeface(android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.BOLD));
+        TextView heading = ui.text(title, 24, true, INK);
+        ui.heading(heading);
         head.addView(heading);
         if (subtitle != null && !subtitle.isEmpty()) {
             TextView sub = ui.text(subtitle, 14, false, MUTED);
@@ -122,7 +122,7 @@ final class AppSheet {
      */
     LinearLayout group() {
         LinearLayout group = ui.column();
-        group.setBackground(ui.shape(0xfff1f4f3, 20, 0));
+        group.setBackground(ui.shape(BACKGROUND, 26, 0));
         group.setPadding(ui.dp(16), ui.dp(4), ui.dp(16), ui.dp(4));
         content.addView(group, new LinearLayout.LayoutParams(-1, -2));
         return group;
