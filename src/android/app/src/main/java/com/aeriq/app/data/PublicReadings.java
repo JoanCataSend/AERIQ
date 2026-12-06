@@ -55,12 +55,14 @@ public final class PublicReadings {
          * Diseño lógico: level: R --> color() --> Z
          * Descripción: Procesa color y devuelve el resultado correspondiente.
          */
-        public int color(double level) { return level >= high ? 0xffe35b5d : level >= medium ? 0xffeea22d : 0xff219c72; }
+        public int color(double level) { return level >= high ? 0xffe35b5d : level >= medium ? 0xffa96308 : 0xff219c72; }
     }
 
     public static final class Result {
         public final List<Reading> rows;
         public final boolean truncated;
+        public long fetchedAt = System.currentTimeMillis();
+        public boolean fromCache;
 
       /**
        * Diseño lógico: rows: [ Text ], truncated: B --> Result() --> Text
@@ -101,6 +103,32 @@ public final class PublicReadings {
                 row.getInt("radio_m"), row.getDouble("umbral_medio"), row.getDouble("umbral_alto")));
         }
         return new Result(rows, response.json.optBoolean("truncated"));
+    }
+
+    public static Result fetchCached(android.content.Context context, boolean simulated, int hours) throws Exception {
+        String key = "public-" + simulated + "-" + hours;
+        try {
+            Result result = fetch(simulated, hours);
+            org.json.JSONArray rows = new org.json.JSONArray();
+            for (Reading r : result.rows) rows.put(JsonHttp.object("id", r.id, "campaignId", r.campaign, "zona", r.zone,
+                "latitud", r.latitude, "longitud", r.longitude, "valor", r.value, "unidad", r.unit, "capturada_en", r.date,
+                "simulado", r.simulated, "radio_m", r.radius, "umbral_medio", r.medium, "umbral_alto", r.high));
+            LocalJsonCache.write(context, key, JsonHttp.object("rows", rows, "truncated", result.truncated, "at", result.fetchedAt));
+            return result;
+        } catch (Exception error) {
+            org.json.JSONObject cache = LocalJsonCache.read(context, key);
+            if (cache == null) throw error;
+            java.util.List<Reading> rows = new java.util.ArrayList<>();
+            org.json.JSONArray values = cache.getJSONArray("rows");
+            for (int i = 0; i < values.length(); i++) {
+                org.json.JSONObject v = values.getJSONObject(i);
+                rows.add(new Reading(v.getString("id"), v.getString("campaignId"), v.getString("zona"), v.getDouble("latitud"),
+                    v.getDouble("longitud"), v.getDouble("valor"), v.getString("unidad"), v.getString("capturada_en"),
+                    v.getBoolean("simulado"), v.getInt("radio_m"), v.getDouble("umbral_medio"), v.getDouble("umbral_alto")));
+            }
+            Result result = new Result(rows, cache.optBoolean("truncated"));
+            result.fetchedAt = cache.getLong("at"); result.fromCache = true; return result;
+        }
     }
 
     // ------------------------------------------------------------------ interpolación

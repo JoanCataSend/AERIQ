@@ -127,18 +127,50 @@ function aeriq_notice(array $a,int $id): array {
  * DiseÃ±o lÃ³gico: a: Text, d: Text --> aeriq_notice_create() --> Text
  * DescripciÃ³n: Procesa aeriq notice create y devuelve el resultado correspondiente.
  */
+/** Idempotency is scoped to the author; retries never create another message. */
+function aeriq_notice_request(array $a,array $d,string $action): array {
+    $key=(string)($d['requestId']??'');
+    if ($key==='') return ['', '']; // Existing web clients keep their API contract.
+    if (!preg_match('/^[a-f0-9-]{36}$/D',$key)) throw new AeriqError('Identificador de envío no válido.','validation');
+    return [$key,hash('sha256',json_encode([$action,$d['to']??null,$d['id']??null,$d['subject']??null,$d['message']??null],JSON_UNESCAPED_UNICODE))];
+}
+function aeriq_notice_previous(array $a,string $key,string $hash): ?array {
+    if ($key==='') return null;
+    $row=aeriq_one('SELECT aviso_id,contenido_hash FROM aviso_peticiones WHERE autor_id=? AND peticion_uuid=?',[(int)$a['usuario_id'],$key]);
+    if (!$row) return null;
+    if (!hash_equals($row['contenido_hash'],$hash)) throw new AeriqError('Este envío ya se usó con otro contenido.','validation');
+    aeriq_notice_own($a,(int)$row['aviso_id']);
+    return ['ok'=>true,'id'=>(int)$row['aviso_id'],'message'=>'Mensaje enviado.','repeated'=>true];
+}
+function aeriq_notice_reserve(array $a,string $key,string $hash): void {
+    if ($key!=='') aeriq_sql('INSERT INTO aviso_peticiones(autor_id,peticion_uuid,contenido_hash) VALUES(?,?,?)',[(int)$a['usuario_id'],$key,$hash]);
+}
+function aeriq_notice_confirm(array $a,string $key,int $id): void {
+    if ($key!=='') aeriq_sql('UPDATE aviso_peticiones SET aviso_id=? WHERE autor_id=? AND peticion_uuid=?',[$id,(int)$a['usuario_id'],$key]);
+}
+
 function aeriq_notice_create(array $a,array $d): array {
     $to=aeriq_int($d['to']??null);
     $subject=aeriq_notice_text($d,'subject',160,'Escribe el asunto (mÃ¡ximo 160 caracteres).');
     $text=aeriq_notice_text($d,'message',AERIQ_AVISO_MAX,'Escribe el mensaje (mÃ¡ximo '.AERIQ_AVISO_MAX.' caracteres).');
     if (!aeriq_notice_contacts($a,$to)) throw new AeriqError('No puedes enviar avisos a esa persona.','forbidden','to');
+    [$requestKey,$requestHash]=aeriq_notice_request($a,$d,__FUNCTION__);
+    $previous=aeriq_notice_previous($a,$requestKey,$requestHash);if ($previous) return $previous;
     $db=conexionBD();$db->begin_transaction();
     try {
+        aeriq_notice_reserve($a,$requestKey,$requestHash);
         aeriq_sql("INSERT INTO avisos(organizacion_id,creado_por,destinatario_id,asunto,estado_id,creado_en,actualizado_en,visto_creador_en) VALUES(?,?,?,?,(SELECT id FROM estados_aviso WHERE codigo='abierto'),UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))",[aeriq_org($a),(int)$a['usuario_id'],$to,$subject]);
         $id=(int)$db->insert_id;
         aeriq_sql('INSERT INTO aviso_mensajes(aviso_id,autor_id,texto,creado_en) VALUES(?,?,?,UTC_TIMESTAMP(3))',[$id,(int)$a['usuario_id'],$text]);
+        aeriq_notice_confirm($a,$requestKey,$id);
         $db->commit();
-    } catch (Throwable $e) {$db->rollback();throw $e;}
+    } catch (Throwable $e) {
+        $db->rollback();
+        if ($e instanceof mysqli_sql_exception && (int)$e->getCode()===1062) {
+            $previous=aeriq_notice_previous($a,$requestKey,$requestHash);if ($previous) return $previous;
+        }
+        throw $e;
+    }
     return ['ok'=>true,'id'=>$id,'message'=>'Aviso enviado.'];
 }
 
@@ -149,13 +181,23 @@ function aeriq_notice_create(array $a,array $d): array {
 function aeriq_notice_reply(array $a,array $d): array {
     $id=aeriq_int($d['id']??null);$me=(int)$a['usuario_id'];
     $text=aeriq_notice_text($d,'message',AERIQ_AVISO_MAX,'Escribe el mensaje (mÃ¡ximo '.AERIQ_AVISO_MAX.' caracteres).');
+    [$requestKey,$requestHash]=aeriq_notice_request($a,$d,__FUNCTION__);
+    $previous=aeriq_notice_previous($a,$requestKey,$requestHash);if ($previous) return $previous;
     $db=conexionBD();$db->begin_transaction();
     try {
+        aeriq_notice_reserve($a,$requestKey,$requestHash);
         $n=aeriq_notice_own($a,$id,true);$creator=(int)$n['creado_por']===$me;
         aeriq_sql('INSERT INTO aviso_mensajes(aviso_id,autor_id,texto,creado_en) VALUES(?,?,?,UTC_TIMESTAMP(3))',[$id,$me,$text]);
         aeriq_sql('UPDATE avisos SET estado_id=(SELECT id FROM estados_aviso WHERE codigo=?),actualizado_en=UTC_TIMESTAMP(3),'.($creator?'visto_creador_en':'visto_destinatario_en').'=UTC_TIMESTAMP(3) WHERE id=?',[$creator?'abierto':'respondido',$id]);
+        aeriq_notice_confirm($a,$requestKey,$id);
         $db->commit();
-    } catch (Throwable $e) {$db->rollback();throw $e;}
+    } catch (Throwable $e) {
+        $db->rollback();
+        if ($e instanceof mysqli_sql_exception && (int)$e->getCode()===1062) {
+            $previous=aeriq_notice_previous($a,$requestKey,$requestHash);if ($previous) return $previous;
+        }
+        throw $e;
+    }
     return ['ok'=>true,'id'=>$id,'message'=>'Respuesta enviada.'];
 }
 

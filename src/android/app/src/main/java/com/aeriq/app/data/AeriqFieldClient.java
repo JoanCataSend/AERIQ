@@ -28,6 +28,9 @@ public final class AeriqFieldClient implements AutoCloseable {
     private final ExecutorService sender = Executors.newSingleThreadExecutor();
     private final Supplier<Long> owner;
     private final ReadingOutbox outbox;
+    private final Context context;
+    public volatile boolean historyTruncated;
+    public volatile long historyFetchedAt;
     private volatile boolean closed;
 
     /**
@@ -35,6 +38,7 @@ public final class AeriqFieldClient implements AutoCloseable {
      * Descripción: Procesa aeriq field client y devuelve el resultado correspondiente.
      */
     public AeriqFieldClient(Context context, Supplier<String> token, Supplier<Long> owner) {
+        this.context = context.getApplicationContext();
         this.token = token; this.owner = owner;
         outbox = new ReadingOutbox(context.getApplicationContext());
     }
@@ -90,7 +94,37 @@ public final class AeriqFieldClient implements AutoCloseable {
      * Descripción: Procesa history y devuelve el resultado correspondiente..
      */
     public void history(BiConsumer<List<StoredReading>, String> done) {
-        list("history", "readings", StoredReading::fromJson, done);
+        String credential = token.get(); long account = owner.get();
+        if (credential == null || account == 0) { done.accept(Collections.emptyList(), "Inicia sesión"); return; }
+        worker.execute(() -> {
+            List<StoredReading> rows = new ArrayList<>(); org.json.JSONArray raw = new org.json.JSONArray();
+            String failure = null; boolean more = false; long cursor = 0;
+            try {
+                do {
+                    JSONObject page = request(credential, "history&paged=1" + (cursor > 0 ? "&before=" + cursor : ""), null);
+                    JSONArray data = page.getJSONArray("readings");
+                    for (int i = 0; i < data.length(); i++) { raw.put(data.getJSONObject(i)); rows.add(StoredReading.fromJson(data.getJSONObject(i))); }
+                    more = page.optBoolean("hasMore", !page.has("hasMore") && data.length() >= 1000);
+                    long next = page.optLong("nextBefore", 0);
+                    if (next <= 0 || next == cursor) break;
+                    cursor = next;
+                } while (more && rows.size() < 10_000);
+                historyTruncated = more; historyFetchedAt = System.currentTimeMillis();
+                LocalJsonCache.write(context, "history-" + account, JsonHttp.object("readings", raw, "at", historyFetchedAt, "truncated", more));
+            } catch (Exception error) {
+                JSONObject cache = LocalJsonCache.read(context, "history-" + account);
+                if (rows.isEmpty() && cache != null) try {
+                    JSONArray data = cache.getJSONArray("readings");
+                    for (int i = 0; i < data.length(); i++) rows.add(StoredReading.fromJson(data.getJSONObject(i)));
+                    historyFetchedAt = cache.getLong("at"); historyTruncated = cache.optBoolean("truncated");
+                } catch (JSONException ignored) {}
+                historyTruncated = true;
+                failure = rows.isEmpty() ? "No se pudo consultar el historial y no hay copia local. Reintenta con conexión." : "Sin conexión. Muestra guardada el " + new java.text.SimpleDateFormat("d/M HH:mm", Locale.getDefault()).format(new Date(historyFetchedAt))
+                    + ". No representa datos en directo.";
+            }
+            String resultError = failure;
+            main.post(() -> { if (!closed && credential.equals(token.get()) && account == owner.get()) done.accept(rows, resultError); });
+        });
     }
 
     /**
@@ -125,6 +159,7 @@ public final class AeriqFieldClient implements AutoCloseable {
                     body.put("accuracy", location.getAccuracy());
                 }
                 outbox.add(account, event, body.toString());
+                pendingCount = outbox.count(account, false);
                 main.post(() -> {
                     if (!closed && credential.equals(token.get()) && account == owner.get()) {
                         done.accept("Lectura guardada en el móvil; sincronizando…");
@@ -203,8 +238,8 @@ public final class AeriqFieldClient implements AutoCloseable {
      * Diseño lógico: to: Z, subject: Text, text: Text, BiConsumer<String: Text, done: Text --> createNotice()
      * Descripción: Procesa create notice y devuelve el resultado correspondiente..
      */
-    public void createNotice(long to, String subject, String text, BiConsumer<String, String> done) {
-        notices("notice-create", JsonHttp.object("to", to, "subject", subject, "message", text),
+    public void createNotice(long to, String subject, String text, String requestId, BiConsumer<String, String> done) {
+        notices("notice-create", JsonHttp.object("to", to, "subject", subject, "message", text, "requestId", requestId),
             data -> data.optString("message", "Aviso enviado."), null, done);
     }
 
@@ -212,8 +247,8 @@ public final class AeriqFieldClient implements AutoCloseable {
      * Diseño lógico: id: Z, text: Text, BiConsumer<String: Text, done: Text --> replyNotice()
      * Descripción: Procesa reply notice y devuelve el resultado correspondiente..
      */
-    public void replyNotice(long id, String text, BiConsumer<String, String> done) {
-        notices("notice-reply", JsonHttp.object("id", id, "message", text),
+    public void replyNotice(long id, String text, String requestId, BiConsumer<String, String> done) {
+        notices("notice-reply", JsonHttp.object("id", id, "message", text, "requestId", requestId),
             data -> data.optString("message", "Respuesta enviada."), null, done);
     }
 
@@ -292,6 +327,7 @@ public final class AeriqFieldClient implements AutoCloseable {
         String credential = token.get();
         long account = owner.get();
         if (closed || credential == null || account == 0 || !syncing.compareAndSet(false, true)) return;
+        if (countsOwner != account) { countsOwner = account; pendingCount = 0; blockedCount = 0; confirmedAt = 0; }
         sender.execute(() -> {
             int saved = 0, discarded = 0;
             String error = "";
@@ -313,11 +349,13 @@ public final class AeriqFieldClient implements AutoCloseable {
                         if (!entry.event.equals(response.json.optString("eventId"))) throw new IOException("Confirmación del servidor incorrecta");
                         outbox.acknowledge(account, entry.event);
                         ++saved;
+                        confirmedAt = System.currentTimeMillis();
                         // HU35: el servidor la guarda, pero como no válida (fuera de rango o anómala).
                         if (!response.json.optBoolean("valid", true)) ++discarded;
                     } catch (Exception failure) { error = failure.getMessage(); break; }
                 }
                 int remaining = outbox.count(account, false), blocked = outbox.count(account, true);
+                pendingCount = remaining; blockedCount = blocked;
                 String status = (saved > 0 ? "Servidor: " + saved + " lecturas confirmadas"
                     + (discarded > 0 ? " (" + discarded + " descartadas por estar fuera de rango o ser anómalas)" : "") + ". " : "")
                     + remaining + " pendientes · " + blocked + " requieren revisión";
@@ -347,6 +385,22 @@ public final class AeriqFieldClient implements AutoCloseable {
      * Diseño lógico: close()
      * Descripción: Describe la operación realizada y su resultado.
      */
+    public volatile int pendingCount, blockedCount;
+    public volatile long confirmedAt;
+    private long countsOwner;
+    public void pendingSummary(Consumer<String> done) {
+        long account = owner.get();
+        writer.execute(() -> {
+            String summary = account == 0 ? "Inicia sesión con la cuenta propietaria." : outbox.summary(account);
+            main.post(() -> { if (!closed && account == owner.get()) done.accept(summary); });
+        });
+    }
+    public void clearPending(Runnable done) {
+        long account = owner.get();
+        if (account == 0) return;
+        writer.execute(() -> { outbox.clear(account); pendingCount = 0; blockedCount = 0;
+            main.post(() -> { if (!closed && account == owner.get()) done.run(); }); });
+    }
     @Override public void close() {
         closed = true;
         worker.shutdownNow();

@@ -49,18 +49,18 @@ public class UserPermissionTest {
     }
 
     /**
-     * Diseño lógico: olderServerFallsBackToRoleCodes()
+     * Diseño lógico: missingPermissionsFailClosed()
      * Descripción: Describe la operación realizada y su resultado.
      */
     @Test
 
     /**
-     * Diseño lógico: olderServerFallsBackToRoleCodes()
+     * Diseño lógico: missingPermissionsFailClosed()
      * Descripción: Procesa older server falls back to role codes y devuelve el resultado correspondiente..
      */
-    public void olderServerFallsBackToRoleCodes() {
-        assertTrue(AeriqAuthManager.User.can(false, Collections.emptySet(), "trabajador", COLLECT));
-        assertTrue(AeriqAuthManager.User.can(false, Collections.emptySet(), "admin", COLLECT));
+    public void missingPermissionsFailClosed() {
+        assertFalse(AeriqAuthManager.User.can(false, Collections.emptySet(), "trabajador", COLLECT));
+        assertFalse(AeriqAuthManager.User.can(false, Collections.emptySet(), "admin", COLLECT));
         assertFalse(AeriqAuthManager.User.can(false, Collections.emptySet(), "analista", COLLECT));
         assertFalse(AeriqAuthManager.User.can(false, Collections.emptySet(), "admin", "organizacion.gestionar"));
     }

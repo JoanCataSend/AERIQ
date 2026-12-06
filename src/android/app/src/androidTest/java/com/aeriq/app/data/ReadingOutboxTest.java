@@ -44,4 +44,22 @@ public final class ReadingOutboxTest {
             assertEquals(1, queue.count(8, false));
         } finally { queue.close(); context.deleteDatabase(name); }
     }
+    @Test public void migratesPlaintextWithoutLosingPendingOrBlockedRows() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        String name = "test-migration-" + UUID.randomUUID() + ".db";
+        android.database.sqlite.SQLiteDatabase old = context.openOrCreateDatabase(name, 0, null);
+        old.execSQL("CREATE TABLE outbox(event TEXT PRIMARY KEY,owner INTEGER NOT NULL,payload TEXT NOT NULL,blocked INTEGER NOT NULL DEFAULT 0,error TEXT NOT NULL DEFAULT '')");
+        old.execSQL("CREATE INDEX owner_pending ON outbox(owner,blocked)");
+        old.execSQL("INSERT INTO outbox VALUES('pending',7,'{\"latitude\":39.1}',0,'')");
+        old.execSQL("INSERT INTO outbox VALUES('blocked',8,'{\"latitude\":39.2}',1,'assignment removed')");
+        old.setVersion(1); old.close();
+        try (ReadingOutbox queue = new ReadingOutbox(context, name)) {
+            assertEquals("{\"latitude\":39.1}", queue.next(7).get(0).payload);
+            assertEquals(1, queue.count(8, true));
+            try (android.database.Cursor c = queue.getReadableDatabase().rawQuery("SELECT payload FROM outbox", null)) {
+                while (c.moveToNext()) { assertTrue(c.getString(0).startsWith("v2:")); assertFalse(c.getString(0).contains("latitude")); }
+            }
+            queue.clear(7); assertEquals(0, queue.count(7, false)); assertEquals(1, queue.count(8, true));
+        } finally { context.deleteDatabase(name); }
+    }
 }

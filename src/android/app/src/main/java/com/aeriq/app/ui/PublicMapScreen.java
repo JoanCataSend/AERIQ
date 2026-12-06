@@ -107,6 +107,9 @@ public final class PublicMapScreen {
      */
     private int radiusOverride;
     private int hours = 24;
+    private TextView dataStatus;
+    private PublicReadings.Result dataResult;
+    private boolean restoredViewport;
     private View historyAction, historyGap;
     private GeoPoint queried;
     private int request, searchRequest;
@@ -121,6 +124,9 @@ public final class PublicMapScreen {
         this.activity = activity;
         this.ui = ui;
         this.worker = worker;
+        hours = activity.screenState().map.getInt("hours", 24);
+        restoredViewport = activity.screenState().map.containsKey("center_lat");
+        autoLocated = restoredViewport;
         location = new ForegroundCaptureLocation(activity);
         Configuration.getInstance().setUserAgentValue("AERIQ-Android/1.0 (" + activity.getPackageName() + ")");
 
@@ -135,7 +141,8 @@ public final class PublicMapScreen {
         map.getZoomController().setVisibility(org.osmdroid.views.CustomZoomButtonsController.Visibility.NEVER);
         map.setTilesScaledToDpi(true);
         map.getController().setZoom(15.0);
-        map.getController().setCenter(CAMPUS);
+        map.getController().setCenter(restoredViewport ? new GeoPoint(activity.screenState().map.getDouble("center_lat"), activity.screenState().map.getDouble("center_lon")) : CAMPUS);
+        if (restoredViewport) map.getController().setZoom(activity.screenState().map.getDouble("zoom", 15));
         map.setOnTouchListener((view, event) -> {
             int action = event.getActionMasked();
             view.getParent().requestDisallowInterceptTouchEvent(action != android.view.MotionEvent.ACTION_UP
@@ -169,6 +176,8 @@ public final class PublicMapScreen {
         searchBar.addView(searchIcon, new LinearLayout.LayoutParams(ui.dp(22), ui.dp(22)));
         query = new EditText(activity);
         query.setSingleLine(true);
+        query.setContentDescription("Buscar ciudad o dirección");
+        query.setText(activity.screenState().map.getString("query", ""));
         query.setBackground(null);
         query.setHint("Buscar ciudad o dirección…");
         query.setHintTextColor(MUTED);
@@ -177,9 +186,26 @@ public final class PublicMapScreen {
         query.setPadding(ui.dp(12), 0, ui.dp(4), 0);
         query.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         query.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS);
-        searchBar.addView(query, new LinearLayout.LayoutParams(0, ui.dp(56), 1));
+        query.setMinimumHeight(ui.dp(56));
+        searchBar.addView(query, new LinearLayout.LayoutParams(0, -2, 1));
+        Button list = ui.action("Lista", WHITE, GREEN, this::showMeasurementsList);
+        list.setContentDescription("Ver mediciones del mapa en una lista accesible");
+        list.setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8));
+        searchBar.addView(list, new LinearLayout.LayoutParams(-2, -2));
         searchBar.setTag("tour:search"); // elementos que ilumina el tour (HU33)
-        frame.addView(searchBar, frameParams(-1, ui.dp(56), Gravity.TOP, 12, 12, 12, 0));
+        LinearLayout topOverlay = ui.column();
+        topOverlay.addView(searchBar, new LinearLayout.LayoutParams(-1, -2));
+        dataStatus = ui.text("Consultando mediciones…", 13, false, MUTED);
+        dataStatus.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8));
+        dataStatus.setBackground(ui.shape(WHITE, 18, LINE));
+        dataStatus.setMinHeight(ui.dp(48));
+        dataStatus.setGravity(Gravity.CENTER_VERTICAL);
+        dataStatus.setOnClickListener(view -> load());
+        dataStatus.setHint("Pulsa para actualizar los datos");
+        LinearLayout.LayoutParams dataParams = new LinearLayout.LayoutParams(-1, -2);
+        dataParams.topMargin = ui.dp(8);
+        topOverlay.addView(dataStatus, dataParams);
+        frame.addView(topOverlay, frameParams(-1, -2, Gravity.TOP, 12, 12, 12, 0));
 
         // Aviso según el ozono de la zona seleccionada (solo moderado o alto)
         warning = ui.row();
@@ -192,7 +218,7 @@ public final class PublicMapScreen {
         warningText.setPadding(ui.dp(12), 0, 0, 0);
         warning.addView(warningText, new LinearLayout.LayoutParams(0, -2, 1));
         warning.setVisibility(View.GONE);
-        frame.addView(warning, frameParams(-1, -2, Gravity.TOP, 12, 78, 12, 0));
+        topOverlay.addView(warning, new LinearLayout.LayoutParams(-1, -2));
 
         // Sugerencias del buscador (encima del aviso)
         suggestions = ui.column();
@@ -265,6 +291,7 @@ public final class PublicMapScreen {
         radiusSeek.setMax((PublicReadings.RADIUS_MAX - PublicReadings.RADIUS_MIN) / RADIUS_STEP);
         radiusSeek.setProgress((PublicReadings.RADIUS_DEFAULT - PublicReadings.RADIUS_MIN) / RADIUS_STEP);
         radiusSeek.setContentDescription("Radio de interpolación, de 20 a 50 metros");
+        radiusSeek.setMinimumHeight(ui.dp(48));
         radiusSeek.setProgressTintList(android.content.res.ColorStateList.valueOf(GREEN));
         radiusSeek.setThumbTintList(android.content.res.ColorStateList.valueOf(GREEN));
         radiusSeek.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xffcfd8d4));
@@ -338,6 +365,15 @@ public final class PublicMapScreen {
         valueBox.addView(zoneValue);
         valueBox.addView(zoneUnit);
         top.addView(valueBox);
+        if (activity.getResources().getConfiguration().fontScale >= 1.5f) {
+            top.removeAllViews(); top.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout labelRow = ui.row();
+            labelRow.addView(zoneDot, dotParams);
+            names.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+            labelRow.addView(names);
+            top.addView(labelRow, new LinearLayout.LayoutParams(-1, -2));
+            top.addView(valueBox, new LinearLayout.LayoutParams(-1, -2));
+        }
         top.setPadding(0, 0, 0, ui.dp(8));
         grip.addView(top, new LinearLayout.LayoutParams(-1, -2));
         sheet.addView(grip, new LinearLayout.LayoutParams(-1, -2));
@@ -364,7 +400,8 @@ public final class PublicMapScreen {
         historyLabel.setPadding(ui.dp(10), 0, 0, 0);
         history.addView(historyLabel);
         history.setOnClickListener(view -> activity.go(Screen.HISTORY));
-        actions.addView(history, new LinearLayout.LayoutParams(0, ui.dp(54), 1));
+        history.setMinimumHeight(ui.dp(54)); history.setPadding(ui.dp(8), ui.dp(12), ui.dp(8), ui.dp(12));
+        actions.addView(history, new LinearLayout.LayoutParams(0, -2, 1));
         View gap = new View(activity);
         actions.addView(gap, new LinearLayout.LayoutParams(ui.dp(10), 1));
         historyAction = history;
@@ -379,7 +416,13 @@ public final class PublicMapScreen {
         compareLabel.setPadding(ui.dp(10), 0, 0, 0);
         compare.addView(compareLabel);
         compare.setOnClickListener(view -> activity.go(Screen.COMPARE));
-        actions.addView(compare, new LinearLayout.LayoutParams(0, ui.dp(54), 1));
+        compare.setMinimumHeight(ui.dp(54)); compare.setPadding(ui.dp(8), ui.dp(12), ui.dp(8), ui.dp(12));
+        actions.addView(compare, new LinearLayout.LayoutParams(0, -2, 1));
+        if (activity.getResources().getConfiguration().fontScale >= 1.5f) {
+            meta.setOrientation(LinearLayout.VERTICAL); zoneUpdated.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
+            actions.setOrientation(LinearLayout.VERTICAL); history.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
+            gap.setLayoutParams(new LinearLayout.LayoutParams(1, ui.dp(8))); compare.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
+        }
         sheet.addView(actions, new LinearLayout.LayoutParams(-1, -2));
 
         TextView disclaimer = ui.text("Mediciones complementarias: no sustituyen a las estaciones oficiales de vigilancia. "
@@ -402,7 +445,16 @@ public final class PublicMapScreen {
         bottom = ui.column();
         bottom.addView(coverageHint, hintParams);
         bottom.addView(floating, new LinearLayout.LayoutParams(-1, -2));
-        bottom.addView(sheet, new LinearLayout.LayoutParams(-1, -2));
+        android.widget.ScrollView sheetScroll = new android.widget.ScrollView(activity);
+        sheetScroll.setFillViewport(false); sheetScroll.addView(sheet);
+        bottom.addView(sheetScroll, new LinearLayout.LayoutParams(-1, -2));
+        frame.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> {
+            int available = Math.max(ui.dp(140), b - t - ui.dp(160));
+            int height = Math.min(sheet.getMeasuredHeight(), available);
+            if (height > 0 && sheetScroll.getLayoutParams().height != height) {
+                sheetScroll.getLayoutParams().height = height; sheetScroll.requestLayout();
+            }
+        });
         bottomViewport = new FrameLayout(activity);
         bottomViewport.setOutlineProvider(new android.view.ViewOutlineProvider() {
             @Override public void getOutline(View view, android.graphics.Outline outline) {
@@ -413,11 +465,19 @@ public final class PublicMapScreen {
         bottomViewport.addView(bottom, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
         frame.addView(bottomViewport, new FrameLayout.LayoutParams(-1, -1));
         sheet.addOnLayoutChangeListener((view, l, t, r, b, ol, ot, or, ob) -> {
-            int offset = Math.max(0, sheet.getHeight() - grip.getBottom());
+            int offset = Math.max(0, sheetScroll.getHeight() - Math.min(grip.getBottom(), ui.dp(148)));
             if (offset == hiddenOffset) return;
             hiddenOffset = offset;
             bottom.setTranslationY(expanded ? 0 : hiddenOffset);
         });
+        grip.setFocusable(true);
+        grip.setOnClickListener(view -> setExpanded(!expanded));
+        androidx.core.view.ViewCompat.replaceAccessibilityAction(grip,
+            androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_EXPAND,
+            "Mostrar detalle de la zona", (view, args) -> { setExpanded(true); return true; });
+        androidx.core.view.ViewCompat.replaceAccessibilityAction(grip,
+            androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_COLLAPSE,
+            "Ocultar detalle de la zona", (view, args) -> { setExpanded(false); return true; });
         grip.setOnTouchListener(this::dragSheet);
 
         // ---------- Búsqueda ----------
@@ -452,8 +512,23 @@ public final class PublicMapScreen {
             return true;
         });
 
+        android.os.Bundle saved = activity.screenState().map;
+        zones.setChecked(saved.getBoolean("zones", true)); markers.setChecked(saved.getBoolean("markers", false));
+        coverage.setChecked(saved.getBoolean("coverage", false)); dark.setChecked(saved.getBoolean("dark", false));
+        radiusSeek.setProgress(saved.getInt("radiusProgress", radiusSeek.getProgress()));
+        campaignRadius.setChecked(saved.getBoolean("campaignRadius", true));
         showZone(null, null, null);
         load();
+    }
+
+    private void showMeasurementsList() {
+        List<String> rows = new ArrayList<>();
+        if (dataResult != null) rows.add((dataResult.fromCache ? "Copia sin conexión de " : "Consulta de ") + Quality.when(dataResult.fetchedAt)
+            + (dataResult.truncated ? ". Muestra parcial." : "."));
+        for (Reading r : readings) rows.add(r.zone + " · " + Quality.number(r.value) + " " + r.unit + " · "
+            + Quality.label(Quality.level(r.value, r.medium, r.high)) + "\n" + Quality.when(Quality.utc(r.date))
+            + " · Campaña " + r.campaign + (r.simulated ? " · Simulada" : " · Real"));
+        AccessibleData.show(activity, "Mediciones publicadas", rows);
     }
 
     private FrameLayout bottomViewport;
@@ -493,7 +568,7 @@ public final class PublicMapScreen {
             }
             case android.view.MotionEvent.ACTION_UP:
             case android.view.MotionEvent.ACTION_CANCEL: {
-                if (!dragging) { setExpanded(!expanded); return true; }
+                if (!dragging) { view.performClick(); return true; }
                 float delta = event.getRawY() - downY;
                 long time = Math.max(1, event.getEventTime() - downTime);
                 float speed = delta / time; // px/ms; negativo = hacia arriba
@@ -512,7 +587,7 @@ public final class PublicMapScreen {
      */
     private void setExpanded(boolean open) {
         expanded = open;
-        bottom.animate().translationY(open ? 0 : hiddenOffset).setDuration(220)
+        bottom.animate().translationY(open ? 0 : hiddenOffset).setDuration(Motion.duration(activity, 220))
             .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
     }
 
@@ -585,6 +660,7 @@ public final class PublicMapScreen {
      * Descripción: Procesa show radius y devuelve el resultado correspondiente..
      */
     private void showRadius() {
+        androidx.core.view.ViewCompat.setStateDescription(radiusSeek, campaignRadius.isChecked() ? "Radio definido por cada campaña" : (PublicReadings.RADIUS_MIN + radiusSeek.getProgress() * RADIUS_STEP) + " metros. Solo cambia esta vista.");
         if (radiusOverride != 0) {
             radiusValue.setText(radiusOverride + " m");
             radiusLabel.setText("Radio de prueba: solo cambia esta vista y no se guarda.");
@@ -699,6 +775,11 @@ public final class PublicMapScreen {
         radiusLabel.setPadding(0, 0, 0, ui.dp(12));
         radius.addView(radiusLabel);
         sheet.toggle(radius, "Usar el radio de cada campaña", null, campaignRadius);
+        sheet.secondary("Restablecer capas y radio", () -> {
+            zones.setChecked(true); markers.setChecked(false); coverage.setChecked(false); dark.setChecked(false);
+            campaignRadius.setChecked(true); radiusSeek.setProgress((PublicReadings.RADIUS_DEFAULT - PublicReadings.RADIUS_MIN) / RADIUS_STEP);
+            hours = 24; load(); saveState();
+        });
         sheet.primary("Listo", null);
         sheet.show();
     }
@@ -718,13 +799,17 @@ public final class PublicMapScreen {
      * Descripción: Carga los datos requeridos por el componente..
      */
     private void load() {
+        dataStatus.setText("Actualizando… Puedes seguir consultando los datos disponibles.");
         int generation = ++request;
         worker.execute(() -> {
             try {
-                PublicReadings.Result result = PublicReadings.fetch(false, hours);
+                PublicReadings.Result result = PublicReadings.fetchCached(activity.getApplicationContext(), false, hours);
                 activity.runOnUiThread(() -> {
                     if (closed || generation != request) return;
                     readings = result.rows;
+                    dataResult = result;
+                    dataStatus.setText((result.fromCache ? "Sin conexión · copia de " : "Actualizado ") + Quality.when(result.fetchedAt)
+                        + (result.truncated ? " · muestra parcial" : "") + ". Toca para actualizar.");
                     loaded = true;
                     GeoPoint pending = queried;
                     Map<String, List<Reading>> byKey = new LinkedHashMap<>();
@@ -740,7 +825,7 @@ public final class PublicMapScreen {
                     else if (!readings.isEmpty()) {
                         Reading latest = readings.get(0);
                         for (Reading reading : readings) if (reading.date.compareTo(latest.date) > 0) latest = reading;
-                        if (locationMarker == null) map.getController().setCenter(latest.position());
+                        if (locationMarker == null && !restoredViewport) map.getController().setCenter(latest.position());
                         showZone(latest.zone, null, latest.position());
                     } else showZone(null, null, null);
                     // La consulta de un punto se mantiene tras recargar los datos.
@@ -749,6 +834,7 @@ public final class PublicMapScreen {
             } catch (Exception error) {
                 activity.runOnUiThread(() -> {
                     if (closed || generation != request) return;
+                    dataStatus.setText("No se pudo actualizar. Toca para reintentar. " + (dataResult == null ? "Sin copia local." : "Se conserva la consulta anterior."));
                     zoneTitle.setText("Sin conexión");
                     zoneSubtitle.setText("No se pudieron cargar las mediciones: " + error.getMessage());
                 });
@@ -1177,7 +1263,7 @@ public final class PublicMapScreen {
     private void showPlace(String name) {
         placeLabel = name;
         zoneTitle.setText(name);
-        if (warningLevel == 0) { warning.setVisibility(View.GONE); return; }
+        if (warningLevel == 0 || dataResult == null || dataResult.fromCache) { warning.setVisibility(View.GONE); return; }
         SpannableStringBuilder text = new SpannableStringBuilder("Aviso: ");
         text.setSpan(new StyleSpan(Typeface.BOLD), 0, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         text.setSpan(new ForegroundColorSpan(Quality.MEDIUM_TEXT), 0, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -1397,7 +1483,18 @@ public final class PublicMapScreen {
      * Diseño lógico: close()
      * Descripción: Finaliza la operación y libera los recursos asociados. (efecto: libera los recursos).
      */
+    public void saveState() {
+        android.os.Bundle state = activity.screenState().map;
+        state.putInt("hours", hours); state.putString("query", query.getText().toString());
+        state.putDouble("center_lat", map.getMapCenter().getLatitude()); state.putDouble("center_lon", map.getMapCenter().getLongitude());
+        state.putDouble("zoom", map.getZoomLevelDouble());
+        state.putBoolean("zones", zones.isChecked()); state.putBoolean("markers", markers.isChecked());
+        state.putBoolean("coverage", coverage.isChecked()); state.putBoolean("dark", dark.isChecked());
+        state.putBoolean("campaignRadius", campaignRadius.isChecked()); state.putInt("radiusProgress", radiusSeek.getProgress());
+
+    }
     public void close() {
+        saveState();
         closed = true;
         if (pendingSearch != null) main.removeCallbacks(pendingSearch);
         pause();

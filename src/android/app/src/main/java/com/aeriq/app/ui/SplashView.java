@@ -95,7 +95,7 @@ public final class SplashView extends View {
         if (reduced) {
             progress = 1;
             invalidate();
-            postDelayed(this::finish, STATIC_DURATION);
+            post(this::finish);
             return;
         }
         animator = ValueAnimator.ofFloat(0, 1);

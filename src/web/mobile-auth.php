@@ -109,6 +109,20 @@ try {
         $id=(int)$u['id'];
         auth_responder(200,['ok'=>true,'token'=>mobile_issue($id),'user'=>auth_public($u)]);
     }
+    if ($action==='biometric-enroll') {
+        $u=mobile_require();aeriq_ready($u);$id=(int)$u['id'];auth_rate('mobile-biometric-enroll',(string)$id,6);
+        if (!password_verify((string)($d['password']??''),$u['password_hash'])) auth_responder(422,['error'=>'Contraseña incorrecta.']);
+        auth_responder(200,['ok'=>true,'credentialToken'=>mobile_issue($id)]);
+    }
+    if ($action==='biometric-login') {
+        $u=mobile_require();auth_responder(200,['ok'=>true,'token'=>mobile_issue((int)$u['id']),'user'=>auth_public($u)]);
+    }
+    if ($action==='biometric-revoke') {
+        $u=mobile_require();$id=(int)$u['id'];$hash=(string)($d['credentialHash']??'');
+        if (!preg_match('/^[a-f0-9]{64}$/D',$hash)) auth_responder(422,['error'=>'Autorización no válida.']);
+        $s=conexionBD()->prepare('DELETE FROM sesiones_moviles WHERE token_hash=? AND usuario_id=?');
+        $s->bind_param('si',$hash,$id);$s->execute();auth_responder(200,['ok'=>true]);
+    }
     if ($action==='biometric') auth_responder(410,['error'=>'Usa el token de sesión guardado en este dispositivo tras verificar la biometría.']);
     if ($action==='google') {
         $idToken=is_string($d['idToken']??null)?trim($d['idToken']):'';
@@ -133,11 +147,10 @@ try {
     if ($action==='forgot') {
         $email=auth_email($d['email']??'');auth_rate('mobile-forgot',$email,4,3600);
         aeriq_mailer_ready();$u=auth_find($email);
-        if (!$u) auth_responder(404,['error'=>'No hay ninguna cuenta de AERIQ con ese correo. Revísalo o pide el acceso a tu organización.','field'=>'email']);
-        if (!$u['verificado_en'] && !$u['debe_cambiar_clave']) auth_responder(404,['error'=>'No hay ninguna cuenta de AERIQ con ese correo. Revísalo o pide el acceso a tu organización.','field'=>'email']);
-        if (!$u['activo'] && !$u['debe_cambiar_clave']) auth_responder(403,['error'=>'Esta cuenta está desactivada. Contacta con tu organización.','field'=>'email']);
-        auth_generate_code((int)$u['id'],'recuperar',$email);
-        auth_responder(200,['ok'=>true,'message'=>'Te hemos enviado un correo con un enlace y un código para elegir una contraseña nueva. Caducan en 10 minutos.']);
+        if ($u && ($u['verificado_en'] || $u['debe_cambiar_clave']) && ($u['activo'] || $u['debe_cambiar_clave'])) {
+            auth_generate_code((int)$u['id'],'recuperar',$email);
+        }
+        auth_responder(200,['ok'=>true,'message'=>'Si el correo corresponde a una cuenta habilitada, recibirás un enlace y un código válidos durante 10 minutos. Revisa también spam.']);
     }
     if ($action==='reset-password') {
         $email=auth_email($d['email']??'');auth_rate('mobile-reset',$email,12);

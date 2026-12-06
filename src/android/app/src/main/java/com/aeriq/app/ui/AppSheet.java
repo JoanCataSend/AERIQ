@@ -32,6 +32,13 @@ final class AppSheet {
     private final Views ui;
     private final LinearLayout sheet, actions;
     private float downY;
+    private final android.os.Handler liveHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private Runnable liveUpdate;
+    private final Runnable liveTick = new Runnable() { public void run() {
+        if (!dialog.isShowing()) return;
+        if (liveUpdate != null) liveUpdate.run(); liveHandler.postDelayed(this, 1000);
+    }};
+    void live(Runnable update) { liveUpdate = update; }
 
   /**
    * Diseño lógico: activity: Text, ui: Text, title: Text, subtitle: Text --> AppSheet() --> Text
@@ -69,6 +76,9 @@ final class AppSheet {
         }
         head.setPadding(0, 0, 0, ui.dp(16));
         head.setOnTouchListener(this::drag);
+        Button dismiss = ui.action("Cerrar", WHITE, INK, dialog::dismiss);
+        dismiss.setContentDescription("Cerrar " + title);
+        head.addView(dismiss, new LinearLayout.LayoutParams(-1, -2));
         sheet.addView(head, new LinearLayout.LayoutParams(-1, -2));
 
         ScrollView scroll = new ScrollView(activity);
@@ -77,7 +87,7 @@ final class AppSheet {
         scroll.addView(content, new FrameLayout.LayoutParams(-1, -2));
         sheet.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
-        actions = ui.row();
+        actions = ui.column();
         actions.setPadding(0, ui.dp(16), 0, 0);
         actions.setVisibility(View.GONE);
         sheet.addView(actions, new LinearLayout.LayoutParams(-1, -2));
@@ -102,7 +112,7 @@ final class AppSheet {
             window.setGravity(Gravity.BOTTOM);
             window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
             window.setDimAmount(0.35f);
-            window.setWindowAnimations(android.R.style.Animation_InputMethod);
+            window.setWindowAnimations(Motion.duration(activity, 1) == 0 ? 0 : android.R.style.Animation_InputMethod);
         }
     }
 
@@ -207,17 +217,19 @@ final class AppSheet {
      * Descripción: Procesa action y devuelve el resultado correspondiente..
      */
     private void action(String label, int background, int foreground, Runnable click) {
-        if (actions.getChildCount() > 0) actions.addView(new View(actions.getContext()), new LinearLayout.LayoutParams(ui.dp(10), 1));
+        if (actions.getChildCount() > 0) actions.addView(new View(actions.getContext()), new LinearLayout.LayoutParams(1, ui.dp(8)));
         TextView button = ui.text(label, 15, true, foreground);
         button.setGravity(Gravity.CENTER);
+        button.setMinHeight(ui.dp(54));
+        button.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
         button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x220e6b5e),
             ui.shape(background, 26, background == WHITE ? 0xffd5dcd9 : 0), null));
         button.setFocusable(true);
         button.setOnClickListener(view -> {
-            dialog.dismiss();
+            if (!label.startsWith("Reintentar")) dialog.dismiss();
             if (click != null) click.run();
         });
-        actions.addView(button, new LinearLayout.LayoutParams(0, ui.dp(52), 1));
+        actions.addView(button, new LinearLayout.LayoutParams(-1, -2));
         actions.setVisibility(View.VISIBLE);
     }
 
@@ -225,7 +237,9 @@ final class AppSheet {
      * Diseño lógico: show()
      * Descripción: Procesa show y devuelve el resultado correspondiente..
      */
-    void show() { dialog.show(); }
+    void show() { dialog.setOnDismissListener(ignored -> liveHandler.removeCallbacks(liveTick)); dialog.show();
+        if (dialog.getWindow() != null) dialog.getWindow().setLayout(-1, -2);
+        liveTick.run(); }
 
     /**
      * Diseño lógico: view: Text, event: Text --> drag() --> B
@@ -245,9 +259,9 @@ final class AppSheet {
                 float moved = sheet.getTranslationY();
                 long time = Math.max(1, event.getEventTime() - event.getDownTime());
                 if (moved > sheet.getHeight() / 3f || (moved > ui.dp(24) && moved / time > 0.6f)) {
-                    sheet.animate().translationY(sheet.getHeight()).setDuration(160).withEndAction(dialog::dismiss).start();
+                    sheet.animate().translationY(sheet.getHeight()).setDuration(Motion.duration(view.getContext(), 160)).withEndAction(dialog::dismiss).start();
                 } else {
-                    sheet.animate().translationY(0).setDuration(200)
+                    sheet.animate().translationY(0).setDuration(Motion.duration(view.getContext(), 200))
                         .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
                 }
                 return true;

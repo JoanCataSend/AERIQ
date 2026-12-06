@@ -40,6 +40,7 @@ public final class Views {
 
     public void heading(TextView view) {
         view.setTypeface(bold);
+        androidx.core.view.ViewCompat.setAccessibilityHeading(view, true);
         view.setLetterSpacing(0);
         view.setLineSpacing(0, 1f);
     }
@@ -348,9 +349,10 @@ public final class Views {
         caption.setPadding(0, 0, 0, dp(10));
         parent.addView(caption);
         LinearLayout row = row();
-        row.setBackground(shape(BACKGROUND, 18, LINE));
+        row.setBackground(shape(BACKGROUND, 18, 0xff82988e));
         EditText input = new EditText(context);
         input.setId(View.generateViewId());
+        input.setTag("field:" + label);
         input.setSingleLine(true);
         input.setInputType(type);
         input.setTypeface(regular);
@@ -362,12 +364,20 @@ public final class Views {
         input.setPadding(dp(16), dp(13), dp(16), dp(13));
         input.setBackground(null);
         input.setOnFocusChangeListener((view, focused) ->
-            row.setBackground(shape(focused ? WHITE : BACKGROUND, 18, focused ? GREEN : LINE)));
+            row.setBackground(shape(focused ? WHITE : BACKGROUND, 18, focused ? GREEN : 0xff82988e)));
         input.setMinimumHeight(dp(50));
         caption.setLabelFor(input.getId());
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            int variation = type & InputType.TYPE_MASK_VARIATION;
+            if (variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS) input.setAutofillHints(View.AUTOFILL_HINT_EMAIL_ADDRESS);
+            else if (variation == InputType.TYPE_TEXT_VARIATION_PASSWORD) input.setAutofillHints(label.contains("Nueva") ? "newPassword" : View.AUTOFILL_HINT_PASSWORD);
+            else if (label.contains("Teléfono")) input.setAutofillHints(View.AUTOFILL_HINT_PHONE);
+            else if (label.equals("Nombre")) input.setAutofillHints(View.AUTOFILL_HINT_NAME);
+        }
         weighted(row, input);
         if ((type & InputType.TYPE_MASK_VARIATION) == InputType.TYPE_TEXT_VARIATION_PASSWORD) {
             input.setSaveEnabled(false);
+            input.setTransformationMethod(android.text.method.PasswordTransformationMethod.getInstance());
             ImageView toggle = new ImageView(context);
             toggle.setImageResource(com.aeriq.app.R.drawable.ic_eye);
             toggle.setContentDescription("Mostrar u ocultar contraseña");
@@ -375,13 +385,14 @@ public final class Views {
             toggle.setBackground(new RippleDrawable(ColorStateList.valueOf(0x150e6b5e), null, null));
             toggle.setFocusable(true);
             toggle.setClickable(true);
-            LinearLayout.LayoutParams toggleParams = new LinearLayout.LayoutParams(dp(44), dp(44));
+            LinearLayout.LayoutParams toggleParams = new LinearLayout.LayoutParams(dp(48), dp(48));
             toggleParams.rightMargin = dp(4);
             toggle.setOnClickListener(view -> {
                 boolean hidden = input.getTransformationMethod() instanceof android.text.method.PasswordTransformationMethod;
                 input.setTransformationMethod(hidden ? null : android.text.method.PasswordTransformationMethod.getInstance());
                 input.setSelection(input.length());
                 toggle.setImageResource(hidden ? com.aeriq.app.R.drawable.ic_eye_off : com.aeriq.app.R.drawable.ic_eye);
+                toggle.setContentDescription(hidden ? "Ocultar contraseña" : "Mostrar contraseña");
             });
             row.addView(toggle, toggleParams);
         }
@@ -406,7 +417,7 @@ public final class Views {
             TextView item = text(labels[index], 12, true, MUTED);
             item.setGravity(Gravity.CENTER);
             item.setPadding(dp(6), dp(8), dp(6), dp(8));
-            item.setMinimumHeight(dp(44));
+            item.setMinimumHeight(dp(48));
             item.setFocusable(true);
             items[index] = item;
             weighted(strip, item);

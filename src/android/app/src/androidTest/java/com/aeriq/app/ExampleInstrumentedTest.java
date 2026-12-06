@@ -45,11 +45,12 @@ public final class ExampleInstrumentedTest {
        * Descripción: Procesa try y devuelve el resultado correspondiente.
        */
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            try { Thread.sleep(2500); } catch (InterruptedException e) { throw new RuntimeException(e); }
             onView(withText("Iniciar sesión")).check(matches(isDisplayed()));
             onView(withText("Crear cuenta")).check(doesNotExist());
             onView(withContentDescription("Mostrar u ocultar contraseña")).perform(click());
-            onView(withContentDescription("Mostrar u ocultar contraseña")).perform(click());
-            onView(withContentDescription("Mostrar u ocultar contraseña")).perform(click());
+            onView(withContentDescription("Ocultar contraseña")).perform(click());
+            onView(withContentDescription("Mostrar contraseña")).perform(click());
             onView(withText("Ver mapa")).perform(scrollTo(), click());
             onView(withText("Mapa de ozono")).check(matches(isDisplayed()));
             onView(isAssignableFrom(org.osmdroid.views.MapView.class)).check((view, error) -> {

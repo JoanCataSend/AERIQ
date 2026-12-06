@@ -81,6 +81,14 @@ public final class WorkScreens {
         batteryRow.addView(battery);
         status.addView(batteryRow);
         deviceRow.addView(status);
+        if (activity.getResources().getConfiguration().fontScale >= 1.5f) {
+            deviceRow.removeAllViews(); deviceRow.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout hardware = ui.row(); hardware.addView(photo, new LinearLayout.LayoutParams(ui.dp(66), ui.dp(66)));
+            hardware.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
+            deviceRow.addView(hardware, new LinearLayout.LayoutParams(-1, -2));
+            identity.setPadding(0, ui.dp(12), 0, 0); name.setSingleLine(false); name.setEllipsize(null);
+            deviceRow.addView(identity, new LinearLayout.LayoutParams(-1, -2));
+        }
         device.addView(deviceRow, new LinearLayout.LayoutParams(-1, -2));
         device.setOnClickListener(view -> activity.go(Screen.LINK));
 
@@ -102,7 +110,8 @@ public final class WorkScreens {
         LinearLayout nowTop = ui.row();
         nowTop.setGravity(android.view.Gravity.TOP);
         LinearLayout nowLeft = ui.column();
-        nowLeft.addView(ui.text("O₃ ahora", 15, true, INK));
+        TextView readingLabel = ui.text("O₃ ahora", 15, true, INK);
+        nowLeft.addView(readingLabel);
         LinearLayout valueRow = ui.row();
         valueRow.setGravity(android.view.Gravity.BOTTOM);
         valueRow.setPadding(0, ui.dp(6), 0, 0);
@@ -114,7 +123,9 @@ public final class WorkScreens {
         ozoneUnit.setPadding(ui.dp(4), 0, 0, ui.dp(6));
         valueRow.addView(ozoneUnit);
         nowLeft.addView(valueRow);
-        nowTop.addView(nowLeft, new LinearLayout.LayoutParams(0, -2, 1));
+        boolean largeType = activity.getResources().getConfiguration().fontScale >= 1.5f;
+        if (largeType) nowTop.setOrientation(LinearLayout.VERTICAL);
+        nowTop.addView(nowLeft, new LinearLayout.LayoutParams(largeType ? -1 : 0, -2, largeType ? 0 : 1));
         TextView chip = ui.text("Calidad: —", 14, true, MUTED);
         chip.setPadding(ui.dp(14), ui.dp(7), ui.dp(14), ui.dp(7));
         nowTop.addView(chip);
@@ -145,11 +156,11 @@ public final class WorkScreens {
         dayTitle.setPadding(0, 0, 0, ui.dp(14));
         day.addView(dayTitle);
         LinearLayout tiles = ui.row();
-        TextView distance = tile(tiles, "Distancia");
+        TextView distance = tile(tiles, "Trayecto estimado");
         tiles.addView(new android.view.View(activity), new LinearLayout.LayoutParams(ui.dp(12), 1));
-        TextView breathed = tile(tiles, "O₃ medio respirado");
+        TextView breathed = tile(tiles, "Media de O₃ de las lecturas");
         day.addView(tiles, new LinearLayout.LayoutParams(-1, -2));
-        TextView stripTitle = ui.text("Calidad del aire que has respirado hoy", 14, false, MUTED);
+        TextView stripTitle = ui.text("Calidad de las lecturas disponibles de hoy", 14, false, MUTED);
         stripTitle.setPadding(0, ui.dp(18), 0, ui.dp(10));
         day.addView(stripTitle);
         SensorWidgets.QualityStrip strip = new SensorWidgets.QualityStrip(activity);
@@ -165,10 +176,10 @@ public final class WorkScreens {
         // ---- Estado y configuración
         LinearLayout shortcuts = ui.row();
         shortcuts.addView(shortcut(R.drawable.ic_pulse, "Estado del sensor", true,
-            () -> sensorStatus(ble, selected)), new LinearLayout.LayoutParams(0, ui.dp(132), 1));
+            () -> sensorStatus(ble, selected)), new LinearLayout.LayoutParams(0, -2, 1));
         shortcuts.addView(new android.view.View(activity), new LinearLayout.LayoutParams(ui.dp(12), 1));
         shortcuts.addView(shortcut(R.drawable.ic_sliders, "Detalles del sensor", false,
-            () -> activity.go(Screen.CONFIG)), new LinearLayout.LayoutParams(0, ui.dp(132), 1));
+            () -> activity.go(Screen.CONFIG)), new LinearLayout.LayoutParams(0, -2, 1));
         ui.add(body, shortcuts);
 
         // ---- Envío a la campaña: automático, sin interruptor. Publicarlo lo decide el admin de campaña en la web.
@@ -186,6 +197,15 @@ public final class WorkScreens {
             ? "Cuando tengas un sensor asignado, cada lectura se enviará sola con su posición y hora."
             : "Cada lectura se envía sola con su posición y hora. El admin de tu campaña decide si sale en el mapa público.",
             13, false, MUTED));
+        TextView syncStatus = ui.text(activity.serverStatus(), 13, false, MUTED);
+        syncStatus.setPadding(0, ui.dp(8), 0, 0);
+        shareTexts.addView(syncStatus);
+        android.widget.Button toggleCapture = ui.action(activity.captureActive() ? "Detener medición" : "Iniciar medición", WHITE, GREEN, () -> {
+            activity.setSharing(!activity.captureActive()); activity.renderCurrent();
+        });
+        toggleCapture.setEnabled(selected != null);
+        ui.add(body, toggleCapture);
+        ui.link(body, "Revisar pendientes y reintentar", activity::showPendingReadings);
         share.addView(shareTexts, new LinearLayout.LayoutParams(0, -2, 1));
         ui.add(body, share);
         if (selected == null) {
@@ -225,15 +245,19 @@ public final class WorkScreens {
             if (selected != null && ble.lastO3 != null) {
                 current = (double) ble.lastO3.reading.value;
                 // HU35: fuera de rango se enseña como descartada y no entra en la gráfica ni en «Tu día».
-                discarded = !selected.inRange(ble.lastO3.reading.typeId, current);
+                discarded = !selected.inRange(ble.lastO3.reading.typeId, current) || (ble.sensorDiagnostic >= 0 && ((ble.sensorDiagnostic & 1) == 0 || (ble.sensorDiagnostic & 128) != 0));
                 if (!discarded && ble.lastO3.receivedAtMillis > lastAt) {
                     points.add(new SensorWidgets.Point(ble.lastO3.receivedAtMillis, current));
                     lastAt = ble.lastO3.receivedAtMillis;
                 }
             } else if (!today.isEmpty()) current = today.get(today.size() - 1).value;
-            ozone.setText(current == null ? "—" : Quality.number(current));
+            boolean fresh = selected != null && ble.lastO3 != null && nowMs - ble.lastO3.receivedAtMillis <= 15_000;
+            readingLabel.setText(fresh ? "O₃ ahora" : "Última lectura de O₃");
+            syncStatus.setText(activity.serverStatus());
+            toggleCapture.setText(activity.captureActive() ? "Detener medición" : "Iniciar medición");
+            ozone.setText(current == null || discarded ? "—" : Quality.number(current));
             if (discarded) {
-                chip.setText("Descartada: fuera de rango (" + selected.range(14) + ")");
+                chip.setText("Lectura no utilizable: revisa el estado del sensor y su rango (" + selected.range(14) + ")");
                 chip.setTextColor(Quality.MEDIUM_TEXT);
                 chip.setBackground(ui.shape(Quality.MEDIUM_SOFT, 18, 0));
             } else if (current == null) {
@@ -268,14 +292,15 @@ public final class WorkScreens {
      */
     private String distanceToday(List<StoredReading> readings) {
         List<StoredReading> located = new ArrayList<>();
-        for (StoredReading reading : readings) if (reading.latitude != null && reading.longitude != null) located.add(reading);
+        for (StoredReading reading : readings) if (reading.latitude != null && reading.longitude != null && reading.accuracy != null && reading.accuracy <= 30) located.add(reading);
         located.sort(Comparator.comparing(reading -> reading.date));
         double meters = 0;
         float[] result = new float[1];
         for (int i = 1; i < located.size(); i++) {
             StoredReading a = located.get(i - 1), b = located.get(i);
             android.location.Location.distanceBetween(a.latitude, a.longitude, b.latitude, b.longitude, result);
-            if (result[0] >= 5 && result[0] <= 2000) meters += result[0]; // descarta ruido y saltos de GPS
+            long interval = Quality.utc(b.date) - Quality.utc(a.date);
+            if (a.deviceId == b.deviceId && a.assignmentId == b.assignmentId && interval > 0 && interval <= 120_000 && result[0] >= Math.max(5, (a.accuracy + b.accuracy) / 2) && result[0] / (interval / 1000.0) <= 8) meters += result[0]; // descarta ruido y saltos de GPS
         }
         if (located.size() < 2) return "—";
         return meters < 1000 ? Math.round(meters) + " m"
@@ -322,6 +347,7 @@ public final class WorkScreens {
         ui.surface(card, 30);
         card.setElevation(ui.dp(1));
         card.setPadding(ui.dp(18), ui.dp(18), ui.dp(14), ui.dp(16));
+        card.setMinimumHeight(ui.dp(132));
         ImageView picture = ui.image(icon, 46, 46);
         picture.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12));
         picture.setColorFilter(soft ? GREEN : MUTED);
@@ -393,11 +419,29 @@ public final class WorkScreens {
 
         sheet.section("Detalle");
         LinearLayout details = sheet.group();
-        sheet.info(details, R.drawable.ic_bluetooth, "Bluetooth", ble.status, 0xff2f80ed);
-        sheet.info(details, R.drawable.ic_pulse, "Diagnóstico", diagnostic, severity == 0 ? MUTED : tones[severity]);
-        sheet.info(details, R.drawable.aeriq_temperature, "Temperatura del módulo",
+        TextView bluetoothState = sheet.info(details, R.drawable.ic_bluetooth, "Bluetooth", ble.status, GREEN);
+        TextView diagnosisState = sheet.info(details, R.drawable.ic_pulse, "Diagnóstico", diagnostic, severity == 0 ? MUTED : tones[severity]);
+        TextView temperatureState = sheet.info(details, R.drawable.aeriq_temperature, "Temperatura del módulo",
             ble.lastTemperature == null ? "—" : ble.lastTemperature.reading.value + " °C", GREEN);
-        sheet.info(details, R.drawable.ic_globe, "Envío al servidor", activity.serverStatus(), GREEN);
+        TextView serverState = sheet.info(details, R.drawable.ic_globe, "Envío al servidor", activity.serverStatus(), GREEN);
+        sheet.live(() -> {
+            boolean recent = ble.lastAdvertisementAt > 0 && System.currentTimeMillis() - ble.lastAdvertisementAt <= 15_000;
+            bluetoothState.setText(ble.status);
+            serverState.setText(activity.serverStatus());
+            temperatureState.setText(ble.lastTemperature == null ? "Sin observación disponible" : ble.lastTemperature.reading.value + " °C · " + Quality.when(ble.lastTemperature.receivedAtMillis));
+            int bits = ble.sensorDiagnostic;
+            diagnosisState.setText(!recent ? "No hay señal reciente. Acerca el Orb y revisa Bluetooth."
+                : bits < 0 ? "El sensor no ha enviado diagnóstico."
+                : (bits & 128) != 0 ? "Lectura fuera de rango: no usar para interpretar el aire."
+                : (bits & 8) != 0 ? "Calibración o conexión del sensor pendiente de revisión."
+                : (bits & 1) == 0 ? "La lectura no es válida. Revisa el sensor."
+                : (bits & 2) != 0 || (bits & 32) != 0 ? "Sensor en estabilización o con advertencia."
+                : "Lectura válida y señal reciente.");
+            int code = ble.sensorDiagnostic;
+            int level = code < 0 || !recent ? 0 : (code & 128) != 0 || (code & 8) != 0 || (code & 1) == 0 ? 3 : (code & 2) != 0 || (code & 32) != 0 ? 2 : 1;
+            headline.setText(headlines[level]); headline.setTextColor(level == 0 ? INK : Quality.text(level - 1));
+            summary.setBackground(ui.shape(softs[level], 20, 0));
+        });
 
         sheet.secondary("Reintentar envíos", activity::retryUploads);
         sheet.primary("Cerrar", null);
@@ -477,7 +521,7 @@ public final class WorkScreens {
             bluetooth.setChecked(ble.scanning);
             place.setChecked(activity.locationAllowed());
             spinner.setVisibility(ble.scanning ? android.view.View.VISIBLE : android.view.View.GONE);
-            searching.setText(ble.scanning ? "Buscando…" : "Búsqueda detenida");
+            searching.setText(!ble.hasScanPermissions() ? "Falta permiso Bluetooth" : !ble.bluetoothEnabled() ? "Bluetooth apagado" : ble.scanning ? "Buscando…" : "Búsqueda detenida");
             Map<String, AeriqBleController.FoundDevice> visible = new LinkedHashMap<>();
             for (AeriqBleController.FoundDevice device : ble.devices()) {
                 if (System.currentTimeMillis() - device.lastSeen > 15_000) continue;
@@ -624,6 +668,16 @@ public final class WorkScreens {
         intro.setLineSpacing(ui.dp(2), 1);
         who.addView(intro);
 
+        if (user.can(AeriqAuthManager.User.PERMISSION_TEAM)) {
+            Button assign = ui.button(body, "Asignar un sensor con el móvil", () -> activity.go(Screen.ASSIGN));
+            assign.setContentDescription("Buscar sensor por Bluetooth y asignarlos a operadores");
+            ui.outline(body, "Abrir el panel web", () -> activity.open(ApiRoutes.BASE + "portal.html"));
+        } else {
+            Button open = ui.button(body, "Abrir el panel web", () -> activity.open(ApiRoutes.BASE + "portal.html"));
+            open.setContentDescription("Abrir el panel web de AERIQ en el navegador");
+        }
+        ui.outline(body, "Avisos de tu equipo", () -> activity.go(Screen.NOTICES));
+
         List<String> tasks = new ArrayList<>();
         if (user.can(AeriqAuthManager.User.PERMISSION_CAMPAIGNS)) {
             tasks.add("Crear campañas y nombrar a su admin");
@@ -651,14 +705,6 @@ public final class WorkScreens {
                 row.addView(label, new LinearLayout.LayoutParams(0, -2, 1));
                 list.addView(row, new LinearLayout.LayoutParams(-1, -2));
             }
-        }
-        if (user.can(AeriqAuthManager.User.PERMISSION_TEAM)) {
-            Button assign = ui.button(body, "Asignar un sensor con el móvil", () -> activity.go(Screen.ASSIGN));
-            assign.setContentDescription("Buscar sensor por Bluetooth y asignarlos a operadores");
-            ui.outline(body, "Abrir el panel web", () -> activity.open(ApiRoutes.BASE + "portal.html"));
-        } else {
-            Button open = ui.button(body, "Abrir el panel web", () -> activity.open(ApiRoutes.BASE + "portal.html"));
-            open.setContentDescription("Abrir el panel web de AERIQ en el navegador");
         }
         ui.note(body, "Entra en la web con este mismo correo y contraseña.");
     }
@@ -766,44 +812,58 @@ public final class WorkScreens {
      */
     private void chooseOperator(String address, CampaignTeam.Device registered, CampaignTeam team) {
         List<CampaignTeam.Operator> candidates = new ArrayList<>();
-        for (CampaignTeam.Operator operator : team.operators) if (operator.active || operator.pending) candidates.add(operator);
-        if (candidates.isEmpty()) {
-            activity.message("No hay operadores en tu campaña. Créalos en el panel web.", MainActivity.TONE_WARN);
-            return;
-        }
-        LinearLayout form = ui.column();
-        form.setPadding(ui.dp(22), ui.dp(8), ui.dp(22), 0);
-        form.addView(ui.text("Nombre del sensor", 13, true, INK));
-        EditText name = new EditText(activity);
-        name.setSingleLine(true);
-        name.setText(registered != null ? registered.name : "Sensor " + address.substring(Math.max(0, address.length() - 5)));
-        form.addView(name, new LinearLayout.LayoutParams(-1, -2));
-        TextView pick = ui.text("Operador", 13, true, INK);
-        pick.setPadding(0, ui.dp(12), 0, 0);
-        form.addView(pick);
-        RadioGroup group = new RadioGroup(activity);
-        for (int i = 0; i < candidates.size(); i++) {
-            CampaignTeam.Operator operator = candidates.get(i);
-            RadioButton option = new RadioButton(activity);
-            option.setId(i + 1);
-            option.setMinHeight(ui.dp(48));
-            option.setText(operator.name + (operator.sensor.isEmpty() ? " · sin sensor" : " · lleva " + operator.sensor));
-            option.setButtonTintList(android.content.res.ColorStateList.valueOf(GREEN));
-            group.addView(option);
-        }
-        form.addView(group);
-        TextView rule = ui.text("Cada operador lleva un solo sensor: si ya tenía otro, quedará libre.", 12, false, MUTED);
-        rule.setPadding(0, ui.dp(8), 0, 0);
-        form.addView(rule);
-        new android.app.AlertDialog.Builder(activity).setTitle(address).setView(form)
-            .setNegativeButton("Cancelar", null)
-            .setPositiveButton("Asignar", (dialog, which) -> {
-                String value = name.getText().toString().trim();
-                int chosen = group.getCheckedRadioButtonId();
-                if (value.isEmpty() || value.length() > 160) { activity.message("Pon un nombre de entre 1 y 160 caracteres.", MainActivity.TONE_ERROR); return; }
-                if (chosen < 1) { activity.message("Elige el operador.", MainActivity.TONE_ERROR); return; }
-                activity.assignOrb(registered, address, value, candidates.get(chosen - 1));
-            }).show();
+        for (CampaignTeam.Operator person : team.operators) if (person.active || person.pending) candidates.add(person);
+        if (candidates.isEmpty()) { activity.message("No hay operadores en tu campaña. Crea uno desde la gestión web.", MainActivity.TONE_WARN); return; }
+        LinearLayout form = ui.column(); form.setPadding(ui.dp(20), ui.dp(8), ui.dp(20), 0);
+        EditText name = ui.field(form, "Nombre del sensor", registered == null ? "Sensor " + address.substring(Math.max(0,address.length()-5)) : registered.name,
+            android.text.InputType.TYPE_CLASS_TEXT);
+        name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(160)});
+        EditText search = ui.field(form, "Buscar operador", "", android.text.InputType.TYPE_CLASS_TEXT);
+        TextView summary = ui.text("Selecciona un operador. " + (registered != null && !registered.worker.isEmpty() ? "Ahora lo lleva " + registered.worker + "." : "Sensor sin operador."), 14, false, MUTED);
+        ui.add(form, summary);
+        RadioGroup people = new RadioGroup(activity); people.setTag("assignment-operator");
+        form.addView(people, new LinearLayout.LayoutParams(-1, -2));
+        CampaignTeam.Operator[] chosen = {null};
+        Runnable filter = () -> {
+            people.removeAllViews();
+            String term = search.getText().toString().trim().toLowerCase(Locale.ROOT);
+            for (CampaignTeam.Operator person : candidates) if (person.name.toLowerCase(Locale.ROOT).contains(term)) {
+                RadioButton option = new RadioButton(activity); option.setId(android.view.View.generateViewId()); option.setTag(String.valueOf(person.id));
+                option.setText(person.name + (person.sensor.isEmpty() ? " · sin sensor" : " · lleva " + person.sensor));
+                option.setMinHeight(ui.dp(48)); option.setTextColor(INK);
+                option.setOnCheckedChangeListener((button, checked) -> { if (checked) {
+                    chosen[0] = person;
+                    summary.setText("Asignar a " + person.name + (person.sensor.isEmpty() ? "." : ". Su sensor actual, " + person.sensor + ", quedará libre.")
+                        + (registered != null && !registered.worker.isEmpty() ? " Este sensor dejará de estar asignado a " + registered.worker + "." : ""));
+                }});
+                people.addView(option);
+                if (chosen[0] != null && chosen[0].id == person.id) option.setChecked(true);
+            }
+        };
+        filter.run();
+        search.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence t, int start, int count, int after) {}
+            public void onTextChanged(CharSequence t, int start, int before, int count) { filter.run(); }
+            public void afterTextChanged(android.text.Editable t) {}
+        });
+        activity.bindDraft("assign:" + address, form);
+        ScrollView scroll = new ScrollView(activity); scroll.addView(form);
+        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(activity).setTitle("Asignar sensor · " + team.campaign)
+            .setView(scroll).setNegativeButton("Cancelar", null).setPositiveButton("Asignar", null).create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+            String value = name.getText().toString().trim();
+            if (value.isEmpty()) { name.setError("Escribe un nombre para el sensor"); name.requestFocus(); return; }
+            if (chosen[0] == null) { summary.setText("Elige un operador antes de asignar."); summary.announceForAccessibility(summary.getText()); return; }
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setEnabled(false);
+            summary.setText("Asignando…");
+            activity.assignOrb(registered, address, value, chosen[0], error -> {
+                if (!dialog.isShowing()) return;
+                dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setEnabled(true);
+                if (error == null) dialog.dismiss();
+                else { summary.setText("No asignado: " + error + ". Revisa la selección o vuelve a intentarlo."); summary.announceForAccessibility(summary.getText()); }
+            });
+        }));
+        dialog.show();
     }
 
     /**
@@ -819,7 +879,8 @@ public final class WorkScreens {
             ui.button(contact, "Escribir un aviso", () -> activity.go(Screen.NOTICES));
         } else {
             LinearLayout contact = section(body, "¿Tienes una pregunta?", "Escríbenos desde la web de AERIQ y el equipo de Código Norte te responde.");
-            ui.button(contact, "Escribir a Código Norte", () -> activity.open(ApiRoutes.BASE + "solicitar.html?interes=asesoramiento"));
+            ui.button(contact, "Escribir a Código Norte", activity::contactSupport);
+            ui.link(contact, "Privacidad y datos", () -> activity.go(Screen.PRIVACY));
         }
         // Después, la oferta para organizaciones (T52): se venden kits, no la app. La app es gratuita y el mapa no pide
         // cuenta; cada kit trae los sensor y las cuentas para el equipo. Los estudios son un servicio complementario.

@@ -81,7 +81,7 @@ public final class AeriqAuthManager implements AutoCloseable {
          */
         static boolean can(boolean fromServer, Set<String> granted, String role, String permission) {
             if (fromServer) return granted.contains(permission);
-            return PERMISSION_COLLECT.equals(permission) && ("trabajador".equals(role) || "admin".equals(role));
+            return false; // Incomplete identity contracts must not grant capabilities.
         }
     }
 
@@ -211,6 +211,47 @@ public final class AeriqAuthManager implements AutoCloseable {
      * Diseño lógico: logout()
      * Descripción: Procesa logout y devuelve el resultado correspondiente..
      */
+    public void issueBiometric(String password, Consumer<String> done) {
+        final String session = store.read(); final long owner = savedUserId();
+        worker.execute(() -> {
+            String result;
+            try {
+                JsonHttp.Response r = JsonHttp.request(ApiRoutes.AUTH + "?action=biometric-enroll", JsonHttp.object("password", password), session);
+                result = r.ok() ? r.json.optString("credentialToken") : "ERROR:" + r.message();
+            } catch (Exception e) { result = "ERROR:No se pudo conectar. Inténtalo de nuevo."; }
+            String value = result;
+            main.post(() -> { if (!closed && owner == savedUserId()) done.accept(value); });
+        });
+    }
+    public void revokeBiometric(String hash, Consumer<Boolean> done) {
+        final String session = store.read();
+        worker.execute(() -> {
+            boolean ok = false;
+            try { ok = JsonHttp.request(ApiRoutes.AUTH + "?action=biometric-revoke", JsonHttp.object("credentialHash", hash), session).ok(); }
+            catch (Exception ignored) { }
+            boolean result = ok; main.post(() -> { if (!closed) done.accept(result); });
+        });
+    }
+    public void unlockBiometric(String credential, long owner, Consumer<Result> done) {
+        if (busy || closed) return;
+        busy = true;
+        worker.execute(() -> {
+            Result result; User restored = null;
+            try {
+                JsonHttp.Response r = JsonHttp.request(ApiRoutes.AUTH + "?action=biometric-login", new JSONObject(), credential);
+                if (!r.ok()) result = new Result(false, r.message());
+                else {
+                    restored = new User(r.json.getJSONObject("user"));
+                    if (restored.id != owner) throw new IllegalStateException("La cuenta vinculada no coincide.");
+                    store.write(r.json.getString("token"), owner);
+                    result = new Result(true, "Sesión iniciada");
+                }
+            } catch (Exception e) { restored = null; result = new Result(false, "No se pudo validar el acceso biométrico. Usa tu correo o reinténtalo con conexión."); }
+            Result outcome = result; User account = restored;
+            main.post(() -> { busy = false; if (account != null) { user = account; store.saveLastEmail(account.email); } done.accept(outcome); });
+        });
+    }
+
     public void logout() {
         if (busy || closed) return;
         String token = store.read();
