@@ -744,9 +744,20 @@ function watchRequests(){setInterval(async()=>{if(document.hidden)return;try{con
   if(pending!==reqAttention())await commercial();}catch{}},60000);}
 // Solicitudes que piden atención: pendientes o con mensajes nuevos del solicitante.
 function reqAttention(){return req.list.filter(r=>r.estado==='pendiente'||r.sin_leer>0).length;}
+// Estado de la lectura del buzón: las respuestas por correo de los solicitantes entran solas en el chat.
+const INBOX_WHY={otro_remitente:'de otra dirección',sin_solicitud:'de solicitudes que no existen',sin_numero:'sin número de solicitud',vacio:'sin texto nuevo',error:'con errores'};
+function inboxStatus(b){
+  const out=document.getElementById('inbox-status');if(!out||!b)return;
+  if(!b.ok){out.textContent='Las respuestas por correo no se están leyendo: '+(b.error||'el buzón no responde.');out.className='inbox-status is-error';return;}
+  const skip=Object.entries(b.ignorados||{}).filter(([k])=>INBOX_WHY[k]).map(([k,n])=>`${n} ${INBOX_WHY[k]}`);
+  out.textContent=`Correo de ${b.cuenta} revisado ${b.revisado_en?'el '+when(b.revisado_en,true):''} · ${b.nuevos?b.nuevos+' respuesta'+(b.nuevos>1?'s':'')+' nueva'+(b.nuevos>1?'s':''):'nada nuevo'}${skip.length?' · ignorados: '+skip.join(', '):''}`;
+  out.className='inbox-status';
+}
+document.getElementById('inbox-check')?.addEventListener('click',async e=>{const b=e.currentTarget;b.disabled=true;const out=document.getElementById('inbox-status');if(out)out.textContent='Revisando el correo…';
+  try{const s=await Aeriq.portal('request-inbox',{});await commercial();inboxStatus(s);}catch(err){if(out){out.textContent=err.message;out.className='inbox-status is-error';}}finally{b.disabled=false;}});
 async function commercial(){
-  const {requests,states=[]}=await Aeriq.consultar_panel('solicitudes');req.list=requests;req.states=states;
-  renderRequests();
+  const {requests,states=[],buzon}=await Aeriq.consultar_panel('solicitudes');req.list=requests;req.states=states;
+  renderRequests();inboxStatus(buzon);
 }
 /**
  * Diseño lógico: r: Text --> reqMatches() --> Text
@@ -874,11 +885,11 @@ function requestChat(r){
   wrap.append(el('h4',`Conversación con ${r.contacto}`));
   const log=el('ol');log.className='notice-thread';log.setAttribute('aria-label','Mensajes de la solicitud');
   const bubble=(mine,who,text,meta)=>{const li=el('li');li.className='notice-message'+(mine?' is-mine':'');const p=el('p',text);li.append(el('strong',who),p,el('small',meta));log.append(li);};
-  const items=[{t:r.recibida_en,k:'first'},...(r.respuestas||[]).map(m=>({t:m.enviada_en,k:'msg',m})),...(r.historial||[]).slice(1).map(h=>({t:h.cambiado_en,k:'state',h}))]
+  // Solo mensajes: los cambios de estado ya se ven en los pasos de arriba y en el historial.
+  const items=[{t:r.recibida_en,k:'first'},...(r.respuestas||[]).map(m=>({t:m.enviada_en,k:'msg',m}))]
     .sort((x,y)=>String(x.t).localeCompare(String(y.t)));
   for(const it of items){
     if(it.k==='first')bubble(false,r.contacto,r.necesidades,`${when(r.recibida_en,true)} · formulario de solicitud`);
-    else if(it.k==='state'){const li=el('li',`${it.h.reapertura?'Reabierta → ':'Estado: '}${it.h.estado_nombre} · ${when(it.h.cambiado_en,true)}`);li.className='chat-event';log.append(li);}
     else if(it.m.de_solicitante)bubble(false,r.contacto,it.m.mensaje,`${when(it.m.enviada_en,true)}${it.m.por_correo?' · por correo':''}`);
     else bubble(true,it.m.usuario||'Código Norte',it.m.mensaje,`${when(it.m.enviada_en,true)}${it.m.correo_enviado?'':' · ⚠ el correo no salió'}`);
   }

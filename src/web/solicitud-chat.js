@@ -34,11 +34,10 @@
     chat.append(el('h4','Conversación con Código Norte'));
     const log=el('ol',null,'notice-thread');
     const bubble=(mine,who,text,meta)=>{const li=el('li',null,'notice-message'+(mine?' is-mine':''));li.append(el('strong',who),el('p',text),el('small',meta));log.append(li);};
-    const items=[{t:t.recibida_en,k:'first'},...t.mensajes.map(m=>({t:m.enviada_en,k:'msg',m})),...t.historial.slice(1).map(h=>({t:h.cambiado_en,k:'state',h}))]
+    const items=[{t:t.recibida_en,k:'first'},...t.mensajes.map(m=>({t:m.enviada_en,k:'msg',m}))]
       .sort((x,y)=>String(x.t).localeCompare(String(y.t)));
     for(const it of items){
       if(it.k==='first')bubble(true,'Tú',t.necesidades,`${when(t.recibida_en)} · formulario`);
-      else if(it.k==='state')log.append(el('li',`Estado: ${it.h.estado_nombre} · ${when(it.h.cambiado_en)}`,'chat-event'));
       else bubble(it.m.de_solicitante,it.m.de_solicitante?'Tú':'Código Norte',it.m.mensaje,when(it.m.enviada_en));
     }
     chat.append(log);

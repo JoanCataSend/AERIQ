@@ -56,7 +56,7 @@ function aeriq_ready(array $u, ?string $permission = null): array {
  */
 function aeriq_portal_access(array $user,string $action,string $method,array $filters=[]): array {
     if ($action==='map' && $method==='GET') return aeriq_ready($user,'mapa.organizacion');
-    if (($action==='requests' && $method==='GET') || ($action==='request-pending' && $method==='GET') || (in_array($action,['request-status','request-reopen','request-reply','request-seen'],true) && $method==='POST')) return aeriq_ready($user,'solicitudes.gestionar');
+    if (($action==='requests' && $method==='GET') || ($action==='request-pending' && $method==='GET') || (in_array($action,['request-status','request-reopen','request-reply','request-seen','request-inbox'],true) && $method==='POST')) return aeriq_ready($user,'solicitudes.gestionar');
     if ($action==='my-campaign' && $method==='GET') return aeriq_ready($user,'mediciones.registrar');
 
     $access=aeriq_ready($user);
@@ -773,7 +773,7 @@ function aeriq_consultar_servicios(): array { return aeriq_request_catalogs(); }
  */
 function aeriq_requests(): array {
     // Antes de enseñar la bandeja, se recogen las respuestas que los solicitantes han mandado por correo.
-    try { aeriq_request_inbox_sync(); } catch (Throwable $e) { error_log('AERIQ: no se pudo leer el buzón ('.$e->getMessage().').'); }
+    try { $inbox=aeriq_request_inbox_sync(); } catch (Throwable $e) { $inbox=['ok'=>false,'error'=>$e->getMessage()]; }
     $rows=AeriqRepository::rows(AeriqQueryCatalog::Q_AERIQ_REQUESTS_1);
     $history=[];$objectives=[];$results=[];$replies=[];
     if ($rows) {
@@ -797,7 +797,7 @@ function aeriq_requests(): array {
         $seen=$r['visto_admin_en']??null;$r['sin_leer']=count(array_filter($r['respuestas'],fn($m)=>$m['de_solicitante'] && ($seen===null || $m['enviada_en']>$seen)));
         unset($r['clave_chat']); }
     unset($r);
-    return ['requests'=>$rows,'states'=>AeriqRepository::rows(AeriqQueryCatalog::Q_AERIQ_REQUESTS_2)];
+    return ['requests'=>$rows,'states'=>AeriqRepository::rows(AeriqQueryCatalog::Q_AERIQ_REQUESTS_2),'buzon'=>aeriq_inbox_public($inbox)];
 }
 /**
  * Cambia el estado de una solicitud (T38): solo hacia delante en el orden del catálogo. Volver atrás no se
@@ -892,6 +892,16 @@ function aeriq_request_pending(): array {
     try { $n=AeriqRepository::one(AeriqQueryCatalog::Q_AERIQ_REQUEST_ATTENTION); }
     catch (Throwable $e) { $n=AeriqRepository::one(AeriqQueryCatalog::Q_AERIQ_REQUEST_PENDING); }
     return ['pending'=>(int)($n['n']??0)];
+}
+/** Estado del buzón para el panel, sin datos internos. */
+function aeriq_inbox_public(array $s): array {
+    return ['ok'=>!empty($s['ok']),'error'=>$s['error']??null,'revisado_en'=>$s['revisado_en']??null,'cuenta'=>$s['cuenta']??null,
+        'revisados'=>(int)($s['revisados']??0),'nuevos'=>(int)($s['nuevos']??0),'ignorados'=>$s['ignorados']??[]];
+}
+/** «Revisar el correo ahora»: lee el buzón sin esperar al minuto y dice qué ha encontrado. */
+function aeriq_request_inbox_now(): array {
+    try { $s=aeriq_request_inbox_sync(true); } catch (Throwable $e) { $s=['ok'=>false,'error'=>$e->getMessage()]; }
+    return aeriq_inbox_public($s);
 }
 /** El admin principal ha abierto el chat de la solicitud: sus mensajes nuevos dejan de contar. */
 function aeriq_request_seen(array $d): array {

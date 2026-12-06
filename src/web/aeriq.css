@@ -939,7 +939,7 @@ form .field-check{margin-top:20px}
 .inbox-filter button b{font-weight:650;color:var(--ink)}
 .inbox-filter button.selected{background:var(--brand);border-color:var(--brand);color:#fff}
 .inbox-filter button.selected b{color:#fff}
-.inbox-rows{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;max-height:70vh;overflow:auto;padding:2px}
+.inbox-rows{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;max-height:70vh;overflow-y:auto;overflow-x:hidden;padding:2px}
 .inbox-row{display:grid;gap:4px;width:100%;min-width:0;padding:12px 14px;border:1px solid transparent;border-radius:12px;background:var(--surface);text-align:left;font:inherit;color:var(--ink);cursor:pointer}
 .inbox-row:hover{border-color:var(--line-strong)}
 .inbox-row.selected{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand)}
@@ -1134,7 +1134,8 @@ th[aria-sort="ascending"] .sort-button,th[aria-sort="descending"] .sort-button{c
 /* HU36: avisos entre personas. */
 .nav-badge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;margin-left:6px;border-radius:999px;background:var(--danger);color:#fff;font-size:12px;font-weight:700;vertical-align:middle}
 .nav-badge[hidden]{display:none}
-.notice-row{text-align:left;background:var(--surface);font:inherit;color:inherit;cursor:pointer;justify-items:start}
+.notice-row{text-align:left;background:var(--surface);font:inherit;color:inherit;cursor:pointer;justify-items:stretch;min-width:0}
+.notice-row>*{min-width:0;max-width:100%}
 .notice-row.is-new{border-color:var(--brand-tint);background:var(--brand-tint)}
 .notice-row.is-new .inbox-row-top strong::before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:var(--brand);vertical-align:middle}
 .notice-subject{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
@@ -1178,3 +1179,7 @@ th[aria-sort="ascending"] .sort-button,th[aria-sort="descending"] .sort-button{c
 /* Página del solicitante (solicitud.html) */
 .thread-page .thread-panel{max-width:760px;margin:0 auto}
 .thread-page .notice-thread{max-height:520px}
+.inbox-status{margin:4px 0 0;font-size:13.5px;color:var(--ink-3)}
+.inbox-status.is-error{color:#7a5410;background:#fdf1d9;padding:8px 12px;border-radius:10px}
+.inbox-rows{overflow-x:hidden}
+.inbox-rows>*{max-width:100%}
