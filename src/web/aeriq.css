@@ -194,8 +194,8 @@ html[data-session="user"] .site-header:not([data-ready]) .main-nav,html[data-ses
 
 /* Vista explosionada 3D del sensor (sensor-explode.js)
    Sin JS: columna estática de piezas y etiquetas. .xv-ready: escena 3D (CSS 3D) que el script coloca.
-   .is-pinned: GSAP ScrollTrigger fija la sección y el scroll abre el sensor. .is-static: abierto y quieto
-   (movimiento reducido o GSAP sin cargar). Parámetros del movimiento: CONFIG en sensor-explode.js. */
+   .is-pinned: la sección se alarga --xv-runway, .xv-pin queda sticky y anime.js (onScroll) abre el sensor con el
+   scroll. .is-static: abierto y quieto (movimiento reducido o anime.js sin cargar). Parámetros del movimiento: CONFIG en sensor-explode.js. */
 .xv{position:relative;background:var(--alt)}
 .xv-pin{display:flex;flex-direction:column;padding:clamp(72px,8vw,112px) 0 clamp(48px,6vw,80px)}
 .xv-intro{max-width:760px;text-align:center;margin-bottom:clamp(16px,2.4vw,28px)}
@@ -208,15 +208,16 @@ html[data-session="user"] .site-header:not([data-ready]) .main-nav,html[data-ses
 .xv-sprite{position:relative;display:block;border-radius:14px;transition:opacity .35s cubic-bezier(.23,1,.32,1),filter .35s cubic-bezier(.23,1,.32,1)}
 .xv-img{display:block;width:100%;height:auto;max-width:none;pointer-events:none;user-select:none;-webkit-user-drag:none}
 .xv-layer:not([data-xv-layer="tapa"]):not([data-xv-layer="carcasa"]) .xv-img{filter:drop-shadow(0 14px 16px rgba(20,32,28,.16))}
-.xv-lid-on{position:absolute;inset:0;opacity:0;-webkit-mask-image:radial-gradient(17% 17% at 55.9% 32.7%,#000 62%,transparent 100%);mask-image:radial-gradient(17% 17% at 55.9% 32.7%,#000 62%,transparent 100%)}
+/* Sombra de las carcasas: la inferior siempre; la tapa solo separada (va en la capa completa, que aparece al levantarla) */
+.xv-layer[data-xv-layer="carcasa"] .xv-img,.xv-lid-free{filter:drop-shadow(0 20px 24px rgba(20,32,28,.2)) drop-shadow(0 4px 6px rgba(20,32,28,.12))}
+.xv-lid-free,.xv-lid-on{position:absolute;inset:0;opacity:0} /* tapa completa (con pestañas) y encendida: mismo recorte que la montada */
 .xv-layer:focus{outline:none}
 .xv-layer:focus-visible .xv-sprite{outline:2px solid var(--brand);outline-offset:8px}
-.xv-front,.xv-closed,.xv-lines,.xv-legend{display:none}
-.xv-callouts{list-style:none;margin:0;padding:0;display:grid;gap:18px;counter-reset:none}
+.xv-lines,.xv-legend{display:none}
+.xv-callouts{list-style:none;margin:0;padding:0;display:grid;gap:10px;counter-reset:none}
 .xv-callout{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:baseline}
 .xv-num{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:.02em;color:var(--ink-3);transition:color .25s}
 .xv-callout h3{font-size:15.5px;line-height:1.3;letter-spacing:-.01em;font-weight:600}
-.xv-callout p{grid-column:2;font-size:13.5px;line-height:1.5;color:var(--ink-3)}
 .xv-callout.is-active .xv-num{color:var(--brand)}
 
 /* Escena 3D: las piezas se apilan en el centro del escenario y el script las mueve en X, Y y Z. */
@@ -224,12 +225,9 @@ html[data-session="user"] .site-header:not([data-ready]) .main-nav,html[data-ses
 /* El plano de la escena queda delante de las piezas con Z negativa: no debe capturar el puntero. */
 .xv.xv-ready .xv-scene{display:block;position:absolute;inset:0;transform-style:preserve-3d;pointer-events:none}
 .xv.xv-ready .xv-layer{pointer-events:auto}
-.xv.xv-ready .xv-layer,.xv.xv-ready .xv-front{position:absolute;left:50%;top:50%;width:calc(var(--w) * var(--u,400px));transform-style:preserve-3d;transform:translate(-50%,-50%)}
-.xv.xv-ready .xv-front{display:block;--w:.5;pointer-events:none}
-.xv-front .xv-img{clip-path:polygon(0 22%,15% 22%,16.5% 32%,18% 39%,21% 44%,24.5% 45%,26% 43%,34% 47.5%,42% 52.5%,50% 57.5%,57% 62%,60% 65%,61% 71%,64% 76%,70% 78.5%,78% 79%,83% 77.5%,84.5% 66%,87% 63%,90.5% 60%,93% 56%,94.5% 49%,95.5% 42%,100% 40%,100% 100%,0 100%)}
-.xv.xv-ready .xv-closed{display:block;position:absolute;left:50%;top:50%;width:calc(.5 * var(--u,400px));transform:translate(-50%,-50%);pointer-events:none}
+.xv.xv-ready .xv-layer{position:absolute;left:50%;top:50%;width:calc(var(--w) * var(--u,400px));transform-style:preserve-3d;transform:translate(-50%,-50%)}
 .xv.xv-ready .xv-sprite{transform-style:preserve-3d;backface-visibility:hidden}
-.xv.is-pinned .xv-layer,.xv.is-pinned .xv-front,.xv.is-pinned .xv-scene{will-change:transform}
+.xv.is-pinned .xv-layer,.xv.is-pinned .xv-scene{will-change:transform}
 .xv.is-isolating .xv-layer:not(.is-active) .xv-sprite{opacity:.2;filter:blur(2px) saturate(.5)}
 .xv.xv-ready .xv-lines{display:block;position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:2}
 .xv-lines polyline{fill:none;stroke:var(--ink-3);stroke-width:1;stroke-linejoin:round;transition:stroke .25s}
@@ -242,13 +240,13 @@ html[data-session="user"] .site-header:not([data-ready]) .main-nav,html[data-ses
 .xv.xv-ready .xv-callouts{display:block;position:relative;align-self:stretch;z-index:3}
 .xv.xv-ready .xv-callout{position:absolute;left:0;right:0;top:0;opacity:0;pointer-events:none}
 .xv.xv-ready .xv-callout.is-shown{pointer-events:auto}
-.xv.is-pinned .xv-pin{height:100vh;height:100svh;padding:calc(var(--header-h) + 24px) 0 24px;justify-content:center;overflow:hidden}
+.xv.is-pinned{height:calc(100vh + var(--xv-runway,0px));height:calc(100svh + var(--xv-runway,0px))}
+.xv.is-pinned .xv-pin{position:sticky;top:0;height:100vh;height:100svh;padding:calc(var(--header-h) + 24px) 0 24px;justify-content:center;overflow:hidden}
 .xv.is-pinned .xv-body{flex:1;min-height:0}
 .xv.is-pinned .xv-stage{height:100%;max-height:680px}
 @media (max-width:1100px) and (min-width:781px){
   .xv-body{grid-template-columns:minmax(0,1fr) 230px;gap:28px}
   .xv-callout h3{font-size:14.5px}
-  .xv-callout p{font-size:13px}
 }
 @media (max-height:640px) and (min-width:781px){.xv-hint{display:none}}
 
@@ -523,10 +521,9 @@ body[data-page="mapa"]{overflow-x:hidden}
   .xv.xv-ready .xv-stage{height:min(60svh,520px)}
   .xv.xv-ready .xv-lines{display:none}
   .xv.xv-ready .xv-callouts{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-  .xv.xv-ready .xv-legend{display:block;min-height:118px;padding:0 4px}
-  .xv-legend-text{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:baseline;min-height:76px}
+  .xv.xv-ready .xv-legend{display:block;min-height:84px;padding:0 4px}
+  .xv-legend-text{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:baseline;min-height:44px}
   .xv-legend-text strong{font-size:16px;font-weight:600;letter-spacing:-.01em}
-  .xv-legend-text [data-xv-legend-note]{grid-column:2;font-size:14px;line-height:1.5;color:var(--ink-3)}
   .xv-legend-text .xv-num{color:var(--brand)}
   .xv-legend-text .xv-num:empty{display:none}
   .xv-legend-text .xv-num:empty + strong{grid-column:1/-1;font-weight:500;color:var(--ink-3)}

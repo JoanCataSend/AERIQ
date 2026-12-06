@@ -80,11 +80,16 @@ async function page(name,search=''){
   let p=await page('index.html');
   assert(p.document.querySelector('model-viewer'));assert(p.document.querySelector('.desktop-mock img'));assert(p.document.querySelector('.phone-mock img'));
   // Vista explosionada (sensor-explode.js): entre el hero y «El dispositivo», cinco piezas que son botones descritos por su
-  // etiqueta HTML real (01–05, de arriba abajo) y, sin GSAP, sensor abierto y quieto (sin fijar la sección).
+  // nombre (01–05, de arriba abajo) y, sin matchMedia (jsdom), sensor abierto y quieto (sin fijar la sección).
+  // Todas sus imágenes (y la del llavero) existen en disco: un renombrado de rutas sin mover archivos ya las rompió.
+  const localImgs=[...p.document.querySelectorAll('#por-dentro img, img[src*="llavero"]')].flatMap(img=>[img.getAttribute('src'),...(img.getAttribute('srcset')||'').split(',').map(s=>s.trim().split(/\s+/)[0])]).filter(Boolean);
+  assert(localImgs.length>=15);for(const src of localImgs)assert(fs.existsSync(path.join(root,src)),'falta '+src);
   const explode=p.document.querySelector('#por-dentro');assert(explode);assert(explode.previousElementSibling.classList.contains('hero-section'));assert(explode.nextElementSibling.classList.contains('feature-section'));
-  assert.equal(explode.querySelectorAll('.xv-callouts li h3 + p').length,5);
+  assert.equal(explode.querySelectorAll('.xv-callouts li h3').length,5);assert.equal(explode.querySelectorAll('.xv-callouts p').length,0); // solo nombres
+  assert(!explode.querySelector('[data-xv-closed],[data-xv-front]')); // el cerrado lo componen tapa y carcasa (renders del GLB)
+  assert([...explode.querySelectorAll('[data-xv-layer]')].every(b=>b.dataset.closed?.trim().split(/\s+/).length===3)&&Number(explode.querySelector('[data-xv-stage]').dataset.closedAspect)>0);
   const layers=[...explode.querySelectorAll('button[data-xv-layer]')];assert.deepEqual(layers.map(b=>b.dataset.xvLayer),['tapa','sparkfun','bateria','sensor','carcasa']);
-  assert(layers.every(b=>p.document.getElementById(b.getAttribute('aria-describedby'))&&/^0[1-5] · /.test(b.getAttribute('aria-label'))));
+  assert(layers.every(b=>/^0[1-5] · /.test(b.getAttribute('aria-label'))));
   assert([...explode.querySelectorAll('img')].every(img=>img.hasAttribute('alt')));
   assert(explode.classList.contains('xv-ready')&&explode.classList.contains('is-static')&&!explode.classList.contains('is-pinned'));
   assert(!/Plan personal|Premium|3,99/.test(p.document.body.textContent));assert(p.document.querySelectorAll('#planes a[href*="solicitar"]').length===3);assert(!/Ya tengo cuenta/.test(p.document.querySelector('#contacto').textContent));assert(p.document.querySelector('#contacto a[href="solicitar.html"]'));assert.deepEqual(p.errors,[]);p.close();

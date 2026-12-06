@@ -6,7 +6,7 @@ Raíz desplegable del producto AERIQ de Código Norte. Se conserva el diseño de
 
 | Página | Función actual |
 | --- | --- |
-| `index.html` | Portada original, vista explosionada 3D del sensor con el scroll (`sensor-explode.js` + GSAP/ScrollTrigger), sensor 3D, tres soluciones y acceso al mapa |
+| `index.html` | Portada original, vista explosionada 3D del sensor con el scroll (`sensor-explode.js` + anime.js v4), sensor 3D, tres soluciones y acceso al mapa |
 | `sensor.html` | Galería de cuatro vistas y preparación de un kit |
 | `mapa.html` | Público/organización, real/simulado, periodo, búsqueda, capas y aspecto |
 | `portal.html` | Panel según el rol. Admin principal: resumen, equipo, campañas, sensor (consulta), informes sin CSV y solicitudes. Admin de campaña: Mi campaña, equipo, flota de sensor (tabla con filtros, edición y asignación), informes con CSV |
@@ -51,9 +51,11 @@ Firebase se usa como proveedor de identidad de Google. La configuración web (`a
 | `assets/mapa_*_mockup.webp` | Capturas estáticas de presentación |
 | `assets/aeriq_sensor_3d.glb` | Modelo 3D del visor de producto (unos 59 MB) |
 | `assets/google-g.svg`, `apple-mark-white.svg` | Botones sociales de demostración |
-| `assets/explode/sensor-*.webp`, `pieza-*.webp` | Capas alineadas de la vista explosionada de la portada |
+| `anime-4.5.0.umd.min.js` | anime.js 4.5.0 (MIT), bundle UMD autoalojado para la vista explosionada |
+| `assets/explode/sensor-*.webp`, `render.json` | Tapa (montada, completa y encendida) y carcasa de la vista explosionada, renderizadas del GLB con `scripts/render-explode.mjs` |
+| `assets/explode/pieza-*.webp` | Fotos de las piezas internas de la vista explosionada |
 
-Las carcasas de `assets/explode/` comparten recorte y alineación con `sensor-cerrado`; las piezas están recortadas a su área visible y su posición la calcula `sensor-explode.js`. Las rutas de recursos son relativas a las páginas. El modelo 3D y las imágenes locales se incluyen en el paquete de Plesk; Leaflet, model-viewer, GSAP, las fuentes de Google y las teselas de OpenStreetMap requieren conexión a Internet. Las notas de procedencia gráfica anteriores están en el [histórico web](../../doc/historico/web/README_prototipo.md); esta reorganización no atribuye una licencia global nueva a los recursos.
+La tapa y la carcasa de `assets/explode/` salen del mismo render del GLB (misma cámara): con su `data-closed` componen el sensor cerrado exacto, sin otra imagen. Si cambia el modelo, se regeneran con `node scripts/render-explode.mjs` (requiere `three` y `three-mesh-bvh` en `.local-backups/test-tools` y Chrome; unos 70 s con GPU) y se copian los atributos que imprime a `index.html`. El render imita una foto de estudio: plástico satinado, entorno con softbox y tiras de luz colocadas para que caigan en los redondeos, sombras propias, oclusión ambiental precalculada por rayos y un grano fino. Los parámetros están en `VIEW`, al principio del script; `--preview salida.png --pass carcasa --fast` saca una vista de prueba. Las piezas internas están recortadas a su área visible y su posición la calcula `sensor-explode.js`. Las rutas de recursos son relativas a las páginas. El modelo 3D y las imágenes locales se incluyen en el paquete de Plesk; Leaflet, las fuentes de Google y las teselas de OpenStreetMap requieren conexión a Internet. Las notas de procedencia gráfica anteriores están en el [histórico web](../../doc/historico/web/README_prototipo.md); esta reorganización no atribuye una licencia global nueva a los recursos.
 
 ---
 
