@@ -60,6 +60,10 @@ final class AeriqRepository {
      * Diseño lógico: ids: Text --> requestHistory() --> Text
      * Descripción: Procesa request history y devuelve el resultado correspondiente.
      */
+    public static function requestReplies(array $ids): array {
+        if (!$ids) return [];
+        return self::rows(sprintf(AeriqQueryCatalog::REQUEST_REPLIES,implode(',',array_fill(0,count($ids),'?'))),$ids);
+    }
     public static function requestHistory(array $ids): array {
         if (!$ids) return [];
         $query=sprintf(AeriqQueryCatalog::REQUEST_HISTORY,implode(',',array_fill(0,count($ids),'?')));

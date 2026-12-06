@@ -40,6 +40,10 @@ final class AeriqQueryCatalog {
     public const MAP_PRIVATE_JOIN = ' JOIN dispositivos d ON d.id=a.dispositivo_id';
     public const OWNED_RESOURCE = 'SELECT * FROM %s WHERE id=? AND organizacion_id=?';
     public const REQUEST_HISTORY = 'SELECT h.solicitud_id,e.codigo AS estado,e.nombre AS estado_nombre,e.final,h.cambiado_en,CONCAT(u.nombre,\' \',u.apellidos) AS usuario FROM solicitudes_historial h JOIN estados_solicitud e ON e.id=h.estado_id LEFT JOIN usuarios u ON u.id=h.usuario_id WHERE h.solicitud_id IN (%s) ORDER BY h.cambiado_en,h.id';
+    public const REQUEST_REPLIES = 'SELECT r.solicitud_id,r.mensaje,r.enviada_en,r.correo_enviado,CONCAT(u.nombre,\' \',u.apellidos) AS usuario FROM solicitud_respuestas r LEFT JOIN usuarios u ON u.id=r.usuario_id WHERE r.solicitud_id IN (%s) ORDER BY r.enviada_en,r.id';
+    public const Q_AERIQ_REQUEST_REPLY_1 = 'INSERT INTO solicitud_respuestas(solicitud_id,usuario_id,mensaje) VALUES(?,?,?)';
+    public const Q_AERIQ_REQUEST_REPLY_2 = 'UPDATE solicitud_respuestas SET correo_enviado=1 WHERE id=?';
+    public const Q_AERIQ_REQUEST_PENDING = 'SELECT COUNT(*) AS n FROM solicitudes s JOIN estados_solicitud e ON e.id=s.estado_id WHERE e.codigo=\'pendiente\'';
     public const REQUEST_OBJECTIVES = 'SELECT so.solicitud_id,o.nombre FROM solicitud_objetivos so JOIN objetivos_medicion o ON o.id=so.objetivo_id WHERE so.solicitud_id IN (%s) ORDER BY o.orden,o.id';
     public const REQUEST_RESULTS = 'SELECT sr.solicitud_id,r.nombre FROM solicitud_resultados sr JOIN resultados_solicitud r ON r.id=sr.resultado_id WHERE sr.solicitud_id IN (%s) ORDER BY r.orden,r.id';
     public const RESULTS_BY_CODE = 'SELECT id,nombre FROM resultados_solicitud WHERE activo=1 AND codigo IN (%s)';

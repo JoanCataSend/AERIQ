@@ -57,7 +57,7 @@ function aeriq_notice_contacts(array $a,?int $only=null): array {
  */
 function aeriq_notice_own(array $a,int $id,bool $lock=false): array {
     $n=aeriq_one('SELECT * FROM avisos WHERE id=? AND organizacion_id=? AND (creado_por=? OR destinatario_id=?)'.($lock?' FOR UPDATE':''),[$id,aeriq_org($a),(int)$a['usuario_id'],(int)$a['usuario_id']]);
-    if (!$n) throw new AeriqError('Aviso no encontrado.','not_found');
+    if (!$n) throw new AeriqError('Conversación no encontrada.','not_found');
     return $n;
 }
 
@@ -131,7 +131,7 @@ function aeriq_notice_create(array $a,array $d): array {
     $to=aeriq_int($d['to']??null);
     $subject=aeriq_notice_text($d,'subject',160,'Escribe el asunto (máximo 160 caracteres).');
     $text=aeriq_notice_text($d,'message',AERIQ_AVISO_MAX,'Escribe el mensaje (máximo '.AERIQ_AVISO_MAX.' caracteres).');
-    if (!aeriq_notice_contacts($a,$to)) throw new AeriqError('No puedes enviar avisos a esa persona.','forbidden','to');
+    if (!aeriq_notice_contacts($a,$to)) throw new AeriqError('No puedes enviar mensajes a esa persona.','forbidden','to');
     $db=conexionBD();$db->begin_transaction();
     try {
         aeriq_sql("INSERT INTO avisos(organizacion_id,creado_por,destinatario_id,asunto,estado_id,creado_en,actualizado_en,visto_creador_en) VALUES(?,?,?,?,(SELECT id FROM estados_aviso WHERE codigo='abierto'),UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))",[aeriq_org($a),(int)$a['usuario_id'],$to,$subject]);
@@ -139,7 +139,7 @@ function aeriq_notice_create(array $a,array $d): array {
         aeriq_sql('INSERT INTO aviso_mensajes(aviso_id,autor_id,texto,creado_en) VALUES(?,?,?,UTC_TIMESTAMP(3))',[$id,(int)$a['usuario_id'],$text]);
         $db->commit();
     } catch (Throwable $e) {$db->rollback();throw $e;}
-    return ['ok'=>true,'id'=>$id,'message'=>'Aviso enviado.'];
+    return ['ok'=>true,'id'=>$id,'message'=>'Mensaje enviado.'];
 }
 
 /**
@@ -166,7 +166,7 @@ function aeriq_notice_reply(array $a,array $d): array {
 function aeriq_notice_close(array $a,array $d): array {
     $id=aeriq_int($d['id']??null);aeriq_notice_own($a,$id);
     aeriq_sql("UPDATE avisos SET estado_id=(SELECT id FROM estados_aviso WHERE codigo='cerrado'),actualizado_en=UTC_TIMESTAMP(3) WHERE id=?",[$id]);
-    return ['ok'=>true,'id'=>$id,'message'=>'Aviso cerrado. Si respondes, se vuelve a abrir.'];
+    return ['ok'=>true,'id'=>$id,'message'=>'Conversación cerrada. Si respondes, se vuelve a abrir.'];
 }
 
 /**
@@ -174,7 +174,7 @@ function aeriq_notice_close(array $a,array $d): array {
  * Descripción: Procesa aeriq notice route y devuelve el resultado correspondiente.
  */
 function aeriq_notice_route(array $a,string $method,string $action): array {
-    if (!aeriq_org($a)) throw new AeriqError('Los avisos son para cuentas de una organización.','forbidden');
+    if (!aeriq_org($a)) throw new AeriqError('Los mensajes son para cuentas de una organización.','forbidden');
     if ($method==='GET' && $action==='notices') return aeriq_notices($a);
     if ($method==='GET' && $action==='notice-unread') return ['unread'=>aeriq_notices_unread($a)];
     if ($method==='GET' && $action==='notice') return aeriq_notice($a,aeriq_int($_GET['id']??null));

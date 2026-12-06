@@ -17,6 +17,10 @@ try {
     if ($action==='request-status' && $method==='POST') {
         $c=aeriq_portal_access($u,$action,$method);auth_responder(200,aeriq_request_status($c,aeriq_json_body()));
     }
+    if ($action==='request-reply' && $method==='POST') {
+        $c=aeriq_portal_access($u,$action,$method);auth_responder(200,aeriq_request_reply($c,aeriq_json_body()));
+    }
+    if ($action==='request-pending' && $method==='GET') {aeriq_portal_access($u,$action,$method);auth_responder(200,aeriq_request_pending());}
     if ($action==='request-reopen' && $method==='POST') {
         $c=aeriq_portal_access($u,$action,$method);auth_responder(200,aeriq_request_reopen($c,aeriq_json_body()));
     }

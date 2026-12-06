@@ -737,6 +737,11 @@ const reqPill=r=>{const p=el('span',r.estado_nombre);p.className='pill '+(REQ_PI
  * Diseño lógico: commercial() --> Text
  * Descripción: Procesa commercial y devuelve el resultado correspondiente.
  */
+// Contador rojo del menú «Solicitudes», como el de «Mensajes»: solicitudes pendientes (nadie las ha mirado).
+function requestsBadge(n){const b=document.getElementById('requests-badge');if(!b)return;b.hidden=!n;b.textContent=n;b.setAttribute('aria-label',`${n} ${n===1?'solicitud pendiente':'solicitudes pendientes'}`);}
+// Cada minuto se mira si ha llegado alguna; si cambia el número se recarga la bandeja.
+function watchRequests(){setInterval(async()=>{if(document.hidden)return;try{const {pending}=await Aeriq.portal('request-pending');
+  if(pending!==req.list.filter(r=>r.estado==='pendiente').length)await commercial();}catch{}},60000);}
 async function commercial(){
   const {requests,states=[]}=await Aeriq.consultar_panel('solicitudes');req.list=requests;req.states=states;
   renderRequests();
@@ -759,6 +764,7 @@ function renderRequests(){
    * Descripción: Describe la operación realizada y su resultado.
    */
   const pending=document.getElementById('sum-requests');if(pending)pending.textContent=req.list.filter(r=>r.estado==='pendiente').length;
+  requestsBadge(req.list.filter(r=>r.estado==='pendiente').length);
   const tabs=document.querySelector('#requests-filter'),host=document.querySelector('#requests-list');if(!host)return;
   tabs.replaceChildren();
   for(const s of [...req.states,{codigo:'',nombre:'Todas'}]){
@@ -795,7 +801,7 @@ async function setRequestState(r,code,reopen=false){
     const name=res.estado_nombre||req.states.find(s=>s.codigo===code)?.nombre||code;
     Object.assign(r,{estado:res.estado||code,estado_nombre:name});
     if(res.changed!==false)(r.historial||=[]).push({estado_nombre:name,reapertura:reopen,cambiado_en:new Date().toISOString().slice(0,19).replace('T',' '),usuario:[me.name,me.last].filter(Boolean).join(' ')});
-    req.keep.add(r.id);req.note=(res.message||`Guardado ✓ · ahora está en «${name}»`);req.noteTone=res.mailed===false?'warn':'ok';}
+    req.keep.add(r.id);req.note=res.mailed===false?res.message:'';req.noteTone='warn';}
   catch(e){req.note='';aeriqStatus(portalFeedback,e.message,'error');}
   renderRequests();
 }
@@ -809,7 +815,7 @@ function renderRequestDetail(r){
   // Cabecera: quién, cuándo y responder.
   const head=el('header');head.className='request-detail-head';
   const who=el('div');const h=el('h3',r.entidad);h.append(' ',reqPill(r));who.append(h,el('small',`Solicitud #${r.id} · recibida el ${when(r.recibida_en,true)}`));
-  head.append(who,replyMenu(r));host.append(head);
+  head.append(who);host.append(head);
   // Pasos del estado: el actual marcado; solo se puede pulsar un paso posterior (no se retrocede). Botón principal = siguiente paso.
   const steps=el('ol');steps.className='request-steps';steps.setAttribute('aria-label','Estado de la solicitud');
   /**
@@ -832,6 +838,7 @@ function renderRequestDetail(r){
   if(!next||Number(req.states[at]?.final)){const o=el('button','Reabrir');o.type='button';o.className='btn btn-outline';o.title='Vuelve a «En revisión» y queda en el historial';o.onclick=()=>{o.disabled=true;setRequestState(r,'en_revision',true);};actions.append(o);}
   const note=el('small');note.className='request-saved';note.setAttribute('role','status');aeriqStatus(note,req.note,req.noteTone||'ok');actions.append(note);
   host.append(actions,el('p',REQ_HELP[r.estado]||''));host.lastChild.className='note';
+  host.append(replyBox(r));
   // Ficha: etiqueta a la izquierda, dato a la derecha.
   const info=el('dl');info.className='request-sheet';
   /**
@@ -847,39 +854,39 @@ function renderRequestDetail(r){
   if(r.resultados?.length)add('Resultados',r.resultados.join(', '));
   if(r.duracion||r.superficie!=null||r.inicio_deseado)add('Estudio',`${r.superficie!=null?r.superficie+' m²':'Superficie por estimar'} · ${r.duracion||'Duración sin indicar'} · Inicio ${r.inicio_deseado?r.inicio_deseado.slice(0,7):'sin indicar'}`);
   const needs=el('p',r.necesidades);needs.className='request-needs';add('Necesita',needs);
+  if(r.respuestas?.length){const list=el('ol');list.className='request-replies';list.setAttribute('aria-label',`Respuestas enviadas en la solicitud ${r.id}`);
+    for(const x of r.respuestas){const li=el('li');const meta=el('small',[when(x.enviada_en,true),x.usuario,x.correo_enviado?'enviada por correo':'⚠ no se pudo enviar el correo'].filter(Boolean).join(' · '));const p=el('p',x.mensaje);li.append(meta,p);list.append(li);}
+    add('Respuestas',list);}
   if(r.historial?.length){const log=el('ol');log.className='request-history';log.setAttribute('aria-label',`Historial de la solicitud ${r.id}`);r.historial.forEach((x,i)=>log.append(el('li',[x.reapertura?`Reabierta → ${x.estado_nombre}`:x.estado_nombre,when(x.cambiado_en,true),x.usuario||(i?'':'Formulario público')].filter(Boolean).join(' · '))));add('Historial',log);}
   host.append(info);
 }
-// Responder: el enlace mailto no hace nada si el ordenador no tiene app de correo, así que se ofrecen Gmail, Outlook y copiar.
+// Responder desde el panel: el servidor guarda la respuesta, la envía por correo con el estilo de AERIQ y, si estaba
+// pendiente o en revisión, la pasa a «Respondida». Lo que conteste el solicitante llega al buzón de Código Norte.
 /**
- * Diseño lógico: r: Text --> replyMenu() --> Text
- * Descripción: Procesa reply menu y devuelve el resultado correspondiente.
+ * Diseño lógico: r: Solicitud --> replyBox() --> Nodo
+ * Descripción: caja para escribir y enviar la respuesta al solicitante sin salir de la página.
  */
-function replyMenu(r){
-  const subject=`AERIQ · Tu solicitud #${r.id}`,body=`Hola ${r.contacto},\n\n`,enc=encodeURIComponent;
-  const menu=el('details');menu.className='reply-menu';const sum=el('summary','Responder');sum.className='btn btn-outline';menu.append(sum);
-  const list=el('div');list.className='reply-list';
-  /**
-   * Diseño lógico: text: Text, href: Text --> go() --> Text
-   * Descripción: Procesa go y devuelve el resultado correspondiente.
-   */
-  const go=(text,href)=>{const a=link(href,text);a.target='_blank';a.rel='noopener';a.onclick=()=>{menu.open=false;};list.append(a);};
-  go('Abrir en Gmail',`https://mail.google.com/mail/?view=cm&fs=1&to=${enc(r.email)}&su=${enc(subject)}&body=${enc(body)}`);
-  go('Abrir en Outlook',`https://outlook.office.com/mail/deeplink/compose?to=${enc(r.email)}&subject=${enc(subject)}&body=${enc(body)}`);
-  /**
-   * Diseño lógico: (`mailto:${r.email}?subject=${enc(subject)}&body=${enc(body)}`,'App de correo del ordenador') → app() → resultado de la operación; según doc/frontend_business_logic_design.md.
-   * Descripción: Describe la operación realizada y su resultado.
-   */
-  const app=link(`mailto:${r.email}?subject=${enc(subject)}&body=${enc(body)}`,'App de correo del ordenador');app.onclick=()=>{menu.open=false;};list.append(app);
-  /**
-   * Diseño lógico: ('button','Copiar correo') → copy() → Promise; según doc/frontend_business_logic_design.md.
-   * Descripción: Describe la operación realizada y su resultado.
-   */
-  const copy=el('button','Copiar correo');copy.type='button';copy.onclick=async()=>{try{await navigator.clipboard.writeText(r.email);copy.textContent='Copiado ✓';}catch{copy.textContent=r.email;}setTimeout(()=>{copy.textContent='Copiar correo';menu.open=false;},1200);};
-  list.append(copy);menu.append(list);return menu;
+function replyBox(r){
+  const box=el('form');box.className='request-reply';box.noValidate=true;
+  const closed=Boolean(Number(req.states.find(s=>s.codigo===r.estado)?.final));
+  const label=el('label',`Responder a ${r.contacto}`);const area=el('textarea');area.name='message';area.rows=4;area.maxLength=6000;area.required=true;
+  area.placeholder=closed?'Reabre la solicitud para responder.':'Escribe tu respuesta. Le llegará por correo a '+r.email+'.';area.disabled=closed;label.append(area);
+  const foot=el('div');foot.className='request-reply-foot';
+  const hint=el('small',closed?'':(['pendiente','en_revision'].includes(r.estado)?'Al enviarla, la solicitud pasará a «Respondida».':'Se enviará por correo y quedará guardada en la ficha.'));
+  const send=el('button','Enviar respuesta');send.type='submit';send.className='btn btn-primary';send.disabled=closed;
+  const out=el('small');out.className='request-saved';out.setAttribute('role','status');
+  foot.append(hint,out,send);box.append(label,foot);
+  box.onsubmit=async e=>{e.preventDefault();const text=area.value.trim();if(!text){aeriqStatus(out,'Escribe la respuesta antes de enviarla.','warn');area.focus();return;}
+    send.disabled=true;aeriqStatus(out,'Enviando…','ok');
+    try{const res=await Aeriq.portal('request-reply',{id:r.id,message:text});
+      const me2=[me.name,me.last].filter(Boolean).join(' '),now=new Date().toISOString().slice(0,19).replace('T',' ');
+      (r.respuestas||=[]).push({mensaje:text,enviada_en:now,correo_enviado:res.mailed!==false,usuario:me2});
+      if(res.estado&&res.estado!==r.estado){(r.historial||=[]).push({estado_nombre:res.estado_nombre,cambiado_en:now,usuario:me2});Object.assign(r,{estado:res.estado,estado_nombre:res.estado_nombre});}
+      req.keep.add(r.id);req.note=res.mailed===false?res.message:'';req.noteTone='warn';renderRequests();}
+    catch(err){aeriqStatus(out,err.message,'error');send.disabled=false;}};
+  return box;
 }
 document.querySelector('#requests-search')?.addEventListener('input',e=>{req.q=e.target.value;req.keep.clear();renderRequests();});
-document.addEventListener('click',e=>{for(const m of document.querySelectorAll('.reply-menu[open]'))if(!m.contains(e.target))m.open=false;});
 (async()=>{try{
   const {user}=await AeriqAuth.session();if(!user){location.href='login.html';return;}if(user.mustChangePassword){location.href='cambiar-clave.html';return;}
   me=user;document.querySelector('#portal-title').textContent=user.organization||'Código Norte';
@@ -890,7 +897,7 @@ document.addEventListener('click',e=>{for(const m of document.querySelectorAll('
   for(const n of document.querySelectorAll('[data-perm]:not([data-view])'))n.hidden=!allowed(n);
   // El operador ve «Mi campaña» (de consulta) y «Avisos»: el resto de enlaces se ocultan por sus permisos.
   if(operator){await myCampaign();}
-  else {await refresh();if(can(user,'solicitudes.gestionar'))await commercial();
+  else {await refresh();if(can(user,'solicitudes.gestionar')){await commercial();watchRequests();}
   // La flota (sección «Dispositivos sensor») se carga aparte; al guardar un AERIQ se refrescan los contadores.
   if(typeof initFleet==='function'&&can(user,'equipo.gestionar')){void initFleet();addEventListener('aeriq:fleet-changed',()=>void refresh());}}
   aeriqStatus(portalFeedback,'Sesión autorizada · '+(user.roleName||user.role));

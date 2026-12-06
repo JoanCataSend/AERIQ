@@ -1167,3 +1167,15 @@ th[aria-sort="ascending"] .sort-button,th[aria-sort="descending"] .sort-button{c
 @media (max-width:560px){.facts{grid-template-columns:1fr}}
 .social-signin:disabled{opacity:.45;cursor:not-allowed}
 .social-note{margin:-2px 0 4px;font-size:13px;color:var(--ink-3);text-align:center}
+/* Solicitudes · responder desde el panel */
+.request-reply{display:grid;gap:10px;margin-top:18px;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--alt)}
+.request-reply label{display:grid;gap:8px;font-weight:600;color:var(--ink)}
+.request-reply textarea{width:100%;min-height:110px;padding:12px 14px;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);font:inherit;resize:vertical}
+.request-reply textarea:disabled{opacity:.6}
+.request-reply-foot{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.request-reply-foot small{color:var(--ink-3)}
+.request-reply-foot .btn{margin-left:auto}
+.request-replies{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.request-replies li{padding:10px 14px;border-left:3px solid var(--brand);border-radius:0 12px 12px 0;background:var(--alt)}
+.request-replies small{display:block;color:var(--ink-3);font-size:12.5px}
+.request-replies p{margin:4px 0 0;white-space:pre-line}

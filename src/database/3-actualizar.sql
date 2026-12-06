@@ -19,6 +19,7 @@
 --     descarte en las mediciones (las descartadas se guardan como no válidas).
 --   · HU36: tablas de avisos entre personas (estados_aviso, avisos,
 --     aviso_mensajes).
+--   · Respuestas a solicitudes desde el panel (solicitud_respuestas).
 --   · Solicitudes: catálogo de resultados o informes pedidos
 --     (resultados_solicitud, solicitud_resultados) y vista_solicitudes.
 -- Se importa en phpMyAdmin con la base seleccionada. Se puede repetir.
@@ -136,6 +137,20 @@ CREATE OR REPLACE VIEW vista_solicitudes AS
  FROM solicitudes s JOIN servicios sv ON sv.id=s.servicio_id
  LEFT JOIN tipos_organizacion t ON t.id=s.tipo_organizacion_id
  JOIN estados_solicitud e ON e.id=s.estado_id;
+
+-- ------------------------------------------------------------ Respuestas a solicitudes desde el panel
+-- Respuestas que el admin principal escribe al solicitante desde el panel; cada una sale por correo.
+CREATE TABLE IF NOT EXISTS solicitud_respuestas (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ solicitud_id BIGINT UNSIGNED NOT NULL,
+ usuario_id BIGINT UNSIGNED NULL,
+ mensaje TEXT NOT NULL,
+ enviada_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ correo_enviado BOOLEAN NOT NULL DEFAULT FALSE,
+ FOREIGN KEY (solicitud_id) REFERENCES solicitudes(id) ON DELETE CASCADE,
+ FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE SET NULL,
+ INDEX (solicitud_id,enviada_en)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 SELECT 'Base actualizada' AS resultado,
  (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE') AS tablas;

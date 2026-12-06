@@ -130,7 +130,7 @@ async function page(name,search=''){
    * Descripción: Describe la operación realizada y su resultado.
    */
   const navShown=[...p.document.querySelectorAll('.workspace-nav a')].filter(a=>!a.hidden).map(a=>a.firstChild.textContent.trim());
-  assert.deepEqual(navShown,['Resumen','Campañas','Admins de campaña','sensor por campaña','Solicitudes','Avisos']);
+  assert.deepEqual(navShown,['Resumen','Campañas','Admins de campaña','sensor por campaña','Solicitudes','Mensajes']);
   assert.equal(p.document.querySelector('#notices-badge').textContent,'1');assert(!p.document.querySelector('#notices-badge').hidden);
   // Avisos (HU36): bandeja con filtro, punto en los nuevos, conversación, respuesta y aviso nuevo con destinatario del servidor.
   p.document.querySelector('[data-workspace-view="notices"]').click();await wait();assert(!p.document.querySelector('#notices-panel').hidden);
@@ -140,7 +140,7 @@ async function page(name,search=''){
   assert(detail.textContent.includes('El sensor no carga.'));assert.equal(p.document.querySelector('#notices-badge').hidden,true,'abrirlo lo marca como visto');
   detail.querySelector('textarea').value='Te mando otro cable.';detail.querySelector('form').dispatchEvent(new p.w.Event('submit',{cancelable:true}));await wait();
   assert.deepEqual(p.calls.find(c=>c.action==='notice-reply').body,{id:5,message:'Te mando otro cable.'});
-  [...detail.querySelectorAll('button')].find(b=>b.textContent==='Cerrar aviso').click();await wait();assert.deepEqual(p.calls.find(c=>c.action==='notice-close').body,{id:5});
+  [...detail.querySelectorAll('button')].find(b=>b.textContent==='Cerrar conversación').click();await wait();assert.deepEqual(p.calls.find(c=>c.action==='notice-close').body,{id:5});
   p.document.querySelector('#notice-new').click();const nf=p.document.querySelector('#notice-form');assert.deepEqual([...nf.elements.to.options].map(o=>o.value),['','2']);
   nf.elements.to.value='2';nf.elements.subject.value='Recogida';nf.elements.message.value='Pasa por el laboratorio.';nf.dispatchEvent(new p.w.Event('submit',{cancelable:true}));await wait();
   assert.deepEqual(p.calls.find(c=>c.action==='notice-create').body,{to:2,subject:'Recogida',message:'Pasa por el laboratorio.'});assert(!p.document.querySelector('#notice-modal').open);p.document.querySelector('[data-workspace-view="workers"]').click();}
@@ -168,11 +168,12 @@ async function page(name,search=''){
   {const d=p.document,rows=()=>d.querySelectorAll('#requests-list .inbox-row');d.querySelector('[data-workspace-view="requests"]').click();
   assert.deepEqual([...d.querySelectorAll('#requests-filter button')].map(b=>b.textContent),['Pendiente 1','Cerrada 1','Todas 2']);
   assert.equal(rows().length,1);assert(d.querySelector('#request-detail').textContent.includes('Ayto. Prueba'));assert(!d.querySelector('#request-detail').textContent.includes('UTC'));
-  /**
-   * Diseño lógico: ('#request-detail .reply-list a') → replies() → resultado de la operación; según scripts/README.md.
-   * Descripción: Describe la operación realizada y su resultado.
-   */
-  const replies=[...d.querySelectorAll('#request-detail .reply-list a')].map(a=>a.href);assert(replies[0].startsWith('https://mail.google.com/'));assert(replies.some(h=>h.startsWith('mailto:ana@x.es?subject=')));
+  // Se responde desde la página (sin enlaces a Gmail/Outlook) y el menú muestra las pendientes en rojo.
+  assert(!d.querySelector('#request-detail .reply-menu'));assert.equal(d.querySelector('#requests-badge').textContent,'1');assert(!d.querySelector('#requests-badge').hidden);
+  {const box=d.querySelector('#request-detail .request-reply'),area=box.querySelector('textarea');area.value='Te proponemos 2 sensores.';
+  box.dispatchEvent(new p.w.Event('submit',{cancelable:true,bubbles:true}));await new Promise(r=>setTimeout(r,20));
+  assert.deepEqual(p.calls.filter(c=>c.action==='request-reply').map(c=>c.body),[{id:7,message:'Te proponemos 2 sensores.'}]);
+  assert(d.querySelector('#request-detail .request-replies').textContent.includes('Te proponemos 2 sensores.'));}
   d.querySelectorAll('#requests-filter button')[2].click();assert.equal(rows().length,2);
   const q=d.querySelector('#requests-search');q.value='#8';q.dispatchEvent(new p.w.Event('input'));assert.equal(rows().length,1);assert(d.querySelector('#request-detail').textContent.includes('Colegio'));
   q.value='colegio';q.dispatchEvent(new p.w.Event('input'));assert.equal(rows().length,1);
@@ -180,7 +181,7 @@ async function page(name,search=''){
   // «Cerrar solicitud» guarda, la solicitud sigue seleccionada en la lista y el contador baja.
   d.querySelector('#request-detail .btn-primary').click();await new Promise(r=>setTimeout(r,20));
   assert.deepEqual(p.calls.filter(c=>c.action==='request-status').map(c=>c.body),[{id:7,status:'cerrada'}]);
-  assert.equal(rows().length,1);assert(d.querySelector('#request-detail .request-saved').textContent.includes('Cerrada'));
+  assert.equal(rows().length,1);assert.equal(d.querySelector('#request-detail h3 .pill').textContent,'Cerrada');assert.equal(d.querySelector('#request-detail .request-saved').textContent,'');assert(d.querySelector('#requests-badge').hidden);
   assert.equal(d.querySelector('#requests-filter button').textContent,'Pendiente 0');
   // Una solicitud no vuelve atrás (T38): los pasos anteriores no se pueden pulsar y «Reabrir» usa su propia acción.
   assert([...d.querySelectorAll('#request-detail .request-steps button')].every(b=>b.disabled));
@@ -299,7 +300,7 @@ async function page(name,search=''){
   }
   // Operador: «Mi campaña» de solo consulta (su campaña, su sensor y sus últimas lecturas) y «Avisos» con su admin.
   user.permissions=['mapa.organizacion','mediciones.registrar'];p=await page('portal.html');
-  assert(!p.document.querySelector('.workspace-nav').hidden);assert.deepEqual([...p.document.querySelectorAll('.workspace-nav a')].filter(a=>!a.hidden).map(a=>a.firstChild.textContent.trim()),['Mi campaña','Avisos']);assert(!p.document.querySelector('#operator-campaign').hidden);assert(p.document.querySelector('[data-view="campaign"][data-perm="equipo.gestionar"]').hidden);
+  assert(!p.document.querySelector('.workspace-nav').hidden);assert.deepEqual([...p.document.querySelectorAll('.workspace-nav a')].filter(a=>!a.hidden).map(a=>a.firstChild.textContent.trim()),['Mi campaña','Mensajes']);assert(!p.document.querySelector('#operator-campaign').hidden);assert(p.document.querySelector('[data-view="campaign"][data-perm="equipo.gestionar"]').hidden);
   assert.equal(p.document.querySelector('#op-campaign-name').textContent,'Campaña de prueba');assert.equal(p.document.querySelector('#op-sensor').textContent,'sensor original');assert(p.document.querySelector('#op-battery').textContent.startsWith('Batería: 57 % · media'));assert.equal(p.document.querySelector('#op-level-mid').textContent,'60 – 100 ppb');assert(p.document.querySelector('#op-admins a').href.startsWith('mailto:marta@'));
   assert(p.document.querySelector('#op-readings').textContent.includes('42 ppb'));assert(!p.document.querySelector('#operator-campaign form,#operator-campaign button'));
   assert(!p.calls.some(c=>c.action==='dashboard'));assert.deepEqual(p.errors,[]);p.close();user.permissions=[...ADMIN];
