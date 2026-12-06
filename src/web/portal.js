@@ -59,6 +59,13 @@ function table(host,headers,rows,action){
   for(const row of rows){const tr=el('tr');for(const v of row.cells)tr.append(el('td',v));if(action){const td=el('td'),b=el('button','Editar');b.className='text-link';b.onclick=()=>action(row.source);td.append(b);tr.append(td);}t.append(tr);}
   if(!rows.length)host.append(el('p','No hay registros.'));else host.append(t);
 }
+function reportTable(host,title,headers,rows,options={}){
+  const details=el('details');details.className='report-table-disclosure';
+  if(options.open)details.open=true;
+  const summary=el('summary'),label=el('span',title),count=el('small',`${rows.length} ${rows.length===1?'fila':'filas'}`);
+  summary.append(label,count);details.append(summary);
+  const wrap=el('div');wrap.className='table-scroll';table(wrap,headers,rows);details.append(wrap);host.append(details);return details;
+}
 /**
  * Diseño lógico: id: Text, rows: Text, label: Text --> options() --> Text
  * Descripción: Procesa options y devuelve el resultado correspondiente.
@@ -304,13 +311,14 @@ const originOf=r=>Number(r.simulado)?'Simulado':'Real';
  */
 function drawChart(canvas,series,limits,opts={}){
   const ctx=canvas.getContext?.('2d');if(!ctx||!series.length)return;
-  const unit=opts.unit||'',group=opts.group||'day',peaks=opts.peaks||[];
+  const unit=opts.unit||'',group=opts.group||'day',peaks=opts.peaks||[],lines=opts.lines?.length?opts.lines:[{name:'Mediciones',series,color:'#0e6b5e',peaks}];
   const W=canvas.width,H=canvas.height,L=64,R=18,T=22,B=42;
   /**
    * Diseño lógico: (s=>[s.mean,s.max]) → values() → resultado de la operación; según doc/frontend_business_logic_design.md.
    * Descripción: Describe la operación realizada y su resultado.
    */
-  const values=series.flatMap(s=>[s.mean,s.max]);if(limits)values.push(limits.medium,limits.high);for(const p of peaks)values.push(p.valor);
+  const plotted=lines.flatMap(line=>line.series),allPeaks=lines.flatMap(line=>line.peaks||[]);
+  const values=plotted.flatMap(s=>[s.mean,s.max]);if(limits)values.push(limits.medium,limits.high);for(const p of allPeaks)values.push(p.valor);
   const min=Math.min(0,...values),top=Math.max(min+1,...values),max=top+(top-min)*.12;
   /**
    * Diseño lógico: (String(d).length<=10?d+'T00:00:00Z':String(d).replace(' ','T')+'Z') → time() → resultado de la operación; según doc/frontend_business_logic_design.md.
@@ -321,7 +329,7 @@ function drawChart(canvas,series,limits,opts={}){
    * Diseño lógico: (series[0].date) → t0() → resultado de la operación; según doc/frontend_business_logic_design.md.
    * Descripción: Describe la operación realizada y su resultado.
    */
-  const t0=time(series[0].date),t1=Math.max(time(series.at(-1).date),...peaks.map(p=>time(p.capturada_en)));
+  const t0=Math.min(...plotted.map(s=>time(s.date))),t1=Math.max(...plotted.map(s=>time(s.date)),...allPeaks.map(p=>time(p.capturada_en)));
   /**
    * Diseño lógico: (t1>t0?(t-t0)
    * Descripción: Describe la operación realizada y su resultado.
@@ -346,21 +354,51 @@ function drawChart(canvas,series,limits,opts={}){
    */
   const label=t=>{const d=new Date(t);const day=`${d.getDate()} ${['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][d.getMonth()]}`;
     return group==='hour'?(sameDay?`${pad(d.getHours())}:${pad(d.getMinutes())}`:`${day} ${pad(d.getHours())}:00`):day;};
-  const ticks=t1>t0?Math.min(6,series.length):1;ctx.textBaseline='top';
+  const ticks=t1>t0?Math.min(6,plotted.length):1;ctx.textBaseline='top';
   for(let i=0;i<ticks;i++){const t=ticks===1?t0:t0+(t1-t0)*i/(ticks-1);ctx.textAlign=i===0&&ticks>1?'left':i===ticks-1&&ticks>1?'right':'center';ctx.fillText(label(t),x(t),H-B+8);}
   ctx.textAlign='center';ctx.font='bold 12px sans-serif';ctx.fillText(group==='hour'?'Hora local':group==='week'?'Semana':'Día',(L+W-R)/2,H-16);ctx.font='12px sans-serif';
   if(limits)for(const [v,color,text] of [[limits.medium,'#b26a00','Umbral medio'],[limits.high,'#b3261e','Umbral alto']]){
     ctx.strokeStyle=color;ctx.fillStyle=color;ctx.setLineDash([6,4]);ctx.beginPath();ctx.moveTo(L,y(v));ctx.lineTo(W-R,y(v));ctx.stroke();ctx.setLineDash([]);
     ctx.textAlign='right';ctx.textBaseline='bottom';ctx.fillText(`${text} · ${v} ${unit}`,W-R,y(v)-2);
   }
-  ctx.strokeStyle='#0e6b5e';ctx.lineWidth=3;ctx.lineJoin='round';ctx.beginPath();series.forEach((s,i)=>i?ctx.lineTo(x(time(s.date)),y(s.mean)):ctx.moveTo(x(time(s.date)),y(s.mean)));ctx.stroke();
-  for(const s of series){const over=limits&&s.max>=limits.medium,r=over?4:3;ctx.fillStyle=over?'#b3261e':'#0e6b5e';ctx.beginPath();ctx.arc(x(time(s.date)),y(s.mean),r,0,Math.PI*2);ctx.fill();}
+  for(const line of lines){
+    if(!line.series.length)continue;
+    const gapLimit=group==='hour'?90*60000:group==='week'?10*86400000:36*3600000;
+    ctx.strokeStyle=line.color;ctx.lineWidth=3;ctx.lineJoin='round';ctx.beginPath();
+    line.series.forEach((s,i)=>{
+      const current=time(s.date),previous=i?time(line.series[i-1].date):NaN;
+      if(!i||current-previous>gapLimit)ctx.moveTo(x(current),y(s.mean));else ctx.lineTo(x(current),y(s.mean));
+    });ctx.stroke();
+    for(const s of line.series){
+      const over=limits&&s.max>=limits.medium,px=x(time(s.date)),py=y(s.mean);
+      ctx.fillStyle=line.color;ctx.beginPath();ctx.arc(px,py,over?4:3,0,Math.PI*2);ctx.fill();
+      if(over){ctx.strokeStyle='#b3261e';ctx.lineWidth=2;ctx.beginPath();ctx.arc(px,py,6,0,Math.PI*2);ctx.stroke();}
+    }
+  }
   // Picos: triángulo en la hora exacta y con el valor de la lectura más alta del tramo.
-  for(const p of peaks){
+  for(const p of allPeaks){
     const px=x(time(p.capturada_en)),py=y(p.valor),color=p.nivel==='alto'?'#b3261e':'#b26a00';
     ctx.fillStyle=color;ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(px,py-9);ctx.lineTo(px-7,py+4);ctx.lineTo(px+7,py+4);ctx.closePath();ctx.fill();ctx.stroke();
     ctx.textAlign='center';ctx.textBaseline='bottom';ctx.font='bold 12px sans-serif';ctx.fillText(`${p.valor}`,px,py-11);ctx.font='12px sans-serif';
   }
+}
+function chartLegend(limits,peaks,lines=[]){
+  const legend=el('div');legend.className='report-chart-legend';legend.setAttribute('aria-label','Leyenda de la gráfica');
+  const entries=[];
+  if(lines.length>1)for(const line of lines)entries.push(['series',line.name,line.color]);
+  if(limits){
+    entries.push(['line medium','Umbral moderado · '+limits.medium+' ppb']);
+    entries.push(['line high','Umbral alto · '+limits.high+' ppb']);
+  }
+  entries.push(['dot','Punto con borde rojo: periodo con superación']);
+  if(peaks.length)entries.push(['triangle','Pico · valor máximo del episodio']);
+  for(const [kind,label,color] of entries){
+    const item=el('span');item.className='report-chart-legend-item';
+    const mark=el('i');mark.className='report-chart-mark '+kind;mark.setAttribute('aria-hidden','true');
+    if(color)mark.style.setProperty('--legend-color',color);
+    item.append(mark,el('span',label));legend.append(item);
+  }
+  return legend;
 }
 // Aviso de picos (T40): solo aparece si los hay; dice la hora y el valor de cada uno.
 /**
@@ -375,14 +413,21 @@ function peakAlert(peaks){
    */
   const box=el('div');box.className='report-peaks'+(peaks.some(p=>p.nivel==='alto')?' is-high':'');box.setAttribute('role','alert');
   const n=peaks.length;box.append(el('strong',`${n} ${n===1?'pico de ozono':'picos de ozono'} en el periodo`));
-  // Los más altos primero; con muchos, se enseñan 8 y el resto está en la tabla de superaciones.
+  // Resumen compacto: prioriza los valores más altos; la tabla conserva el detalle completo.
   /**
    * Diseño lógico: ((a,b)=>b.valor-a.valor) → top() → resultado de la operación; según doc/frontend_business_logic_design.md.
    * Descripción: Describe la operación realizada y su resultado.
    */
-  const top=[...peaks].sort((a,b)=>b.valor-a.valor).slice(0,8);
-  const list=el('ul');for(const p of top)list.append(el('li',`${AeriqDomain.when(p.capturada_en)} · ${p.valor} ${p.unidad} · nivel ${p.nivel}${p.dispositivo?' · '+p.dispositivo:''}${p.lecturas>1?` (${p.lecturas} lecturas seguidas sobre el umbral)`:''}`));
-  box.append(list);if(peaks.length>top.length)box.append(el('small',`Y ${peaks.length-top.length} picos más: están en la tabla de superaciones.`));return box;
+  const top=[...peaks].sort((a,b)=>b.valor-a.valor).slice(0,4);
+  const list=el('ul');list.className='report-peaks-list';
+  for(const p of top){
+    const item=el('li');item.className='report-peak-item';
+    item.append(el('time',AeriqDomain.when(p.capturada_en)),el('strong',`${p.valor} ${p.unidad}`),el('span',p.nivel));
+    list.append(item);
+  }
+  box.append(list);
+  if(peaks.length>top.length)box.append(el('small',`+ ${peaks.length-top.length} más · consulta la tabla de superaciones`));
+  return box;
 }
 // Veredicto por franjas horarias (T41): cuatro fichas de color y un texto que destaca las buenas y las malas.
 /**
@@ -444,8 +489,7 @@ function discardedBlock(rows){
   if(!rows?.length)return null;
   const box=el('section');box.className='report-block report-discarded';
   box.append(el('h3',`Mediciones descartadas · ${rows.length}`),el('p','Se guardan como no válidas para dejar constancia. No salen en el mapa, en este informe, en el historial ni en el CSV.'));
-  const wrap=el('div');wrap.className='table-scroll';box.append(wrap);
-  table(wrap,['Fecha','sensor','Valor','Motivo','Origen'],rows.map(r=>({cells:[AeriqDomain.when(r.capturada_en,{seconds:true}),r.dispositivo,`${r.valor} ${r.unidad}`,discardReason(r),originOf(r)]})));
+  reportTable(box,'Ver mediciones descartadas',['Fecha','sensor','Valor','Motivo','Origen'],rows.map(r=>({cells:[AeriqDomain.when(r.capturada_en,{seconds:true}),r.dispositivo,`${r.valor} ${r.unidad}`,discardReason(r),originOf(r)]})));
   return box;
 }
 /**
@@ -454,34 +498,52 @@ function discardedBlock(rows){
  */
 function renderReport(rows,group,info,discarded=[]){
   const host=document.querySelector('#report-results');host.replaceChildren();
-  if(group==='auto'||!group)group=AeriqDomain.autoGroup(rows);
+  const autoGrouping=group==='auto'||!group;
+  if(autoGrouping)group=AeriqDomain.autoGroup(rows);
   if(info)info.group={hour:'Horas',day:'Días',week:'Semanas'}[group];
   lastReport={info,count:rows.length,generated:new Date().toISOString().slice(0,16).replace('T',' '),sets:[]};
-  const sets=new Map();for(const r of rows){const key=`${originOf(r)} · ${r.unidad}`;if(!sets.has(key))sets.set(key,[]);sets.get(key).push(r);}
-  for(const [name,set] of sets){
-    const thermal=set[0].unidad==='°C',simulated=Boolean(Number(set[0].simulado));const stats=AeriqDomain.statistics(set,group);
-    const peaks=thermal?[]:AeriqDomain.peaks(set),verdict=thermal?null:AeriqDomain.verdict(set);
-    const model={name,set,thermal,simulated,stats,limits:null,canvas:null,peaks,verdict,group};lastReport.sets.push(model);
+  // Una gráfica por unidad: real/simulado y cada sensor comparten el eje temporal,
+  // pero cada dispositivo conserva su propia serie y color.
+  const sets=new Map();for(const r of rows){const key=r.unidad;if(!sets.has(key))sets.set(key,[]);sets.get(key).push(r);}
+  for(const [unitKey,set] of sets){
+    const name=unitKey==='°C'?'Temperatura · °C':'Ozono · ppb';
+    const thermal=set[0].unidad==='°C',hasSimulated=set.some(r=>Boolean(Number(r.simulado))),hasReal=set.some(r=>!Number(r.simulado));
+    const simulated=hasSimulated&&!hasReal,badgeText=simulated?'Dato simulado':hasReal&&hasSimulated?'Datos reales y simulados':'Dato real';
+    const stats=AeriqDomain.statistics(set,group),verdict=thermal?null:AeriqDomain.verdict(set);
+    const palette=['#0e6b5e','#385f9d','#9a5c9e','#b26a00','#16869a','#a64343','#647a32','#59636f'];
+    const devices=[...new Map(set.map(r=>[String(r.dispositivo_id??r.dispositivo),r.dispositivo||'Sensor']))];
+    const dates=set.map(r=>Date.parse(String(r.capturada_en).replace(' ','T')+'Z')).filter(Number.isFinite);
+    const span=dates.length?Math.max(...dates)-Math.min(...dates):0;
+    // Con el grupo automático, compara la evolución intradía si el periodo es corto:
+    // así un sensor con todas sus lecturas en un día no queda reducido a un único promedio diario.
+    const chartGroup=autoGrouping&&devices.length>1&&group==='day'&&span<=7*86400000?'hour':group;
+    const lines=devices.map(([deviceId,name],index)=>{
+      const deviceRows=set.filter(r=>String(r.dispositivo_id??r.dispositivo)===deviceId);
+      return {name,series:AeriqDomain.statistics(deviceRows,chartGroup).series,color:palette[index%palette.length],peaks:thermal?[]:AeriqDomain.peaks(deviceRows)};
+    });
+    const peaks=thermal?[]:lines.flatMap(line=>line.peaks);
+    const model={name,set,thermal,simulated,hasSimulated,hasReal,badgeText,stats,limits:null,canvas:null,peaks,verdict,group};lastReport.sets.push(model);
     const block=el('section');block.className='report-block';host.append(block);
-    const head=el('h3',name+' ');const badge=el('span',simulated?'Dato simulado':'Dato real');badge.className='report-badge'+(simulated?' is-simulated':'');head.append(badge);block.append(head);
-    if(simulated){const warn=el('p','Datos simulados: no representan mediciones reales.');warn.className='report-simulated';block.append(warn);}
+    const head=el('h3',name+' · '+(lines.length===1?'1 sensor':`${lines.length} sensores`)+' ');const badge=el('span',badgeText);badge.className='report-badge'+(hasSimulated?' is-simulated':'');head.append(badge);block.append(head);
+    if(hasSimulated){const warn=el('p',hasReal?'Incluye lecturas simuladas, identificadas por sensor y en las tablas.':'Datos simulados: no representan mediciones reales.');warn.className='report-simulated';block.append(warn);}
     block.append(reportKpis(stats,set[0].unidad,thermal));
     const alert=peakAlert(peaks);if(alert)block.append(alert);
     const limits=thermal?null:AeriqDomain.sharedThresholds(set);
     const canvas=el('canvas');canvas.width=900;canvas.height=240;canvas.style.width='100%';canvas.setAttribute('role','img');
     canvas.setAttribute('aria-label','Evolución de valores medios'+(limits?` con umbral medio ${limits.medium} y alto ${limits.high}`:'')+'; datos disponibles en la tabla siguiente');
-    block.append(canvas);drawChart(canvas,stats.series,limits,{unit:set[0].unidad,group,peaks});model.limits=limits;model.canvas=canvas;
-    if(!thermal)block.append(el('p',(limits?'Línea discontinua: umbrales de la campaña. Puntos rojos: periodos con alguna lectura igual o superior al umbral medio.':'Las lecturas tienen umbrales distintos según su campaña; consulta el nivel en la tabla de superaciones.')+(peaks.length?' Triángulos: picos (lectura más alta de cada tramo sobre el umbral).':'')));
+    const chartSeries=lines.length>1?lines.flatMap(line=>line.series):stats.series;
+    block.append(canvas);drawChart(canvas,chartSeries,limits,{unit:set[0].unidad,group:chartGroup,peaks,lines});model.limits=limits;model.canvas=canvas;model.lines=lines;model.chartGroup=chartGroup;
+    if(!thermal)block.append(chartLegend(limits,peaks,lines));
+    if(chartGroup!==group)block.append(el('p','Para comparar los sensores, la gráfica muestra medias por hora. Los indicadores y las tablas mantienen la agrupación por días.'));
     if(verdict)block.append(verdictBlock(verdict));
     /**
      * Diseño lógico: ('div') → summary() → resultado de la operación; según doc/frontend_business_logic_design.md.
      * Descripción: Describe la operación realizada y su resultado.
      */
-    const summary=el('div');block.append(summary);table(summary,['Periodo','Mínimo','Máximo','Media'],stats.series.map(s=>({cells:[AeriqDomain.when(s.date,{hour:group==='hour'}),s.min,s.max,s.mean.toFixed(2)]})));
+    reportTable(block,'Evolución temporal',['Periodo','Mínimo','Máximo','Media'],stats.series.map(s=>({cells:[AeriqDomain.when(s.date,{hour:group==='hour'}),s.min,s.max,s.mean.toFixed(2)]})));
     block.append(el('p',thermal?'Temperatura del módulo en °C. No se aplican los umbrales de ozono.':`${stats.exceedances.length} lecturas alcanzan o superan el umbral medio de su campaña.`));
-    if(stats.exceedances.length){const exceed=el('div');exceed.className='table-scroll report-exceedances';block.append(exceed);table(exceed,['Fecha del suceso','Origen','Valor','Unidad','Umbral medio','Umbral alto','Nivel'],stats.exceedances.map(r=>({cells:[AeriqDomain.when(r.capturada_en,{seconds:true}),originOf(r),r.valor,r.unidad,r.umbral_medio,r.umbral_alto,levelOf(r)]})));}
-    const detail=el('div');detail.className='table-scroll';block.append(detail);
-    table(detail,['Fecha','sensor','Zona','Valor','Unidad','Nivel','Origen','Coordenadas'],set.map(r=>({cells:[AeriqDomain.when(r.capturada_en,{seconds:true}),r.dispositivo,r.zona,r.valor,r.unidad,thermal?'—':levelOf(r),originOf(r),r.latitud===null?'Sin ubicación':Number(r.latitud).toFixed(5)+', '+Number(r.longitud).toFixed(5)]})));
+    if(stats.exceedances.length)reportTable(block,'Superaciones de umbral',['Fecha del suceso','Origen','Valor','Unidad','Umbral medio','Umbral alto','Nivel'],stats.exceedances.map(r=>({cells:[AeriqDomain.when(r.capturada_en,{seconds:true}),originOf(r),r.valor,r.unidad,r.umbral_medio,r.umbral_alto,levelOf(r)]})));
+    reportTable(block,'Todas las mediciones',['Fecha','sensor','Zona','Valor','Unidad','Nivel','Origen','Coordenadas'],set.map(r=>({cells:[AeriqDomain.when(r.capturada_en,{seconds:true}),r.dispositivo,r.zona,r.valor,r.unidad,thermal?'—':levelOf(r),originOf(r),r.latitud===null?'Sin ubicación':Number(r.latitud).toFixed(5)+', '+Number(r.longitud).toFixed(5)]})));
   }
   if(info)host.prepend(reportHeader(lastReport));
   lastReport.discarded=discarded||[];
@@ -529,7 +591,7 @@ function reportDescription(report){
    * Diseño lógico: (report) → i() → resultado de la operación; según doc/frontend_business_logic_design.md.
    * Descripción: Describe la operación realizada y su resultado.
    */
-  const i=report.info,p=reportPeriod(report),simulated=report.sets.some(s=>s.simulated),real=report.sets.some(s=>!s.simulated);
+  const i=report.info,p=reportPeriod(report),simulated=report.sets.some(s=>s.hasSimulated??s.simulated),real=report.sets.some(s=>s.hasReal??!s.simulated);
   const what=i.type.split(' · ')[0].replace(/\s*\(.*\)$/,'').toLowerCase();
   return `Este informe recoge las mediciones válidas de ${what} registradas por los dispositivos AERIQ `+
     `${i.campaignSet?`de la campaña «${i.campaign}»`:'de todas las campañas autorizadas'}`+
@@ -537,7 +599,7 @@ function reportDescription(report){
     `${i.devices!=='Todos'?` (dispositivos: ${i.devices})`:''}, entre el ${p.from} y el ${p.to}, agrupadas por ${i.group.toLowerCase()}. `+
     `Incluye ${report.count} ${report.count===1?"lectura válida":"lecturas válidas"}. Las lecturas no válidas se descartan antes de calcular mínimos, máximos y medias, y `+
     `las superaciones se evalúan respecto a los umbrales de ozono definidos para cada campaña. `+
-    (simulated&&real?'Los datos reales y los simulados se presentan y calculan por separado.':simulated?'Todos los datos de este informe son simulados y no representan mediciones reales.':'Todos los datos de este informe proceden de mediciones reales.');
+    (simulated&&real?'Los datos reales y simulados se distinguen en la leyenda y en las tablas.':simulated?'Todos los datos de este informe son simulados y no representan mediciones reales.':'Todos los datos de este informe proceden de mediciones reales.');
 }
 const PRINT_CSS=`@page{size:A4;margin:16mm 14mm}*{box-sizing:border-box}
 body{margin:0;font:10pt/1.45 "Segoe UI",Roboto,Arial,sans-serif;color:#1d2522;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -555,11 +617,12 @@ h2{font-size:14pt;margin:0 0 8px;color:#0e3d36;display:flex;align-items:center;g
 .kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:0 0 12px}.kpi{border:1px solid #d5ddda;border-radius:6px;padding:8px;text-align:center}
 .kpi b{display:block;font-size:15pt;color:#0e3d36}.kpi small{font-size:7.5pt;color:#6b7a74;text-transform:uppercase;letter-spacing:.06em}.kpi.alert b{color:#b3261e}
 figure{margin:0 0 6px;break-inside:avoid}figure img{width:100%;border:1px solid #e3e8e6;border-radius:6px}figcaption{font-size:8pt;color:#6b7a74;margin-top:4px}
+.chart-legend{display:flex;flex-wrap:wrap;gap:5px 12px;margin:4px 0 10px;font-size:8pt;color:#56635e}.chart-legend span{display:inline-flex;align-items:center;gap:5px}.chart-legend i{width:14px;height:3px;border-radius:2px}
 h3{font-size:11pt;margin:16px 0 6px;color:#0e3d36}
 table{width:100%;border-collapse:collapse;font-size:8.5pt}thead{display:table-header-group}tr{break-inside:avoid}
 th{background:#0e6b5e;color:#fff;text-align:left;padding:5px 7px;font-weight:600}td{padding:4px 7px;border-bottom:1px solid #e3e8e6}tbody tr:nth-child(even) td{background:#f7faf9}
 td.alto{color:#b3261e;font-weight:700}td.moderado{color:#b26a00;font-weight:700}td.buena{color:#0e6b5e;font-weight:700}td.sim{color:#7a4b00;font-weight:700}
-.peaks{border:1px solid #e0b450;background:#fff7e0;color:#7a4b00;border-radius:6px;padding:8px 12px;margin:0 0 10px}.peaks.high{border-color:#e6a5a1;background:#fdeceb;color:#8c1d18}.peaks ul{margin:4px 0 0;padding-left:18px}
+.peaks{border:1px solid #e0b450;background:#fffaf0;color:#7a4b00;border-radius:6px;padding:7px 10px;margin:0 0 8px}.peaks.high{border-color:#efc2be;background:#fff5f4;color:#8c1d18}.peaks ul{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0;padding:0;list-style:none}.peaks li{display:inline-flex;gap:6px;align-items:center;padding:3px 7px;border-radius:999px;background:#fff;font-size:8pt;white-space:nowrap}.peaks li b{font-weight:700}.peaks small{font-size:7.5pt;opacity:.8}
 .note{font-size:8pt;color:#6b7a74}.footer{margin-top:24px;padding-top:8px;border-top:1px solid #d5ddda;font-size:8pt;color:#6b7a74}`;
 const ANNEX_MAX=500;
 // Documento de informe independiente en un iframe oculto: se imprime solo el informe, sin la página del portal.
@@ -594,15 +657,19 @@ function printReport(){
   body.append(filters);
   report.sets.forEach((s,n)=>{
     const st=s.stats,unit=s.set[0].unidad,sec=h('section',{class:n?'':'first'});body.append(sec);
-    sec.append(h('h2',{},s.name,h('span',{class:'badge'+(s.simulated?' sim':'')},s.simulated?'Dato simulado':'Dato real')));
-    if(s.simulated)sec.append(h('p',{class:'simwarn'},'Datos simulados: no representan mediciones reales y no deben usarse como evidencia ambiental.'));
+    sec.append(h('h2',{},s.name+' · '+(s.lines?.length===1?'1 sensor':`${s.lines?.length||1} sensores`),h('span',{class:'badge'+(s.hasSimulated?' sim':'')},s.badgeText|| (s.simulated?'Dato simulado':'Dato real'))));
+    if(s.hasSimulated||s.simulated)sec.append(h('p',{class:'simwarn'},s.hasReal?'Incluye lecturas simuladas, identificadas por sensor y en las tablas.':'Datos simulados: no representan mediciones reales y no deben usarse como evidencia ambiental.'));
     const kpis=h('div',{class:'kpis'});
     for(const [k,v,alert] of [['Lecturas',st.count],['Mínimo',`${st.min} ${unit}`],['Máximo',`${st.max} ${unit}`],['Media',`${st.mean.toLocaleString('es-ES',{maximumFractionDigits:2})} ${unit}`],['Superaciones',s.thermal?'—':st.exceedances.length,!s.thermal&&st.exceedances.length]])kpis.append(h('div',{class:'kpi'+(alert?' alert':'')},h('b',{},v),h('small',{},k)));
     sec.append(kpis);
     let src=null;try{src=s.canvas?.toDataURL('image/png');}catch{src=null;}
-    if(src&&src.startsWith('data:image'))sec.append(h('figure',{},h('img',{src,alt:'Evolución de valores medios'}),h('figcaption',{},s.thermal?'Media por periodo (°C). No se aplican umbrales de ozono.':s.limits?`Media por periodo. Líneas discontinuas: umbral medio (${s.limits.medium} ${unit}) y alto (${s.limits.high} ${unit}). Puntos rojos: periodos con alguna lectura igual o superior al umbral medio.${s.peaks?.length?' Triángulos: picos.':''}`:'Media por periodo. Las lecturas tienen umbrales distintos según su campaña; ver tabla de superaciones.')));
+    let chartCaption=s.thermal?'Media por periodo (°C). No se aplican umbrales de ozono.':s.limits?`Leyenda: líneas discontinuas = umbrales moderado (${s.limits.medium} ${unit}) y alto (${s.limits.high} ${unit}); punto rojo = periodo con alguna lectura sobre el umbral;${s.peaks?.length?' triángulo = pico (máximo del episodio).':''}`:'Media por periodo. Umbrales distintos según campaña; las superaciones se identifican en la tabla.';
+    if(s.chartGroup!==s.group)chartCaption+=' Gráfica por horas para comparar sensores; indicadores y tablas agrupados por días.';
+    if(src&&src.startsWith('data:image'))sec.append(h('figure',{},h('img',{src,alt:'Evolución de valores medios'}),h('figcaption',{},chartCaption)));
+    if(s.lines?.length>1){const legend=h('div',{class:'chart-legend'});for(const line of s.lines)legend.append(h('span',{},h('i',{style:`background:${line.color}`}),line.name));sec.append(legend);}
     if(s.peaks?.length){const box=h('div',{class:'peaks'+(s.peaks.some(p=>p.nivel==='alto')?' high':'')},h('b',{},`${s.peaks.length} ${s.peaks.length===1?'pico de ozono':'picos de ozono'} en el periodo`));
-      const ul=h('ul');for(const p of s.peaks)ul.append(h('li',{},`${AeriqDomain.when(p.capturada_en)} · ${p.valor} ${p.unidad} · nivel ${p.nivel}${p.dispositivo?' · '+p.dispositivo:''}`));box.append(ul);sec.append(box);}
+      const top=[...s.peaks].sort((a,b)=>b.valor-a.valor).slice(0,4),ul=h('ul');for(const p of top)ul.append(h('li',{},AeriqDomain.when(p.capturada_en),h('b',{},`${p.valor} ${p.unidad}`),p.nivel));box.append(ul);
+      if(s.peaks.length>top.length)box.append(h('small',{},`+ ${s.peaks.length-top.length} más; detalle en la tabla de superaciones.`));sec.append(box);}
     if(s.verdict){sec.append(h('h3',{},'Veredicto por franja horaria'),tableOf(['Franja','Horas','Lecturas',`Media (${unit})`,'Calidad'],s.verdict.franjas.map(f=>[f.nombre,f.horas,f.lecturas,f.media===null?'—':f.media.toFixed(1),f.calidad||'Sin datos']),(c,col)=>col===4?({buena:'buena',regular:'moderado',mala:'alto'})[c]:undefined),h('p',{class:'desc'},s.verdict.texto));}
     sec.append(h('h3',{},'Evolución temporal'),tableOf(['Periodo',`Mínimo (${unit})`,`Máximo (${unit})`,`Media (${unit})`],st.series.map(x=>[AeriqDomain.when(x.date,{hour:s.group==='hour'}),x.min,x.max,x.mean.toFixed(2)])));
     if(!s.thermal){
@@ -615,8 +682,8 @@ function printReport(){
      * Diseño lógico: (0,ANNEX_MAX) → rows() → resultado de la operación; según doc/frontend_business_logic_design.md.
      * Descripción: Describe la operación realizada y su resultado.
      */
-    const rows=s.set.slice(0,ANNEX_MAX).map(r=>[AeriqDomain.when(r.capturada_en,{seconds:true}),r.dispositivo,`${r.campana} / ${r.zona}`,`${r.valor} ${r.unidad}`,s.thermal?'—':levelOf(r),s.simulated?'Simulado':'Real']);
-    sec.append(tableOf(['Fecha','sensor','Campaña / zona','Valor','Nivel','Origen'],rows,(c,col)=>col===4&&['alto','moderado'].includes(c)?c:col===5&&c==='Simulado'?'sim':undefined));
+    const rows=s.set.slice(0,ANNEX_MAX).map(r=>({cells:[AeriqDomain.when(r.capturada_en,{seconds:true}),r.dispositivo,`${r.campana} / ${r.zona}`,`${r.valor} ${r.unidad}`,s.thermal?'—':levelOf(r),s.simulated?'Simulado':'Real']}));
+    reportTable(sec,'Anexo: lecturas',['Fecha','sensor','Campaña / zona','Valor','Nivel','Origen'],rows);
     if(s.set.length>ANNEX_MAX)sec.append(h('p',{class:'note'},`Se muestran las primeras ${ANNEX_MAX} de ${s.set.length} lecturas. El listado completo está en «Descargar CSV».`));
   });
   if(report.discarded?.length){const sec=h('section',{});body.append(sec);sec.append(h('h2',{},`Mediciones descartadas · ${report.discarded.length}`),h('p',{class:'note'},'Guardadas como no válidas: no se usan en ningún cálculo de este informe.'),
