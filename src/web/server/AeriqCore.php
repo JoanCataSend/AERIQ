@@ -784,7 +784,9 @@ function aeriq_requests(): array {
         }
         foreach (AeriqRepository::requestObjectives($ids) as $o) $objectives[(int)$o['solicitud_id']][]=$o['nombre'];
         foreach (AeriqRepository::requestResults($ids) as $o) $results[(int)$o['solicitud_id']][]=$o['nombre'];
-        foreach (AeriqRepository::requestReplies($ids) as $o) $replies[(int)$o['solicitud_id']][]=['mensaje'=>$o['mensaje'],'enviada_en'=>$o['enviada_en'],'correo_enviado'=>(bool)(int)$o['correo_enviado'],'usuario'=>$o['usuario']];
+        // Si la base aún no tiene solicitud_respuestas (falta importar 3-actualizar.sql), la bandeja sigue funcionando.
+        try { $replyRows=AeriqRepository::requestReplies($ids); } catch (Throwable $e) { $replyRows=[];error_log('AERIQ: falta solicitud_respuestas; importa src/database/3-actualizar.sql.'); }
+        foreach ($replyRows as $o) $replies[(int)$o['solicitud_id']][]=['mensaje'=>$o['mensaje'],'enviada_en'=>$o['enviada_en'],'correo_enviado'=>(bool)(int)$o['correo_enviado'],'usuario'=>$o['usuario']];
     }
     foreach ($rows as &$r) { unset($r['servicio_id'],$r['tipo_organizacion_id'],$r['estado_id']); $r['objetivos']=$objectives[(int)$r['id']]??[]; $r['resultados']=$results[(int)$r['id']]??[]; $r['historial']=$history[(int)$r['id']]??[]; $r['respuestas']=$replies[(int)$r['id']]??[]; }
     unset($r);
@@ -852,7 +854,9 @@ function aeriq_request_reply(array $a,array $d): array {
         $current=AeriqRepository::one(AeriqQueryCatalog::Q_AERIQ_REQUEST_STATUS_2,[$id]);
         if (!$current) throw new AeriqError('Solicitud no encontrada.','not_found');
         if ((int)$current['final']) throw new AeriqError('La solicitud está cerrada. Reábrela para responder.','conflict');
-        AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_REQUEST_REPLY_1,[$id,(int)$a['usuario_id'],$message]);$reply=(int)AeriqRepository::lastInsertId();
+        try { AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_REQUEST_REPLY_1,[$id,(int)$a['usuario_id'],$message]); }
+        catch (Throwable $e) { if (str_contains($e->getMessage(),'solicitud_respuestas')) throw new AeriqError('Falta actualizar la base de datos: importa src/database/3-actualizar.sql en phpMyAdmin.','unavailable'); throw $e; }
+        $reply=(int)AeriqRepository::lastInsertId();
         // Contestar es responder: pendiente o en revisión avanzan a «Respondida» (nunca se retrocede).
         if ($answered && (int)$answered['orden']>(int)$current['orden']) {
             AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_REQUEST_STATUS_3,[(int)$answered['id'],$id]);
