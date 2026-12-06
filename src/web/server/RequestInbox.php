@@ -33,18 +33,29 @@ const AERIQ_INBOX_MAX = 40;        // correos como mucho por lectura
  */
 function aeriq_request_inbox_sync(bool $force=false): array {
     $file=__DIR__.'/SMTPConfig.php';
-    if (!is_file($file)) return ['ok'=>false,'nuevos'=>0,'motivo'=>'sin_configuracion'];
+    if (!is_file($file)) return ['ok'=>false,'error'=>'Falta server/SMTPConfig.php: sin él no se puede leer el buzón de Código Norte.'];
     $cfg=require $file;
-    if (!is_array($cfg) || empty($cfg['username']) || empty($cfg['password'])) return ['ok'=>false,'nuevos'=>0,'motivo'=>'sin_configuracion'];
-    $stamp=sys_get_temp_dir().'/aeriq-buzon-'.md5(__DIR__.'|'.$cfg['username']).'.txt';
-    if (!$force && is_file($stamp) && time()-(int)@filemtime($stamp)<AERIQ_INBOX_EVERY) return ['ok'=>true,'nuevos'=>0,'motivo'=>'reciente'];
-    @touch($stamp);
+    if (!is_array($cfg) || empty($cfg['username']) || empty($cfg['password'])) return ['ok'=>false,'error'=>'SMTPConfig.php no tiene usuario o contraseña.'];
+    // Estado de la última lectura, fuera de la web (carpeta temporal del servidor).
+    $tmp=is_writable(sys_get_temp_dir())?sys_get_temp_dir():(string)(ini_get('upload_tmp_dir')?:session_save_path());
+    $stamp=rtrim($tmp,'/').'/aeriq-buzon-'.md5(__DIR__.'|'.$cfg['username']).'.json';
+    $last=is_file($stamp)?(json_decode((string)@file_get_contents($stamp),true)?:[]):[];
+    $wait=empty($last['ok'])?240:AERIQ_INBOX_EVERY;                 // tras un fallo, se reintenta a los 4 minutos
+    if (!$force && $last && time()-(int)($last['ts']??0)<$wait) return $last;
+    $status=['ok'=>false,'ts'=>time(),'revisado_en'=>gmdate('Y-m-d H:i:s'),'cuenta'=>(string)$cfg['username'],'revisados'=>0,'nuevos'=>0,'ignorados'=>[]];
+    @file_put_contents($stamp,json_encode($status));                 // evita que dos peticiones a la vez entren juntas
+    try { $status=aeriq_request_inbox_read($cfg,$status); $status['ok']=true; }
+    catch (Throwable $e) { $status['error']=$e->getMessage(); }
+    @file_put_contents($stamp,json_encode($status));
+    return $status;
+}
+/** Lee el buzón y guarda las respuestas nuevas; cuenta lo revisado y por qué se ignoró cada correo. */
+function aeriq_request_inbox_read(array $cfg,array $status): array {
     $own=strtolower(trim((string)($cfg['from_email']??$cfg['username'])));
-    $saved=0;
-    try { $s=aeriq_imap_open($cfg); }
-    catch (Throwable $e) { @touch($stamp,time()+240);throw $e; }   // si el buzón no responde, se reintenta en 5 minutos
+    $s=aeriq_imap_open($cfg);
     try {
-        aeriq_imap_command($s,'a1','LOGIN '.aeriq_imap_quote((string)$cfg['username']).' '.aeriq_imap_quote(preg_replace('/\s+/','',(string)$cfg['password'])));
+        try { aeriq_imap_command($s,'a1','LOGIN '.aeriq_imap_quote((string)$cfg['username']).' '.aeriq_imap_quote(preg_replace('/\s+/','',(string)$cfg['password']))); }
+        catch (Throwable $e) { throw new RuntimeException('Gmail no acepta el usuario o la contraseña de aplicación de SMTPConfig.php para leer el correo.'); }
         aeriq_imap_command($s,'a2','EXAMINE INBOX');   // solo lectura: no cambia el estado «leído» de Gmail
         $since=gmdate('d-M-Y',time()-AERIQ_INBOX_DAYS*86400);
         [$lines]=aeriq_imap_command($s,'a3','UID SEARCH SINCE '.$since.' SUBJECT "solicitud"');
@@ -55,37 +66,40 @@ function aeriq_request_inbox_sync(bool $force=false): array {
         foreach ($uids as $uid) {
             [,$literals]=aeriq_imap_command($s,'a'.($n++),'UID FETCH '.$uid.' (BODY.PEEK[])');
             if (!$literals) continue;
-            try { if (aeriq_request_inbox_store($literals[0],$own)) $saved++; }
-            catch (Throwable $e) { error_log('AERIQ: correo de respuesta no procesado ('.$e->getMessage().').'); }
+            $status['revisados']++;
+            try { $why=aeriq_request_inbox_store($literals[0],$own); }
+            catch (Throwable $e) { $why='error';error_log('AERIQ: correo de respuesta no procesado ('.$e->getMessage().').'); }
+            if ($why==='guardado') $status['nuevos']++; else $status['ignorados'][$why]=($status['ignorados'][$why]??0)+1;
         }
         aeriq_imap_command($s,'a'.$n,'LOGOUT');
     } finally { fclose($s); }
-    return ['ok'=>true,'nuevos'=>$saved];
+    return $status;
 }
 
 /**
  * Diseño lógico: raw: Text, own: Text --> aeriq_request_inbox_store() --> B
  * Descripción: si el correo es la respuesta de un solicitante a su solicitud, guarda su texto nuevo en el chat.
  */
-function aeriq_request_inbox_store(string $raw,string $own): bool {
+function aeriq_request_inbox_store(string $raw,string $own): string {
     [$headers,$body]=aeriq_mail_split($raw);
     $subject=aeriq_mail_header_decode($headers['subject']??'');
-    if (!preg_match('/solicitud\s*(?:n\.?\s*º\s*)?#\s*(\d+)/iu',$subject,$m)) return false;
+    if (!preg_match('/solicitud\s*(?:n\.?\s*º\s*)?#\s*(\d+)/iu',$subject,$m)) return 'sin_numero';
     $id=(int)$m[1];
     $from=strtolower(aeriq_mail_address($headers['from']??''));
-    if ($from==='' || $from===$own) return false;                      // nuestros propios avisos no cuentan
+    if ($from==='' || $from===$own) return 'propio';                    // nuestros propios avisos no cuentan
     $messageId=trim($headers['message-id']??'');
     if ($messageId==='') $messageId='sin-id-'.hash('sha256',$raw);
     $r=AeriqRepository::one('SELECT id,email FROM solicitudes WHERE id=?',[$id]);
-    if (!$r || strtolower((string)$r['email'])!==$from) return false;   // solo el correo de esa solicitud
-    if (AeriqRepository::one('SELECT 1 AS x FROM solicitud_respuestas WHERE id_correo=?',[$messageId])) return false;
+    if (!$r) return 'sin_solicitud';
+    if (strtolower((string)$r['email'])!==$from) return 'otro_remitente';   // solo el correo de esa solicitud
+    if (AeriqRepository::one('SELECT 1 AS x FROM solicitud_respuestas WHERE id_correo=?',[$messageId])) return 'ya_guardado';
     $text=aeriq_mail_strip_quote(aeriq_mail_text($headers,$body));
-    if ($text==='') return false;
+    if ($text==='') return 'vacio';
     if (mb_strlen($text)>6000) $text=mb_substr($text,0,6000).'…';
     $when=strtotime((string)($headers['date']??''));
     $at=gmdate('Y-m-d H:i:s',$when && $when<=time()+300 ? $when : time());
     AeriqRepository::execute('INSERT IGNORE INTO solicitud_respuestas(solicitud_id,usuario_id,mensaje,de_solicitante,enviada_en,id_correo) VALUES(?,NULL,?,1,?,?)',[$id,$text,$at,$messageId]);
-    return true;
+    return 'guardado';
 }
 
 // ------------------------------------------------------------------ IMAP mínimo (sin extensiones de PHP)
@@ -95,7 +109,7 @@ function aeriq_imap_open(array $cfg) {
     $host=(string)($cfg['imap_host']??'imap.gmail.com');$port=(int)($cfg['imap_port']??993);
     $ssl=($cfg['imap_encryption']??'ssl')!=='none';
     $s=@stream_socket_client(($ssl?'ssl://':'tcp://').$host.':'.$port,$errno,$errstr,8,STREAM_CLIENT_CONNECT);
-    if (!$s) throw new RuntimeException('No se pudo conectar con el buzón IMAP ('.$errno.').');
+    if (!$s) throw new RuntimeException('El servidor no puede conectar con '.$host.':'.$port.' (IMAP). Puede que el alojamiento bloquee ese puerto.');
     stream_set_timeout($s,20);
     $hello=fgets($s);
     if ($hello===false || !str_starts_with($hello,'* OK')) {fclose($s);throw new RuntimeException('El buzón IMAP no respondió.');}

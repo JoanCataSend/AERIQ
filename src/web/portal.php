@@ -21,6 +21,7 @@ try {
         $c=aeriq_portal_access($u,$action,$method);auth_responder(200,aeriq_request_reply($c,aeriq_json_body()));
     }
     if ($action==='request-pending' && $method==='GET') {aeriq_portal_access($u,$action,$method);auth_responder(200,aeriq_request_pending());}
+    if ($action==='request-inbox' && $method==='POST') {aeriq_portal_access($u,$action,$method);auth_rate('request-inbox',(string)$u['id'],20,3600);auth_responder(200,aeriq_request_inbox_now());}
     if ($action==='request-seen' && $method==='POST') {aeriq_portal_access($u,$action,$method);auth_responder(200,aeriq_request_seen(aeriq_json_body()));}
     if ($action==='request-reopen' && $method==='POST') {
         $c=aeriq_portal_access($u,$action,$method);auth_responder(200,aeriq_request_reopen($c,aeriq_json_body()));

@@ -37,15 +37,16 @@ function aeriq_notice_perm(string $u,string $p): string {
  */
 function aeriq_notice_contacts(array $a,?int $only=null): array {
     $org=aeriq_org($a);
+    // Por rol (no por permisos sueltos): admin principal ↔ admins de campaña ↔ operadores de su campaña.
     if (aeriq_can($a,'campanas.gestionar')) {
-        // El admin principal solo habla con los admins de campaña (no con los operadores).
-        $rule=aeriq_notice_perm('u','equipo.gestionar');$params=[$org,(int)$a['usuario_id']];
+        // El admin principal solo habla con los admins de campaña (nunca con operadores).
+        $rule="r.codigo='admin_campana'";$params=[$org,(int)$a['usuario_id']];
     } elseif (aeriq_can($a,'equipo.gestionar')) {
-        // El admin de campaña: con el admin principal y con todo su equipo.
-        $rule=aeriq_notice_perm('u','campanas.gestionar').' OR u.campana_id=?';$params=[$org,(int)$a['usuario_id'],(int)($a['campana_id']??0)];
+        // El admin de campaña: con el admin principal y con los operadores de su campaña.
+        $rule="r.codigo='admin' OR (u.campana_id=? AND r.codigo='trabajador')";$params=[$org,(int)$a['usuario_id'],(int)($a['campana_id']??0)];
     } else {
         // El operador: solo con el admin de su campaña.
-        $rule='u.campana_id=? AND '.aeriq_notice_perm('u','equipo.gestionar');$params=[$org,(int)$a['usuario_id'],(int)($a['campana_id']??0)];
+        $rule="u.campana_id=? AND r.codigo='admin_campana'";$params=[$org,(int)$a['usuario_id'],(int)($a['campana_id']??0)];
     }
     $sql='SELECT u.id,TRIM(CONCAT(u.nombre,\' \',u.apellidos)) AS nombre,r.nombre AS rol_nombre,c.nombre AS campana FROM usuarios u JOIN roles r ON r.id=u.rol_id LEFT JOIN campanas c ON c.id=u.campana_id'
         .' WHERE u.organizacion_id=? AND u.id<>? AND (u.activo=1 OR u.debe_cambiar_clave=1) AND r.requiere_organizacion=1 AND ('.$rule.')';
