@@ -94,6 +94,22 @@ POST `?action=request` (máximo 8 por hora y dirección):
 
 Un error de validación devuelve 422 con `error` y `field` (el campo que hay que revisar). La solicitud nace en el primer estado del catálogo, guarda sus objetivos en `solicitud_objetivos` y sus resultados pedidos en `solicitud_resultados`, y se registra en `solicitudes_historial`. Devuelve número y confirmación de registro (`ok,id,mailed,message`); `message` avisa de que el presupuesto definitivo se enviará después de revisar las necesidades del estudio, igual que la pantalla de confirmación y el correo al solicitante. El solicitante recibe un correo de confirmación con el número y un resumen de lo que ha pedido (T36); si ese correo falla, la solicitud sigue guardada y `mailed` es `false`. Además se envía la solicitud completa por correo al buzón comercial (`codigonorte.aeriq@gmail.com` por defecto, o la variable de entorno `AERIQ_COMMERCIAL_EMAIL`), con `Reply-To` al correo del cliente. El fallo de ese correo no revierte la solicitud guardada.
 
+## Asistente: `assistant.php`
+
+POST JSON `message` (1–500 caracteres) y, opcional, `conversationHistory`: lista de `{role,content}` con `role` `user` o `assistant` (se usan los 6 últimos, 500 caracteres de cada uno; la petición completa no puede pasar de 16 KB).
+
+Identidad: sin sesión responde con datos públicos. Android envía `X-AERIQ-Token`; la web, su cookie y `X-CSRF-Token`. No se acepta el token en el cuerpo.
+
+Respuesta 200:
+
+```json
+{"reply":"…","measurements":[{"zona":"Playa de Gandia","calle":"Carrer de Cibeles","municipio":"Gandia","valor":84,"unidad":"ppb","fecha":"2026-12-06T12:05:00Z","media":62.3,"maximo":87,"mediciones":24,"nivel":"moderado","nivelMaximo":"moderado","origen":"simulado","estado":"valida"}],"needsClarification":false,"scope":"publico"}
+```
+
+`reply` es texto plano con saltos de línea y ya incluye los datos. `valor` y `fecha` son de la última medición (UTC); `calle` y `municipio` pueden ser `null`. `needsClarification` indica que falta la zona o las fechas. `scope` es `publico` u `organizacion`.
+
+Errores `{error, retryable, field?}`: 400 petición no válida, 401 token caducado, 403 CSRF, 428 cuenta sin activar, 429 más de 20 preguntas en 5 minutos, 500 y 503 (la IA no responde) con `retryable: true`. Los 400 de JSON mal formado y los 429 solo llevan `error`. La primera respuesta puede tardar bastante mientras se carga el modelo: usa 5 minutos de espera máxima en el cliente. Ver [asistente](asistente.md).
+
 ## Adaptador de consultas anteriores
 
 `api.php?accion=health` comprueba conexión/esquema (`aeriq-unificado-v2`); `tipos` expone magnitudes. `dispositivos`, `medidas` y `ultima` necesitan una sesión con `informes.ver` y se proyectan desde el esquema único. No hay inserción anónima de compatibilidad: las escrituras usan el endpoint autenticado de campo.

@@ -32,11 +32,11 @@ def deploy_files():
     if license_file.is_file():
         yield license_file
     for name in (
-        "Logica.php", "AuthCore.php", "AeriqCore.php", "AeriqHttp.php", "AeriqMail.php", "Avisos.php", "SensorLink.php", "SDBaseDatos.example.php",
+        "Logica.php", "AuthCore.php", "AeriqCore.php", "AeriqHttp.php", "AeriqMail.php", "Avisos.php", "SensorLink.php", "Asistente.php", "AsistenteConfig.example.php", "SDBaseDatos.example.php",
         "SMTPConfig.example.php", "MailConfig.example.php", "FirebaseAuth.php", "FirebaseConfig.example.php", ".htaccess",
     ):
         yield WEB / "server" / name
-    for name in ("business_logic/DomainError.php", "communication/HttpErrorMapper.php", "communication/MailTransport.php", "database/SqlGateway.php", "database/AuthRepository.php", "database/AeriqQueryCatalog.php", "database/AeriqRepository.php"):
+    for name in ("business_logic/DomainError.php", "communication/HttpErrorMapper.php", "communication/MailTransport.php", "communication/OllamaClient.php", "communication/Geocoder.php", "database/SqlGateway.php", "database/AuthRepository.php", "database/AeriqQueryCatalog.php", "database/AeriqRepository.php"):
         yield WEB / name
     # La configuración web de Firebase es pública (apiKey de navegador), no un secreto.
     # Se incluye si existe para que el paquete quede operativo; no se versiona en Git.

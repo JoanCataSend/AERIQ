@@ -16,6 +16,7 @@ Este índice reúne la documentación técnica y funcional del sistema: arquitec
 | [Diseño Android](android_design.md) | Arquitectura y flujo de captura en la app |
 | [Diseño de firmware](firmware_design.md) | Adquisición de sensores y contrato BLE del sensor |
 | [API](api.md) | Contratos y permisos |
+| [Asistente](asistente.md) | Chat con IA local: instalación, permisos y pruebas |
 | [Base de datos](base-de-datos.md) | Esquema único, relaciones y vistas legibles |
 | [Diseño de base de datos](database_design.md) | Especificación relacional de las tablas actuales |
 | [Despliegue](despliegue.md) | Instalación nueva, conservación de datos y configuración |

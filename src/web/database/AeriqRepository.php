@@ -168,6 +168,25 @@ final class AeriqRepository {
     }
 
     /**
+     * Diseño lógico: simulated: B, from?: Text, to?: Text, authorization: Text --> assistantCells() --> [Text]
+     * Descripción: Ozono válido agrupado por punto: lo publicado y, si hay autorización, lo de su organización (campaña y operador).
+     */
+    public static function assistantCells(bool $simulated,?string $from,?string $to,array $authorization): array {
+        $where=[AeriqQueryCatalog::MAP_VALID_FILTER,AeriqQueryCatalog::MAP_OZONE_FILTER,AeriqQueryCatalog::MAP_SOURCE_FILTER];$params=[$simulated?1:0];
+        $visible=AeriqQueryCatalog::ASSISTANT_PUBLIC;
+        if (!empty($authorization['organizationId'])) {
+            $own=[AeriqQueryCatalog::MAP_ORG_FILTER];$params[]=(int)$authorization['organizationId'];
+            if (!empty($authorization['campaignId'])) {$own[]=AeriqQueryCatalog::MAP_CAMPAIGN_FILTER;$params[]=(int)$authorization['campaignId'];}
+            if (!empty($authorization['workerId'])) {$own[]=AeriqQueryCatalog::MAP_WORKER_FILTER;$params[]=(int)$authorization['workerId'];}
+            $visible='('.$visible.' OR ('.implode(AeriqQueryCatalog::Q_AERIQ_MAP_DATA_4,$own).'))';
+        }
+        $where[]=$visible;
+        if ($from!==null) {$where[]=AeriqQueryCatalog::ASSISTANT_FROM;$params[]=$from;}
+        if ($to!==null) {$where[]=AeriqQueryCatalog::ASSISTANT_TO;$params[]=$to;}
+        return self::rows(AeriqQueryCatalog::ASSISTANT_SELECT.AeriqQueryCatalog::UMBRALES_O3.AeriqQueryCatalog::Q_AERIQ_MAP_DATA_2.AeriqQueryCatalog::JOIN_UMBRALES_O3.AeriqQueryCatalog::Q_AERIQ_MAP_DATA_3.implode(AeriqQueryCatalog::Q_AERIQ_MAP_DATA_4,$where).AeriqQueryCatalog::ASSISTANT_GROUP,$params);
+    }
+
+    /**
      * Diseño lógico: criteria: Text --> readingFilters() --> Text
      * Descripción: Procesa reading filters y devuelve el resultado correspondiente.
      */

@@ -141,6 +141,12 @@ final class AeriqQueryCatalog {
     public const Q_AERIQ_HEALTH_1 = 'SELECT id FROM organizaciones LIMIT 1';
     public const Q_AERIQ_MAGNITUDES_1 = 'SELECT id AS tipoMedidaId,nombre,unidad FROM magnitudes ORDER BY id';
     public const Q_AERIQ_DEVICES_1 = 'SELECT id AS dispositivoId,nombre FROM dispositivos WHERE organizacion_id=?';
+    // Asistente: ozono válido agrupado por campaña y punto (4 decimales, unos 10 m), para no mover miles de lecturas.
+    public const ASSISTANT_SELECT = "SELECT z.nombre AS zona,c.publicar,t.unidad,ROUND(l.latitud,4) AS lat,ROUND(l.longitud,4) AS lon,COUNT(*) AS n,AVG(l.valor) AS media,MIN(l.valor) AS minimo,MAX(l.valor) AS maximo,MAX(l.capturada_en) AS ultima,SUBSTRING_INDEX(GROUP_CONCAT(l.valor ORDER BY l.capturada_en DESC,l.id DESC),',',1) AS ultimo_valor,";
+    public const ASSISTANT_PUBLIC = '(c.publicar=1 AND l.latitud IS NOT NULL AND l.longitud IS NOT NULL)';
+    public const ASSISTANT_FROM = 'l.capturada_en>=?';
+    public const ASSISTANT_TO = 'l.capturada_en<?';
+    public const ASSISTANT_GROUP = ' GROUP BY c.id,z.nombre,c.publicar,t.unidad,lat,lon,umbral_medio,umbral_alto ORDER BY ultima DESC LIMIT 3000';
     public const Q_AERIQ_MAP_DATA_1 = 'SELECT l.id,l.valor,t.unidad,l.capturada_en,l.latitud,l.longitud,l.simulado,z.nombre AS zona,c.id AS campaignId,c.radio_m,';
     public const Q_AERIQ_MAP_DATA_2 = ' FROM mediciones l JOIN asignaciones a ON a.id=l.asignacion_id JOIN magnitudes t ON t.id=l.magnitud_id JOIN campanas c ON c.id=a.campana_id JOIN zonas z ON z.id=c.zona_id ';
     public const Q_AERIQ_MAP_DATA_3 = ' WHERE ';

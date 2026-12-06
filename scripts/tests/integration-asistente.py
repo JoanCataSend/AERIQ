@@ -1,0 +1,203 @@
+# Fichero: integration-asistente.py
+# Autor: Codigo Norte
+# Descripción: Prueba del asistente con PHP y MariaDB temporales.
+# Fecha: 2026-12-06
+# Copyright (c) 2026 Codigo Norte
+
+"""Prueba assistant.php con una base temporal y una IA falsa (permisos, datos y errores).
+
+--servir deja la web en marcha en http://127.0.0.1:8770 con los datos de 2-simulacion.sql y el Ollama real.
+"""
+import argparse
+import http.server
+import json
+import os
+from pathlib import Path
+import shutil
+import socket
+import subprocess
+import threading
+import time
+import urllib.error
+import urllib.request
+import uuid
+
+ROOT=Path(__file__).resolve().parents[2]
+FLAGS=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0
+FAKE={'intent':{},'reply':'Respuesta de prueba.','prompts':[]}
+
+# Diseño lógico: free_port() --> N
+# Descripción: Devuelve un puerto local libre.
+
+def free_port():
+    with socket.socket() as s:
+        s.bind(('127.0.0.1',0));return s.getsockname()[1]
+
+class FakeOllama(http.server.BaseHTTPRequestHandler):
+
+    # Diseño lógico: do_POST()
+    # Descripción: Responde como Ollama: la intención preparada si piden JSON, o el texto preparado.
+
+    def do_POST(self):
+        body=json.loads(self.rfile.read(int(self.headers['Content-Length'])));FAKE['prompts'].append(json.dumps(body,ensure_ascii=False))
+        content=json.dumps({'accion':'estado_aire','lugar':'','periodo':'sin_indicar','desde':'','hasta':'',**FAKE['intent']}) if 'format' in body else FAKE['reply']
+        raw=json.dumps({'message':{'role':'assistant','content':content}}).encode()
+        self.send_response(200);self.send_header('Content-Length',str(len(raw)));self.end_headers();self.wfile.write(raw)
+
+    # Diseño lógico: log_message()
+    # Descripción: Silencia el registro del servidor falso.
+
+    def log_message(self,*_):
+        pass
+
+# Diseño lógico: main()
+# Descripción: Prepara el entorno temporal, ejecuta las comprobaciones y lo detiene.
+
+def main():
+    args=argparse.ArgumentParser(description=__doc__)
+    args.add_argument('--php',default='C:/xampp/php/php.exe')
+    args.add_argument('--mysql-bin',default='C:/xampp/mysql/bin')
+    args.add_argument('--servir',action='store_true')
+    args.add_argument('--modelo',default='qwen3.5:2b-q4_K_M')
+    opt=args.parse_args()
+    saved=sorted((ROOT/'.local-backups').glob('asistente-demo-*/web/server/.calles-cache.json'),key=lambda f:f.stat().st_mtime)
+    folder=ROOT/'.local-backups'/(('asistente-demo-' if opt.servir else 'asistente-')+uuid.uuid4().hex[:8]);folder.mkdir(parents=True);web=folder/'web'
+    private={'SDBaseDatos.php','SMTPConfig.php','MailConfig.php','FirebaseConfig.php','AsistenteConfig.php','.calles-cache.json'}
+    shutil.copytree(ROOT/'src/web',web,ignore=lambda d,names:[n for n in names if n in private or (n=='assets' and not opt.servir)])
+    dbport,binary=free_port(),Path(opt.mysql_bin)
+    subprocess.run([str(binary/'mysql_install_db.exe'),f'--datadir={folder/"db"}',f'--port={dbport}','--silent'],check=True,capture_output=True,creationflags=FLAGS)
+    client=[str(binary/'mysql.exe'),'--no-defaults','--default-character-set=utf8mb4','--host=127.0.0.1',f'--port={dbport}','--user=root','--batch','--skip-column-names']
+
+    # Diseño lógico: text: Text --> sql() --> Text
+    # Descripción: Ejecuta SQL en la base temporal.
+
+    def sql(text):
+        r=subprocess.run(client,input=text,text=True,encoding='utf-8',capture_output=True,creationflags=FLAGS)
+        if r.returncode:raise RuntimeError(r.stderr)
+        return r.stdout.strip()
+    log=(folder/'server.log').open('w')
+    db=subprocess.Popen([str(binary/'mysqld.exe'),'--no-defaults',f'--basedir={binary.parent}',f'--datadir={folder/"db"}',f'--port={dbport}','--bind-address=127.0.0.1','--innodb-buffer-pool-size=32M'],stdout=log,stderr=log,creationflags=FLAGS)
+    php=fake=None
+    try:
+        for attempt in range(100):
+            try:sql('SELECT 1');break
+            except RuntimeError:
+                if attempt==99:raise
+                time.sleep(.3)
+        sql('CREATE DATABASE aeriq CHARACTER SET utf8mb4; USE aeriq;'+(ROOT/'src/database/1-instalar.sql').read_text(encoding='utf-8')+'\n'+((ROOT/'src/database/2-simulacion.sql').read_text(encoding='utf-8') if opt.servir else ''))
+        (web/'server/SDBaseDatos.php').write_text(f"<?php return ['host'=>'127.0.0.1','port'=>{dbport},'user'=>'root','password'=>'','database'=>'aeriq'];",encoding='utf-8')
+        httpport=8770 if opt.servir else free_port()
+        url='http://127.0.0.1:11434'
+        if not opt.servir:
+            fake=http.server.ThreadingHTTPServer(('127.0.0.1',0),FakeOllama);threading.Thread(target=fake.serve_forever,daemon=True).start()
+            url=f'http://127.0.0.1:{fake.server_port}'
+            # Calles ya guardadas: la prueba no sale a Internet.
+            (web/'server/.calles-cache.json').write_text(json.dumps({f'{lat:.4f},-0.1000':{'calle':street,'barrio':'','municipio':'Vilaprova'} for lat,street in [(39.0,'Carrer Alt'),(39.0010,'Carrer Baix'),(39.0020,'Carrer Real')]}),encoding='utf-8')
+        (web/'server/AsistenteConfig.php').write_text(f"<?php return ['url'=>'{url}','model'=>'{opt.modelo}'];",encoding='utf-8')
+        php=subprocess.Popen([opt.php,'-S',f'127.0.0.1:{httpport}','-t',str(web)],stdout=log,stderr=log,creationflags=FLAGS)
+        if opt.servir:
+            # Calles ya consultadas en la demostración anterior.
+            if saved:shutil.copy2(saved[-1],web/'server/.calles-cache.json')
+            shutil.copy2(ROOT/'scripts/tests/asistente-prueba.html',web/'asistente-prueba.html')
+            print(f'Chat de prueba: http://127.0.0.1:{httpport}/asistente-prueba.html (Ctrl+C para parar)',flush=True)
+            # Sin límite de preguntas mientras se prueba.
+            while php.poll() is None:
+                sql('DELETE FROM aeriq.limites_acceso');time.sleep(20)
+            return
+        time.sleep(1)
+        check(sql,f'http://127.0.0.1:{httpport}/',web,opt.php)
+        print('Asistente: permisos, datos, aclaraciones y errores correctos.')
+    except KeyboardInterrupt:
+        pass
+    finally:
+        if fake:fake.shutdown()
+        for process in (php,db):
+            if process:process.terminate();process.wait(20)
+        log.close()
+
+# Diseño lógico: sql: Text, base: Text, web: Text, php: Text --> check()
+# Descripción: Comprueba aislamiento entre organizaciones, visitante, formato de los datos y errores HTTP.
+
+def check(sql,base,web,php):
+    hashed=subprocess.check_output([php,'-r','echo password_hash("Prueba-2026!", PASSWORD_DEFAULT);'],text=True).strip()
+    sql(f"""USE aeriq; DELETE FROM usuarios; DELETE FROM organizaciones;
+    INSERT INTO organizaciones(id,nombre) VALUES(101,'Org A'),(102,'Org B');
+    INSERT INTO zonas(id,organizacion_id,nombre) VALUES(1,101,'Centro'),(2,101,'Secreta Alfa'),(3,102,'Secreta Beta'),(4,101,'Secreta Gamma');
+    INSERT INTO campanas(id,organizacion_id,zona_id,nombre,inicio,fin,publicar) VALUES(1,101,1,'Publica',UTC_DATE(),UTC_DATE(),1),(2,101,2,'A',UTC_DATE(),UTC_DATE(),0),(3,102,3,'B',UTC_DATE(),UTC_DATE(),0),(4,101,4,'A2',UTC_DATE(),UTC_DATE(),0);
+    INSERT INTO usuarios(id,organizacion_id,campana_id,rol_id,nombre,apellidos,email,password_hash,verificado_en) VALUES
+     (11,101,2,3,'A','A','a@example.test','{hashed}',NOW()),(12,102,3,3,'B','B','b@example.test','{hashed}',NOW()),
+     (13,101,2,2,'O','1','o1@example.test','{hashed}',NOW()),(14,101,2,2,'O','2','o2@example.test','{hashed}',NOW()),
+     (15,101,NULL,4,'P','P','p@example.test','{hashed}',NOW());
+    INSERT INTO dispositivos(id,organizacion_id,nombre) VALUES(1,101,'D1'),(2,101,'D2'),(3,102,'D3'),(4,101,'D4');
+    INSERT INTO asignaciones(id,organizacion_id,dispositivo_id,trabajador_id,campana_id) VALUES(1,101,1,14,1),(2,101,2,14,2),(3,102,3,12,3),(4,101,4,14,4);""")
+
+    # Diseño lógico: assignment: N, value: R, lat?: R, simulated: B, hours: N, valid: N --> reading()
+    # Descripción: Inserta una medición de ozono.
+
+    def reading(assignment,value,lat=None,simulated=0,hours=1,valid=1):
+        gps=f'{lat},-0.1,5' if lat else 'NULL,NULL,NULL'
+        sql(f"USE aeriq; INSERT INTO mediciones(evento,asignacion_id,magnitud_id,valor,capturada_en,latitud,longitud,precision_m,simulado,valida) VALUES('{uuid.uuid4()}',{assignment},14,{value},DATE_SUB(UTC_TIMESTAMP(3),INTERVAL {hours} HOUR),{gps},{simulated},{valid})")
+    reading(1,130,39.0,1);reading(1,20,39.001,1);reading(1,499,39.001,1,1,0)
+    reading(2,71,39.5);reading(3,72,39.6);reading(4,73,39.7)
+
+    # Diseño lógico: body: Text, headers: Text, path: Text --> call() --> (N, Text)
+    # Descripción: Envía JSON y devuelve estado y respuesta.
+
+    def call(body,headers=None,path='assistant.php'):
+        data=body if isinstance(body,bytes) else json.dumps(body).encode()
+        try:r=urllib.request.urlopen(urllib.request.Request(base+path,data=data,headers={'Content-Type':'application/json',**(headers or {})}),timeout=30)
+        except urllib.error.HTTPError as e:r=e
+        return r.status,json.loads(r.read().decode('utf-8-sig'))
+
+    # Diseño lógico: place: Text, headers?: Text, intent: Text --> ask() --> Text
+    # Descripción: Pregunta por un lugar con la intención indicada y exige un 200.
+
+    def ask(place,headers=None,**intent):
+        sql('USE aeriq; DELETE FROM limites_acceso');FAKE['prompts'].clear();FAKE['intent']={'lugar':place,**intent}
+        status,data=call({'message':'Pregunta'},headers);assert status==200,(status,data)
+        data['all']=json.dumps(data,ensure_ascii=False)+''.join(FAKE['prompts']);return data
+    tokens={}
+    for who in ['a','b','o1','o2','p']:
+        status,data=call({'email':f'{who}@example.test','password':'Prueba-2026!'},path='mobile-auth.php?action=login');assert status==200,data
+        tokens[who]={'X-AERIQ-Token':data['token']}
+
+    # Visitante: solo lo publicado, con todos los campos, y lo descartado no cuenta.
+    r=ask('Centro');assert r['scope']=='publico' and len(r['measurements'])==2,r
+    top=r['measurements'][0];assert (top['calle'],top['valor'],top['unidad'],top['zona'],top['nivel'],top['origen'],top['estado'])==('Carrer Alt',130,'ppb','Centro','alto','simulado','valida') and top['fecha'].endswith('Z'),top
+    assert '130 ppb' in r['reply'] and 'simulados' in r['reply'] and '499' not in r['all']
+    assert len(ask('calle Baix')['measurements'])==1 and not ask('Baix')['measurements'] and len(ask('Vilaprova')['measurements'])==2
+    # Cada cuenta ve lo publicado y lo suyo: (cuenta, zonas privadas visibles).
+    for who,visible in [(None,''),('p',''),('a','Alfa'),('b','Beta'),('o1',''),('o2','Alfa')]:
+        headers=tokens.get(who);listing=ask('',headers,accion='listar_zonas')
+        assert 'Centro' in listing['reply']
+        for zone in ['Alfa','Beta','Gamma']:
+            assert (zone in listing['all'])==(zone==visible),(who,zone,listing['reply'])
+            assert bool(ask('Secreta '+zone,headers)['measurements'])==(zone==visible),(who,zone)
+    # Las cifras que la IA se inventa se sustituyen por la conclusión del servidor.
+    FAKE['reply']='Hay 777 ppb.';r=ask('Centro',accion='calles_a_evitar');assert '777' not in r['reply'] and r['reply'].startswith('Mejor evita: Carrer Alt'),r
+    assert '777' not in ask('',accion='informacion')['reply'];FAKE['reply']='Respuesta de prueba.'
+    # Sin lugar o con fechas imposibles pide aclaración; sin datos lo dice.
+    assert ask('')['needsClarification'] and ask('mi zona')['needsClarification'] and ask('Centro',periodo='fechas',desde='2026-02-31')['needsClarification']
+    r=ask('Madrid');assert r['reply'].startswith('No hay mediciones') and not r['measurements']
+    assert not ask('Centro',periodo='fechas',desde='2020-01-01',hasta='2020-01-02')['measurements']
+    # En cuanto hay una medición real, las simuladas no se usan.
+    reading(1,33,39.002,0,200);r=ask('Centro');assert [m['origen'] for m in r['measurements']]==['real'] and r['measurements'][0]['valor']==33,r
+    # Errores.
+    sql('USE aeriq; DELETE FROM limites_acceso')
+    for body,headers,code in [({'message':''},None,400),({'message':'x'*501},None,400),(b'no-json',None,400),({'message':'a','conversationHistory':[{'role':'system','content':'x'}]},None,400),({'message':'a'},{'X-AERIQ-Token':'0'*64},401),({'message':'a'},{'X-AERIQ-Token':'mal'},401)]:
+        status,data=call(body,headers);assert status==code and data['error'],(code,status,data)
+    # Sesión web: la cookie de un visitante vale; con cuenta hace falta el CSRF.
+    session=urllib.request.urlopen(base+'auth.php?action=session');cookie={'Cookie':session.headers['Set-Cookie'].split(';')[0]};csrf=json.loads(session.read().decode('utf-8-sig'))['csrf']
+    FAKE['intent']={'lugar':'Centro'};status,data=call({'message':'a'},cookie);assert status==200 and data['scope']=='publico',(status,data)
+    login=urllib.request.urlopen(urllib.request.Request(base+'auth.php?action=login',data=json.dumps({'email':'a@example.test','password':'Prueba-2026!'}).encode(),headers={'Content-Type':'application/json','X-CSRF-Token':csrf,**cookie}))
+    cookie={'Cookie':login.headers.get_all('Set-Cookie')[-1].split(';')[0]}
+    csrf=json.loads(urllib.request.urlopen(urllib.request.Request(base+'auth.php?action=session',headers=cookie)).read().decode('utf-8-sig'))['csrf']
+    assert call({'message':'a'},cookie)[0]==403
+    status,data=call({'message':'a'},{**cookie,'X-CSRF-Token':csrf});assert status==200 and data['scope']=='organizacion',(status,data)
+    # Ollama apagado: 503 y se puede reintentar.
+    (web/'server/AsistenteConfig.php').write_text(f"<?php return ['url'=>'http://127.0.0.1:{free_port()}'];",encoding='utf-8')
+    time.sleep(3);status,data=call({'message':'a'});assert status==503 and data['retryable'] is True,(status,data)
+    codes=[call({'message':''})[0] for _ in range(25)];assert codes[-1]==429,codes
+
+if __name__=='__main__':
+    main()

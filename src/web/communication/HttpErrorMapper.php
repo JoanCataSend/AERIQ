@@ -19,6 +19,7 @@ declare(strict_types=1);
 function aeriq_http_status(Throwable $error): int {
     if (!$error instanceof DomainError) return 500;
     return match ($error->category) {
+        'bad_request' => 400,
         'unauthenticated' => 401,
         'forbidden' => 403,
         'not_found' => 404,

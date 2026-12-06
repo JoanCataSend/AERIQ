@@ -1,0 +1,48 @@
+<!doctype html>
+<!-- Chat mínimo para probar assistant.php con integration-asistente.py --servir. No forma parte de la web. -->
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Prueba del asistente AERIQ</title>
+<style>
+body{font:16px/1.5 "Segoe UI",system-ui,sans-serif;max-width:760px;margin:0 auto;padding:24px 16px;color:#1a1c1b}
+h1{font-size:24px;margin:0}p{margin:4px 0 16px;color:#4b504e}
+#chat{display:grid;gap:12px;margin:16px 0}
+.m{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px 16px;border-radius:16px;background:#f5f6f5;max-width:85%;justify-self:start}
+.user{background:#0e6b5e;color:#fff;justify-self:end}.error{background:#fdecec}
+details{font-size:13px;color:#4b504e}pre{white-space:pre-wrap;overflow-wrap:anywhere}
+form{display:flex;gap:8px;position:sticky;bottom:0;background:#fff;padding:12px 0}
+input{flex:1;min-width:0;font:inherit;padding:10px 14px;border:1px solid #cfd4d1;border-radius:12px}
+button{font:inherit;padding:8px 16px;border:1px solid #cfd4d1;border-radius:999px;background:#fff;cursor:pointer}
+form button{background:#0e6b5e;color:#fff;border:0}button:disabled{opacity:.5}
+#ideas{display:flex;flex-wrap:wrap;gap:8px}#ideas button{font-size:14px}
+</style></head><body>
+<h1>Prueba del asistente</h1><p id="who"></p>
+<div id="login"><button data-user="">Visitante</button> <button data-user="operador3.simulacion@aeriq.example">Álex, operador del recinto privado</button></div>
+<h2 style="font-size:16px">Preguntas de ejemplo</h2><div id="ideas"></div>
+<div id="chat" aria-live="polite"></div>
+<form><input id="q" maxlength="500" aria-label="Pregunta" placeholder="Escribe una pregunta" autocomplete="off" required><button>Enviar</button></form>
+<script>
+const $=s=>document.querySelector(s),chat=$('#chat'),send=$('form button');let history=[],token='',session=0;
+const add=(text,kind)=>{const e=document.createElement('div');e.className='m '+kind;e.textContent=text;chat.append(e);e.scrollIntoView({block:'end'});return e};
+const post=(url,body)=>fetch(url,{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json',...(token&&{'X-AERIQ-Token':token})},body:JSON.stringify(body)}).then(async r=>({status:r.status,data:await r.json()}));
+async function ask(message){
+  if(send.disabled)return;
+  const mine=session;send.disabled=true;add(message,'user');const box=add('Pensando…',''),start=performance.now();
+  try{
+    const {status,data}=await post('assistant.php',{message,conversationHistory:history});
+    if(mine!==session)return;
+    box.textContent=data.reply||`Error ${status}: ${data.error}`;if(status!==200)box.classList.add('error');
+    else history=[...history,{role:'user',content:message},{role:'assistant',content:data.reply.slice(0,500)}].slice(-6);
+    const d=document.createElement('details'),s=document.createElement('summary'),p=document.createElement('pre');
+    s.textContent=`${((performance.now()-start)/1000).toFixed(1)} s · ver respuesta técnica`;p.textContent=JSON.stringify(data,null,2);d.append(s,p);box.append(d);
+  }catch(e){box.textContent='No se ha podido conectar: '+e.message;box.classList.add('error')}
+  finally{send.disabled=false;box.scrollIntoView({block:'end'})}
+}
+async function enter(email,label){
+  session++;token='';history=[];chat.replaceChildren();
+  if(email){const {status,data}=await post('mobile-auth.php?action=login',{email,password:'1234'});if(status!==200)return add('Error: '+data.error,'error');token=data.token}
+  $('#who').textContent='Preguntas como: '+label+'. Cambiar de cuenta vacía el chat.';
+}
+document.querySelectorAll('#login button').forEach(b=>b.onclick=()=>enter(b.dataset.user,b.textContent));
+['¿Cómo está el aire en la playa de Gandia?','¿Qué calles de Gandia debería evitar?','¿Y ayer?','¿Está limpio el aire?','¿Cómo está el recinto municipal?','¿Cómo está el aire en Madrid?','¿Qué es el ozono?','¿Cuánto cuesta un sensor?','Cuéntame un chiste'].forEach(t=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>ask(t);$('#ideas').append(b)});
+$('form').onsubmit=e=>{e.preventDefault();const q=$('#q').value.trim();if(q&&!send.disabled){$('#q').value='';ask(q)}};
+enter('','Visitante');
+</script></body></html>
