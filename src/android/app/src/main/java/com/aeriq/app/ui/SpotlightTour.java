@@ -50,6 +50,7 @@ public final class SpotlightTour extends FrameLayout {
     private final RectF hole = new RectF(), from = new RectF(), to = new RectF();
     private final LinearLayout card;
     private final TextView counter, title, text;
+    private ScrollView explanation;
     private final Button back, next;
     private ValueAnimator move;
     private int index = -1, retries;
@@ -76,39 +77,50 @@ public final class SpotlightTour extends FrameLayout {
         arrow.setColor(WHITE);
 
         card = ui.column();
-        card.setBackground(ui.shape(WHITE, 16, 0));
+        card.setBackground(ui.shape(WHITE, 30, 0));
         card.setElevation(ui.dp(8));
         card.setPadding(ui.dp(18), ui.dp(16), ui.dp(18), ui.dp(12));
         card.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
         counter = ui.text("", 12, true, GREEN);
         counter.setLetterSpacing(0.06f);
         card.addView(counter);
-        title = ui.text("", 18, true, INK);
-        title.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        title = ui.text("", 24, false, INK);
+        ui.heading(title);
         title.setPadding(0, ui.dp(6), 0, ui.dp(6));
-        title.setAccessibilityHeading(true);
+        androidx.core.view.ViewCompat.setAccessibilityHeading(title, true);
         card.addView(title);
         text = ui.text("", 15, false, MUTED);
         text.setLineSpacing(ui.dp(3), 1);
         card.addView(text);
+        LinearLayout copy = ui.column();
+        while (card.getChildCount() > 0) { View child = card.getChildAt(0); card.removeView(child); copy.addView(child); }
+        explanation = new ScrollView(activity); explanation.addView(copy);
+        card.addView(explanation, new LinearLayout.LayoutParams(-1, -2));
         LinearLayout buttons = ui.row();
         buttons.setGravity(Gravity.CENTER_VERTICAL);
+        if (getResources().getConfiguration().fontScale >= 1.5f) buttons.setOrientation(LinearLayout.VERTICAL);
         buttons.setPadding(0, ui.dp(12), 0, 0);
         TextView skip = ui.text("Saltar tutorial", 14, true, MUTED);
         skip.setGravity(Gravity.CENTER_VERTICAL);
-        skip.setMinHeight(ui.dp(44));
+        skip.setMinHeight(ui.dp(48));
         skip.setPadding(0, 0, ui.dp(12), 0);
         skip.setFocusable(true);
         skip.setOnClickListener(view -> close());
         skip.setContentDescription("Saltar el tutorial");
         buttons.addView(skip, new LinearLayout.LayoutParams(0, -2, 1));
-        back = ui.action("Atrás", WHITE, INK, 12, this::previous);
+        back = ui.action("Atrás", WHITE, INK, 24, this::previous);
         back.setContentDescription("Paso anterior del tutorial");
-        buttons.addView(back, new LinearLayout.LayoutParams(-2, ui.dp(44)));
+        buttons.addView(back, new LinearLayout.LayoutParams(-2, -2));
         View gap = new View(activity);
         buttons.addView(gap, new LinearLayout.LayoutParams(ui.dp(8), 1));
-        next = ui.action("Siguiente", GREEN, WHITE, 12, this::next);
-        buttons.addView(next, new LinearLayout.LayoutParams(-2, ui.dp(44)));
+        next = ui.action("Siguiente", GREEN, WHITE, 24, this::next);
+        buttons.addView(next, new LinearLayout.LayoutParams(-2, -2));
+        if (buttons.getOrientation() == LinearLayout.VERTICAL) {
+            for (int i = 0; i < buttons.getChildCount(); i++) {
+                View child = buttons.getChildAt(i);
+                child.setLayoutParams(new LinearLayout.LayoutParams(-1, child == gap ? ui.dp(8) : -2));
+            }
+        }
         card.addView(buttons, new LinearLayout.LayoutParams(-1, -2));
         card.setAlpha(0f);
         addView(card, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START));
@@ -157,7 +169,7 @@ public final class SpotlightTour extends FrameLayout {
      */
     public void start() {
         setAlpha(0f);
-        animate().alpha(1f).setDuration(200).start();
+        animate().alpha(1f).setDuration(Motion.duration(getContext(), 200)).start();
         show(0, 1);
     }
 
@@ -237,7 +249,7 @@ public final class SpotlightTour extends FrameLayout {
             from.set(hole);
             if (move != null) move.cancel();
             move = ValueAnimator.ofFloat(0, 1);
-            move.setDuration(280);
+            move.setDuration(Motion.duration(getContext(), 280));
             move.setInterpolator(new DecelerateInterpolator());
             move.addUpdateListener(a -> {
                 float t = (float) a.getAnimatedValue();
@@ -252,7 +264,7 @@ public final class SpotlightTour extends FrameLayout {
         requestLayout();
         post(() -> {
             placeCard();
-            card.animate().alpha(1f).setDuration(180).start();
+            card.animate().alpha(1f).setDuration(Motion.duration(getContext(), 180)).start();
             card.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED);
             announceForAccessibility(card.getContentDescription());
         });
@@ -298,7 +310,13 @@ public final class SpotlightTour extends FrameLayout {
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
         int width = MeasureSpec.getSize(widthSpec);
         card.getLayoutParams().width = Math.min(width - ui.dp(32), ui.dp(360));
+        explanation.getLayoutParams().height = -2;
         super.onMeasure(widthSpec, heightSpec);
+        int max = MeasureSpec.getSize(heightSpec) - insetTop() - insetBottom() - ui.dp(32);
+        if (card.getMeasuredHeight() > max) {
+            explanation.getLayoutParams().height = Math.max(ui.dp(60), explanation.getMeasuredHeight() - (card.getMeasuredHeight() - max));
+            super.onMeasure(widthSpec, heightSpec);
+        }
     }
 
     /**
@@ -383,6 +401,6 @@ public final class SpotlightTour extends FrameLayout {
         if (closing) return;
         closing = true;
         if (move != null) move.cancel();
-        animate().alpha(0f).setDuration(180).withEndAction(onClose).start();
+        animate().alpha(0f).setDuration(Motion.duration(getContext(), 180)).withEndAction(onClose).start();
     }
 }

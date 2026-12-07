@@ -39,6 +39,15 @@ public final class OrbAssignment {
         temperatureMax = data.optDouble("temperatura_maxima", 70);
     }
 
+    public static OrbAssignment fromJson(JSONObject json) throws JSONException { return new OrbAssignment(json); }
+    public JSONObject toJson() {
+        return JsonHttp.object("id", id, "nombre", name, "direccion_ble", address, "campana", campaign,
+            "campana_id", campaignId, "asignacion_id", assignmentId, "simulado", simulated,
+            "umbral_medio", medium, "umbral_alto", high, "bateria_pct", batteryPercent,
+            "bateria_en", batteryAt, "o3_minimo", o3Min, "o3_maximo", o3Max,
+            "temperatura_minima", temperatureMin, "temperatura_maxima", temperatureMax);
+    }
+
     /**
      * HU35: true si el valor está dentro del rango admitido para su magnitud (14 = O3, 12 = temperatura).
      * La app lo comprueba antes de enviar para avisar al momento; el servidor vuelve a comprobarlo y guarda la

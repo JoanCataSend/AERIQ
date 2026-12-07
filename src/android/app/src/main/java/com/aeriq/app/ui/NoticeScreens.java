@@ -38,6 +38,7 @@ public final class NoticeScreens {
     public NoticeScreens(MainActivity activity, Views ui) {
         this.activity = activity;
         this.ui = ui;
+        onlyOpen = activity.screenState().map.getBoolean("noticesOnlyOpen", true);
     }
 
     /**
@@ -46,10 +47,10 @@ public final class NoticeScreens {
      */
     private LinearLayout panel(LinearLayout body, int padding) {
         LinearLayout panel = ui.column();
-        panel.setBackground(ui.shape(WHITE, 24, LINE));
-        panel.setPadding(ui.dp(padding), ui.dp(padding), ui.dp(padding), ui.dp(padding));
+        ui.surface(panel, 30);
+        panel.setPadding(ui.dp(Math.max(20, padding)), ui.dp(20), ui.dp(Math.max(20, padding)), ui.dp(20));
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-        params.bottomMargin = ui.dp(14);
+        params.bottomMargin = ui.dp(16);
         body.addView(panel, params);
         return panel;
     }
@@ -108,7 +109,8 @@ public final class NoticeScreens {
         how.setPadding(0, ui.dp(8), 0, 0);
         how.setLineSpacing(ui.dp(2), 1);
         intro.addView(how);
-        if (!status.isEmpty()) status(intro, status);
+        if (!status.isEmpty()) { status(intro, status); if (status.startsWith("No se pudo")) ui.link(intro, "Reintentar", activity::refreshNotices); }
+        if (inbox.contacts.isEmpty()) { status(intro, "No hay contactos disponibles para esta cuenta. Pide a tu organización que revise tu campaña."); ui.link(intro, "Contactar con soporte", activity::contactSupport); }
 
         Button write = ui.button(body, "Nuevo aviso", () -> activity.go(Screen.NOTICE_NEW));
         write.setEnabled(!inbox.contacts.isEmpty());
@@ -119,17 +121,17 @@ public final class NoticeScreens {
         // Filtro: abiertos (por defecto) o todos.
         LinearLayout filter = ui.row();
         filter.setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4));
-        filter.setBackground(ui.shape(0xffe9eeec, 14, 0));
+        filter.setBackground(ui.shape(SOFT, 28, 0));
         String[] labels = {"Abiertos · " + inbox.open(), "Todos · " + inbox.notices.size()};
         for (int i = 0; i < 2; i++) {
             boolean active = (i == 0) == onlyOpen;
             TextView tab = ui.text(labels[i], 14, true, active ? INK : MUTED);
-            tab.setGravity(Gravity.CENTER);
+            tab.setGravity(Gravity.CENTER); tab.setMinHeight(ui.dp(48));
             tab.setPadding(0, ui.dp(10), 0, ui.dp(10));
-            if (active) tab.setBackground(ui.shape(WHITE, 12, 0));
+            if (active) tab.setBackground(ui.shape(WHITE, 24, 0));
             tab.setSelected(active);
             boolean open = i == 0;
-            tab.setOnClickListener(view -> { onlyOpen = open; activity.renderCurrent(); });
+            tab.setOnClickListener(view -> { onlyOpen = open; activity.screenState().map.putBoolean("noticesOnlyOpen", open); activity.renderCurrent(); });
             filter.addView(tab, new LinearLayout.LayoutParams(0, -2, 1));
         }
         LinearLayout.LayoutParams filterParams = new LinearLayout.LayoutParams(-1, -2);
@@ -202,6 +204,7 @@ public final class NoticeScreens {
             LinearLayout wait = panel(body, 18);
             wait.addView(ui.text(status.isEmpty() ? "Abriendo el aviso…" : status, 15, false,
                 status.startsWith("No se pudo") ? RED : MUTED));
+            ui.link(wait, "Reintentar", () -> activity.openNotice(activity.currentNoticeId()));
             return;
         }
         LinearLayout head = panel(body, 18);
@@ -211,13 +214,13 @@ public final class NoticeScreens {
         who.setPadding(0, ui.dp(4), 0, ui.dp(8));
         head.addView(who);
         head.addView(pill(notice.state, notice.stateName), new LinearLayout.LayoutParams(-2, -2));
-        if (!status.isEmpty()) status(head, status);
+        if (!status.isEmpty()) { status(head, status); ui.link(head, "Volver a cargar", () -> activity.openNotice(notice.id)); }
 
         // Mensajes: los tuyos a la derecha en verde claro; los de la otra persona a la izquierda en blanco.
         for (Notices.Message message : notice.messages) {
             LinearLayout bubble = ui.column();
             bubble.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12));
-            bubble.setBackground(ui.shape(message.mine ? SOFT : WHITE, 18, message.mine ? 0 : LINE));
+            bubble.setBackground(ui.shape(message.mine ? SOFT : WHITE, 26, message.mine ? 0 : LINE));
             bubble.addView(ui.text(message.mine ? "Tú" : message.author, 13, true, message.mine ? GREEN : INK));
             TextView text = ui.text(message.text, 15, false, INK);
             text.setPadding(0, ui.dp(4), 0, ui.dp(4));
@@ -227,7 +230,7 @@ public final class NoticeScreens {
             bubble.addView(ui.text(Quality.when(Quality.utc(message.createdAt)), 11, false, MUTED));
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
             params.bottomMargin = ui.dp(10);
-            if (message.mine) params.leftMargin = ui.dp(40); else params.rightMargin = ui.dp(40);
+            if (message.mine) params.leftMargin = ui.dp(activity.getResources().getConfiguration().fontScale >= 1.5f ? 12 : 32); else params.rightMargin = ui.dp(activity.getResources().getConfiguration().fontScale >= 1.5f ? 12 : 32);
             body.addView(bubble, params);
         }
 
@@ -259,9 +262,12 @@ public final class NoticeScreens {
         form.addView(help);
         long[] chosen = {0};
         RadioGroup people = new RadioGroup(activity);
+        people.setTag("recipients");
         for (Notices.Contact contact : inbox.contacts) {
             RadioButton option = new RadioButton(activity);
             option.setId(View.generateViewId());
+            option.setTag(String.valueOf(contact.id));
+            option.setMinHeight(ui.dp(48));
             option.setText(contact.label());
             option.setTextSize(15);
             option.setTextColor(INK);
@@ -274,7 +280,12 @@ public final class NoticeScreens {
         LinearLayout.LayoutParams peopleParams = new LinearLayout.LayoutParams(-1, -2);
         peopleParams.bottomMargin = ui.dp(12);
         form.addView(people, peopleParams);
-        if (inbox.contacts.isEmpty()) form.addView(ui.text("No hay nadie a quien puedas escribir todavía.", 14, false, MUTED));
+        if (inbox.contacts.isEmpty()) {
+            form.addView(ui.text("Aún no tienes destinatarios. Actualiza el equipo o contacta con soporte.", 14, false, MUTED));
+            ui.outline(form, "Actualizar contactos", activity::refreshNotices);
+            ui.outline(form, "Contactar con soporte", activity::contactSupport);
+            return;
+        }
 
         EditText subject = ui.field(form, "Asunto", "", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         subject.setFilters(new InputFilter[]{new InputFilter.LengthFilter(MAX_SUBJECT)});
@@ -282,8 +293,8 @@ public final class NoticeScreens {
         ui.button(form, "Enviar aviso", () -> {
             String title = subject.getText().toString().trim(), text = message.getText().toString().trim();
             if (chosen[0] == 0) { activity.message("Elige a quién escribir.", MainActivity.TONE_WARN); return; }
-            if (title.isEmpty()) { activity.message("Escribe el asunto.", MainActivity.TONE_WARN); return; }
-            if (text.isEmpty()) { activity.message("Escribe el mensaje antes de enviarlo.", MainActivity.TONE_WARN); return; }
+            if (title.isEmpty()) { subject.setError("Escribe el asunto"); subject.requestFocus(); return; }
+            if (text.isEmpty()) { message.setError("Escribe el mensaje antes de enviarlo"); message.requestFocus(); return; }
             activity.createNotice(chosen[0], title, text);
         });
     }

@@ -63,7 +63,8 @@ public final class AuthScreens {
         boolean mandatory = screen == Screen.CHANGE_PASSWORD && auth.user != null && auth.user.mustChangePassword;
         if (screen != Screen.LOGIN && !mandatory) {
             ImageView back = ui.image(R.drawable.ic_back, 48, 48);
-            back.setPadding(0, ui.dp(3), ui.dp(25), ui.dp(23));
+            back.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12));
+            back.setBackground(ui.shape(WHITE, 18, 0));
             back.setContentDescription("Atrás");
             back.setOnClickListener(view -> activity.onBackPressed());
             brand.addView(back, new FrameLayout.LayoutParams(ui.dp(48), ui.dp(48), Gravity.TOP | Gravity.START));
@@ -72,7 +73,7 @@ public final class AuthScreens {
         String title, description;
         switch (screen) {
             case FORGOT: title = "Recuperar contraseña"; description = "Te enviaremos un correo con un código para establecer una nueva contraseña."; break;
-            case RESET: title = "Nueva contraseña"; description = "Introduce el código del correo (caduca en 10 minutos) y tu nueva contraseña."; break;
+            case RESET: title = "Nueva contraseña"; description = "Si tu cuenta está habilitada, recibirás un código válido 10 minutos. Revisa spam o solicita otro código."; break;
             case EDIT_PROFILE: title = "Datos personales"; description = "Tu perfil se guarda en la misma base de datos que la web."; break;
             case CHANGE_PASSWORD:
                 title = (auth.user != null && auth.user.mustChangePassword) ? "Sustituye tu contraseña temporal" : "Cambiar contraseña";
@@ -81,13 +82,14 @@ public final class AuthScreens {
             default: title = "Iniciar sesión"; description = "Entra con la cuenta que te dio tu organización para ver tu sensor, tus mediciones y tus datos personales.";
         }
         TextView heading = ui.label(body, title, 30, true, INK);
-        heading.setGravity(Gravity.CENTER);
+        ui.heading(heading);
+        heading.setGravity(Gravity.START);
         if (screen == Screen.LOGIN) {
             LinearLayout.LayoutParams headingParams = (LinearLayout.LayoutParams) heading.getLayoutParams();
             headingParams.bottomMargin = ui.dp(8);
         }
         TextView intro = ui.label(body, description, 14, false, MUTED);
-        intro.setGravity(Gravity.CENTER);
+        intro.setGravity(Gravity.START);
         if (screen == Screen.LOGIN) {
             intro.setLineSpacing(ui.dp(3), 1f);
             LinearLayout.LayoutParams introParams = (LinearLayout.LayoutParams) intro.getLayoutParams();
@@ -96,9 +98,8 @@ public final class AuthScreens {
         if (mandatory) ui.link(body, "Cerrar sesión", activity::logout);
         LinearLayout card = ui.card(body);
         if (screen == Screen.LOGIN) {
-            card.setBackground(ui.shape(WHITE, 20, 0));
-            card.setElevation(ui.dp(5));
-            card.setPadding(ui.dp(20), ui.dp(24), ui.dp(20), ui.dp(20));
+            ui.surface(card, 32);
+            card.setPadding(ui.dp(22), ui.dp(24), ui.dp(22), ui.dp(24));
             LinearLayout.LayoutParams cardParams = (LinearLayout.LayoutParams) card.getLayoutParams();
             cardParams.bottomMargin = ui.dp(16);
         }
@@ -153,14 +154,14 @@ public final class AuthScreens {
         // En la web su botón avisa de que no está disponible; aquí no se muestra para no confundir.
         LinearLayout googleBtn = ui.socialButton("Continuar con Google", R.drawable.ic_google_logo, WHITE, INK, 26, () -> socialLogin("google"));
         googleBtn.setContentDescription("Continuar con Google");
-        card.addView(googleBtn, new LinearLayout.LayoutParams(-1, ui.dp(52)));
+        card.addView(googleBtn, new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout.LayoutParams biometricParams = new LinearLayout.LayoutParams(-1, -2);
         biometricParams.topMargin = ui.dp(10);
         LinearLayout biometricButton = ui.socialButton("Entrar con huella o cara", R.drawable.ic_fingerprint, DARK, WHITE, 26,
             activity::loginWithFingerprint);
         biometricButton.setContentDescription("Entrar con huella o cara");
-        biometricParams.height = ui.dp(52);
+        biometricParams.height = -2;
         card.addView(biometricButton, biometricParams);
 
         // Banner "Solo quieres ver el aire de tu ciudad"
@@ -181,11 +182,16 @@ public final class AuthScreens {
         TextView mapLink = ui.text("Ver mapa", 13, true, GREEN);
         mapLink.setPaintFlags(mapLink.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
         mapLink.setPadding(ui.dp(8), ui.dp(4), 0, ui.dp(4));
+        mapLink.setMinHeight(ui.dp(48));
+        mapLink.setMinWidth(ui.dp(48));
+        mapLink.setGravity(Gravity.CENTER);
         mapLink.setFocusable(true);
         mapLink.setOnClickListener(v -> activity.go(Screen.MAP));
         mapRow.addView(mapLink);
 
         banner.addView(mapRow);
+
+        ui.link(body, "Privacidad y datos", () -> activity.go(Screen.PRIVACY));
 
         // No hay registro libre: las cuentas vienen con los kits AERIQ (ver modelo de negocio en doc/android.md).
         LinearLayout kit = ui.banner(body, Views.BANNER_BG);
@@ -204,6 +210,8 @@ public final class AuthScreens {
         TextView kitLink = ui.text("Solicitar un kit", 13, true, GREEN);
         kitLink.setPaintFlags(kitLink.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
         kitLink.setPadding(ui.dp(8), ui.dp(4), 0, ui.dp(4));
+        kitLink.setMinHeight(ui.dp(48));
+        kitLink.setGravity(Gravity.CENTER);
         kitLink.setFocusable(true);
         kitLink.setContentDescription("Solicitar un kit AERIQ en la web");
         kitLink.setOnClickListener(v -> activity.open(com.aeriq.app.data.ApiRoutes.BASE + "solicitar.html"));
@@ -313,16 +321,11 @@ public final class AuthScreens {
      * Descripción: Procesa show google error y devuelve el resultado correspondiente..
      */
     private void showGoogleError(String message, Throwable error) {
-        String detail = error == null ? "" : "\n\n" + error.getClass().getSimpleName()
-            + (error.getMessage() == null ? "" : ": " + error.getMessage());
-        if (error == null) Log.e(AUTH_TAG, message);
-        else Log.e(AUTH_TAG, message, error);
-        if (!activity.isFinishing()) {
-            new AlertDialog.Builder(activity)
-                .setTitle("Error al entrar con Google")
-                .setMessage(message + detail)
-                .setPositiveButton("Cerrar", null)
-                .show();
+        Log.w(AUTH_TAG, error == null ? "Rechazo de autenticación" : error.getClass().getSimpleName());
+        if (!activity.isFinishing() && !activity.isDestroyed()) {
+            new AlertDialog.Builder(activity).setTitle("No se pudo completar el acceso")
+                .setMessage("Reinténtalo o entra con tu correo. Si continúa, contacta con tu organización para revisar la configuración de Google.")
+                .setPositiveButton("Usar correo", null).show();
         }
     }
 
@@ -338,6 +341,7 @@ public final class AuthScreens {
             submit(card, "Enviar código", "forgot", Screen.RESET, () -> validEmail(email) ? null : "Escribe un correo electrónico válido.",
                 () -> new Object[]{"email", value(email)});
         } else {
+            ui.link(card, "Solicitar otro código o corregir correo", () -> activity.go(Screen.FORGOT));
             EditText code = ui.field(card, "Código", "", InputType.TYPE_CLASS_NUMBER);
             code.setHint("000000");
             code.setSaveEnabled(false);
@@ -399,14 +403,17 @@ public final class AuthScreens {
             if (auth.busy) return;
             String wrong = problem.get();
             if (wrong != null && !wrong.isEmpty()) {
+                showFieldError(card, wrong);
                 activity.message(wrong, MainActivity.TONE_ERROR);
                 return;
             }
             button.setEnabled(false);
             activity.submit(action, result -> {
                 button.setEnabled(true);
+                if (!result.success) showFieldError(card, result.message);
+                else activity.clearCurrentDraft();
                 activity.message(result.message, (result.success ? MainActivity.TONE_OK : MainActivity.TONE_ERROR));
-                if (result.success && next != null) activity.go(next);
+                activity.authFeedback(action, next, result);
             }, fields.get());
         });
         return button;
@@ -416,12 +423,26 @@ public final class AuthScreens {
      * Diseño lógico: input: Text --> value() --> Text
      * Descripción: Procesa value y devuelve el resultado correspondiente.
      */
+    private void showFieldError(LinearLayout card, String message) {
+        java.util.List<EditText> fields = new java.util.ArrayList<>();
+        ScreenState.visit(card, view -> { if (view instanceof EditText) fields.add((EditText) view); });
+        EditText first = null;
+        for (EditText field : fields) {
+            String key = String.valueOf(field.getTag()).toLowerCase(java.util.Locale.ROOT);
+            if (key.contains("correo") && (message.toLowerCase(java.util.Locale.ROOT).contains("correo") || !validEmail(field))) { first = field; break; }
+            if (key.contains("código") && message.toLowerCase(java.util.Locale.ROOT).contains("código")) { first = field; break; }
+            if (first == null && (field.length() == 0 || key.contains("contraseña"))) first = field;
+        }
+        if (first == null && !fields.isEmpty()) first = fields.get(0);
+        if (first != null) { first.setError(message); first.requestFocus(); }
+    }
+
     private static String value(EditText input) { return input.getText().toString(); }
     /**
      * Diseño lógico: input: Text --> validEmail() --> B
      * Descripción: Procesa valid email y devuelve el resultado correspondiente.
      */
-    private static boolean validEmail(EditText input) { return value(input).contains("@"); }
+    private static boolean validEmail(EditText input) { return android.util.Patterns.EMAIL_ADDRESS.matcher(value(input).trim()).matches(); }
     /**
      * Diseño lógico: password: Text, confirm: Text --> newPassword() --> Text
      * Descripción: Procesa new password y devuelve el resultado correspondiente.

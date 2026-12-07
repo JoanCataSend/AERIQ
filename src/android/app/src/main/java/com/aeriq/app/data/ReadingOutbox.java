@@ -34,13 +34,13 @@ public final class ReadingOutbox extends SQLiteOpenHelper {
    * Diseño lógico: context: Text, name: Text --> ReadingOutbox() --> Text
    * Descripción: Procesa reading outbox y devuelve el resultado correspondiente.
    */
-    ReadingOutbox(Context context, String name) { super(context, name, null, 1); }
+    ReadingOutbox(Context context, String name) { super(context, name, null, 2); }
     /**
      * Diseño lógico: (SQLiteDatabase db) --> onCreate()
      * Descripción: Describe la operación realizada y su resultado.
      */
     @Override public void onCreate(SQLiteDatabase db) {
-        db.execSQL("CREATE TABLE outbox (event TEXT PRIMARY KEY, owner INTEGER NOT NULL, payload TEXT NOT NULL, blocked INTEGER NOT NULL DEFAULT 0, error TEXT NOT NULL DEFAULT '')");
+        db.execSQL("CREATE TABLE outbox (event TEXT PRIMARY KEY, owner INTEGER NOT NULL, payload TEXT NOT NULL, blocked INTEGER NOT NULL DEFAULT 0, error TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL DEFAULT 0)");
         db.execSQL("CREATE INDEX owner_pending ON outbox(owner,blocked)");
     }
     /**
@@ -48,7 +48,17 @@ public final class ReadingOutbox extends SQLiteOpenHelper {
      * Descripción: Describe la operación realizada y su resultado.
      */
     @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        throw new IllegalStateException("Migración de cola no implementada; no se borran lecturas");
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE outbox ADD COLUMN created_at INTEGER NOT NULL DEFAULT 0");
+            try (Cursor cursor = db.rawQuery("SELECT event,payload FROM outbox", null)) {
+                while (cursor.moveToNext()) {
+                    ContentValues row = new ContentValues();
+                    row.put("payload", PayloadCipher.seal(cursor.getString(1)));
+                    row.put("created_at", System.currentTimeMillis());
+                    db.update("outbox", row, "event=?", new String[]{cursor.getString(0)});
+                }
+            }
+        }
     }
     /**
      * Diseño lógico: owner: Z, event: Text, payload: Text --> add()
@@ -56,7 +66,7 @@ public final class ReadingOutbox extends SQLiteOpenHelper {
      */
     public void add(long owner, String event, String payload) {
         ContentValues row = new ContentValues();
-        row.put("owner", owner); row.put("event", event); row.put("payload", payload);
+        row.put("owner", owner); row.put("event", event); row.put("payload", PayloadCipher.seal(payload)); row.put("created_at", System.currentTimeMillis());
         getWritableDatabase().insertOrThrow("outbox", null, row);
     }
     /**
@@ -66,7 +76,10 @@ public final class ReadingOutbox extends SQLiteOpenHelper {
     public List<Entry> next(long owner) {
         List<Entry> rows = new ArrayList<>();
         try (Cursor c = getReadableDatabase().rawQuery("SELECT event,payload FROM outbox WHERE owner=? AND blocked=0 ORDER BY rowid LIMIT 20", new String[]{Long.toString(owner)})) {
-            while (c.moveToNext()) rows.add(new Entry(c.getString(0), c.getString(1)));
+            while (c.moveToNext()) {
+                try { rows.add(new Entry(c.getString(0), PayloadCipher.open(c.getString(1)))); }
+                catch (IllegalStateException error) { block(owner, c.getString(0), error.getMessage()); }
+            }
         }
         return rows;
     }
@@ -102,4 +115,13 @@ public final class ReadingOutbox extends SQLiteOpenHelper {
             c.moveToFirst(); return c.getInt(0);
         }
     }
+    public void clear(long owner) { getWritableDatabase().delete("outbox", "owner=?", new String[]{String.valueOf(owner)}); }
+    public String summary(long owner) {
+        StringBuilder text = new StringBuilder(count(owner, false) + " pendientes · " + count(owner, true) + " requieren revisión");
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT error FROM outbox WHERE owner=? AND blocked=1 LIMIT 8", new String[]{String.valueOf(owner)})) {
+            while (c.moveToNext()) text.append("\n• ").append(c.getString(0));
+        }
+        return text.toString();
+    }
+
 }

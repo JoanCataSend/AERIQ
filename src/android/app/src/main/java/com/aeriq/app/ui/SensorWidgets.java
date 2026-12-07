@@ -50,6 +50,7 @@ public final class SensorWidgets {
             fill.setStyle(Paint.Style.FILL);
             fill.setColor(0xffe3f1eb);
             dot.setStrokeWidth(3 * density);
+            dot.setTypeface(new Views(context).font(false));
             setContentDescription("Gráfica de ozono de hoy");
         }
 
@@ -60,6 +61,9 @@ public final class SensorWidgets {
         public void setPoints(List<Point> values) {
             points = new ArrayList<>(values);
             points.sort(Comparator.comparingLong(point -> point.time));
+            String summary = "Ozono de hoy. " + points.size() + " observaciones.";
+            if (!points.isEmpty()) { Point last = points.get(points.size()-1); summary += " Última: " + Quality.number(last.value) + " ppb, " + Quality.when(last.time); }
+            setContentDescription(summary);
             invalidate();
         }
 
@@ -72,9 +76,15 @@ public final class SensorWidgets {
             float width = getWidth(), height = getHeight();
             float pad = 8 * density;
             if (points.isEmpty()) {
-                fill.setColor(0xffeef3f1);
-                canvas.drawRoundRect(0, height * .55f, width, height, 6 * density, 6 * density, fill);
-                fill.setColor(0xffe3f1eb);
+                dot.setStyle(Paint.Style.STROKE);
+                dot.setStrokeWidth(density);
+                dot.setColor(Views.LINE);
+                for (int i = 1; i <= 3; i++) canvas.drawLine(0, height * i / 4, width, height * i / 4, dot);
+                dot.setStyle(Paint.Style.FILL);
+                dot.setColor(Views.MUTED);
+                dot.setTextSize(13 * getResources().getDisplayMetrics().scaledDensity);
+                dot.setTextAlign(Paint.Align.CENTER);
+                canvas.drawText("Sin mediciones hoy", width / 2, height / 2, dot);
                 return;
             }
             long start = Quality.startOfToday();
@@ -190,8 +200,9 @@ public final class SensorWidgets {
         public HistoryBars(Context context) {
             super(context);
             density = context.getResources().getDisplayMetrics().density;
+            text.setTypeface(new Views(context).font(false));
             text.setColor(Views.MUTED);
-            text.setTextSize(12 * density);
+            text.setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 12, context.getResources().getDisplayMetrics()));
             setContentDescription("Gráfica de barras de ozono");
         }
 
@@ -205,6 +216,9 @@ public final class SensorWidgets {
             this.labels = labels;
             this.medium = medium;
             this.high = high;
+            StringBuilder summary = new StringBuilder("Gráfica de ozono. Valores por intervalo: ");
+            for (int i = 0; i < values.length; i++) summary.append(i + 1).append(": ").append(values[i] == null ? "sin datos" : Quality.number(values[i])).append("; ");
+            setContentDescription(summary);
             invalidate();
         }
 
@@ -214,7 +228,7 @@ public final class SensorWidgets {
          */
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
-            float width = getWidth(), labelArea = 26 * density, chart = getHeight() - labelArea;
+            float width = getWidth(), labelArea = Math.max(26 * density, text.getTextSize() * 1.8f), chart = getHeight() - labelArea;
             paint.setColor(0xffe9eeec);
             paint.setStrokeWidth(density);
             for (int i = 0; i < 4; i++) {
@@ -242,7 +256,7 @@ public final class SensorWidgets {
                 canvas.drawRoundRect(center - bar / 2, top, center + bar / 2, chart, r, r, paint);
             }
             if (labels.length == 0) return;
-            float baseline = chart + 20 * density;
+            float baseline = chart + Math.max(20 * density, text.getTextSize() * 1.3f);
             for (int i = 0; i < labels.length; i++) {
                 float x = labels.length == 1 ? width / 2 : i * width / (labels.length - 1);
                 float w = text.measureText(labels[i]);
@@ -266,8 +280,9 @@ public final class SensorWidgets {
         public CompareChart(Context context) {
             super(context);
             density = context.getResources().getDisplayMetrics().density;
+            text.setTypeface(new Views(context).font(false));
             text.setColor(Views.MUTED);
-            text.setTextSize(12 * density);
+            text.setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 12, context.getResources().getDisplayMetrics()));
             setContentDescription("Comparación de zonas");
         }
 

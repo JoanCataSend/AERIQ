@@ -26,15 +26,15 @@
         <!-- Solo vertical: al girar el móvil la pantalla no cambia. En tablets con Android 16 o
              superior el sistema puede ignorar este bloqueo en pantallas grandes. -->
         <activity android:name=".MainActivity" android:exported="true"
-            android:screenOrientation="portrait">
+            android:resizeableActivity="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <!-- stopWithTask: al quitar la app de recientes la medición se para. -->
+        <!-- La captura pertenece al servicio; se detiene con Parar de medir. -->
         <service android:name=".MeasurementService" android:exported="false"
-            android:stopWithTask="true"
+            android:stopWithTask="false"
             android:foregroundServiceType="connectedDevice|location" />
     </application>
 </manifest>

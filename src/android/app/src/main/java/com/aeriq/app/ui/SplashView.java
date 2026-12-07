@@ -78,7 +78,7 @@ public final class SplashView extends View {
         reduced = scale == 0f;
         text.setColor(Views.INK);
         text.setTextAlign(Paint.Align.CENTER);
-        text.setTypeface(Typeface.create("sans-serif-black", Typeface.BOLD));
+        text.setTypeface(new Views(context).font(true));
         text.setLetterSpacing(0.12f);
         setContentDescription("AERIQ");
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
@@ -95,7 +95,7 @@ public final class SplashView extends View {
         if (reduced) {
             progress = 1;
             invalidate();
-            postDelayed(this::finish, STATIC_DURATION);
+            post(this::finish);
             return;
         }
         animator = ValueAnimator.ofFloat(0, 1);

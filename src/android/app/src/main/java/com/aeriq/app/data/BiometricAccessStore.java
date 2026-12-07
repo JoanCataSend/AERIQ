@@ -31,12 +31,12 @@ public final class BiometricAccessStore {
     private static final String STORE_NAME = "aeriq_biometric_access";
     private static final String LAST_USER = "biometric_last_user";
     private static final String EMAIL_PREFIX = "biometric_email_user_";
-    private static final String PROOF_PREFIX = "AERIQ_BIOMETRIC_ACCESS_V1:";
+    private static final String PROOF_PREFIX = "AERIQ_BIOMETRIC_ACCESS_V2:";
     private final SharedPreferences prefs;
     public static final class Credential {
         public final String email;
-        public final String password;
-        Credential(String email, String password) { this.email = email; this.password = password; }
+        public final String token;
+        Credential(String email, String token) { this.email = email; this.token = token; }
     }
 
     /**
@@ -45,6 +45,11 @@ public final class BiometricAccessStore {
      */
     public BiometricAccessStore(Context context) {
         prefs = context.getApplicationContext().getSharedPreferences(STORE_NAME, Context.MODE_PRIVATE);
+        // Erase legacy password records; never silently reuse the former credential.
+        for (String key : prefs.getAll().keySet()) if (key.startsWith(RECORD_PREFIX)) {
+            try { long id = Long.parseLong(key.substring(RECORD_PREFIX.length())); if (prefs.getInt("version_" + id, 0) != 2) disable(id); }
+            catch (NumberFormatException ignored) { prefs.edit().remove(key).apply(); }
+        }
     }
 
     /**
@@ -63,7 +68,7 @@ public final class BiometricAccessStore {
      * Descripción: Procesa has enrollment y devuelve el resultado correspondiente.
      */
     public synchronized boolean hasEnrollment(long userId) {
-        return userId > 0 && prefs.contains(recordKey(userId));
+        return userId > 0 && prefs.getInt("version_" + userId, 0) == 2 && prefs.contains(recordKey(userId));
     }
 
     /**
@@ -126,20 +131,20 @@ public final class BiometricAccessStore {
      * Diseño lógico: userId: Z, authorizedCipher: Text, email: Text, password: Text --> finishEnrollment()
      * Descripción: Procesa finish enrollment y devuelve el resultado correspondiente..
      */
-    public synchronized void finishEnrollment(long userId, Cipher authorizedCipher, String email, String password) throws Exception {
+    public synchronized void finishEnrollment(long userId, Cipher authorizedCipher, String email, String token) throws Exception {
         requireUser(userId);
         if (authorizedCipher == null || authorizedCipher.getIV() == null || email == null || email.trim().isEmpty()
-            || password == null || password.isEmpty()) {
+            || token == null || token.isEmpty()) {
             throw new IllegalArgumentException("Falta la operación biométrica autorizada");
         }
         JSONObject payload = new JSONObject();
         payload.put("proof", PROOF_PREFIX + userId);
         payload.put("email", email.trim());
-        payload.put("password", password);
+        payload.put("token", token);
         byte[] ciphertext = authorizedCipher.doFinal(payload.toString().getBytes(StandardCharsets.UTF_8));
         String value = encode(authorizedCipher.getIV()) + ":" + encode(ciphertext);
         if (!prefs.edit().putString(recordKey(userId), value).putLong(LAST_USER, userId)
-            .putString(EMAIL_PREFIX + userId, email.trim()).commit()) {
+            .putString(EMAIL_PREFIX + userId, email.trim()).putInt("version_" + userId, 2).putString("hash_" + userId, hash(token)).commit()) {
             throw new IllegalStateException("No se pudo guardar el acceso biométrico");
         }
     }
@@ -175,8 +180,8 @@ public final class BiometricAccessStore {
         byte[] actual = payload.optString("proof").getBytes(StandardCharsets.UTF_8);
         if (!MessageDigest.isEqual(expected, actual)) return null;
         String email = payload.optString("email");
-        String password = payload.optString("password");
-        return email.isEmpty() || password.isEmpty() ? null : new Credential(email, password);
+        String token = payload.optString("token");
+        return email.isEmpty() || token.isEmpty() ? null : new Credential(email, token);
     }
 
     /**
@@ -195,6 +200,18 @@ public final class BiometricAccessStore {
      * Diseño lógico: userId: Z --> getKey() --> Text
      * Descripción: Procesa get key y devuelve el resultado correspondiente.
      */
+    public synchronized void rememberRevocation(long userId, String token) {
+        try { prefs.edit().putString("hash_" + userId, hash(token)).commit(); }
+        catch (Exception e) { throw new IllegalStateException("No se pudo preparar la revocación", e); }
+    }
+    public synchronized String pendingRevocation(long userId) { return prefs.getString("hash_" + userId, ""); }
+    public synchronized void revoked(long userId) { prefs.edit().remove("hash_" + userId).apply(); }
+    public static String hash(String token) throws Exception {
+        byte[] bytes = MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8));
+        StringBuilder out = new StringBuilder(); for (byte b : bytes) out.append(String.format(java.util.Locale.ROOT, "%02x", b & 255));
+        return out.toString();
+    }
+
     private SecretKey getKey(long userId) throws Exception {
         KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
         keyStore.load(null);

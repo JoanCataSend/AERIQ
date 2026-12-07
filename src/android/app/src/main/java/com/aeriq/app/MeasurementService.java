@@ -40,7 +40,7 @@ public final class MeasurementService extends Service {
     private static final long WAKE_LOCK_MS = 60 * 60_000L;
 
     /** La actividad lo rellena para enterarse de «Parar de medir» desde la notificación. */
-    static Runnable onStopRequested;
+
     private static boolean running;
 
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -59,14 +59,16 @@ public final class MeasurementService extends Service {
      * Descripción: Arranca o actualiza el servicio. Solo se puede llamar con la app delante: Android no deja
      * iniciar un servicio en primer plano desde segundo plano.
      */
-    static void start(Context context, String sensor) {
+    static boolean start(Context context, String sensor) {
         Intent intent = new Intent(context, MeasurementService.class).setAction(ACTION_START)
             .putExtra(EXTRA_SENSOR, sensor == null ? "" : sensor);
         try {
             if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent);
             else context.startService(intent);
+            return true;
         } catch (IllegalStateException | SecurityException notAllowed) {
-            // Sin permiso o desde segundo plano: la medición sigue mientras la app esté abierta.
+            CaptureRuntime.get(context).serviceRejected();
+            return false;
         }
     }
 
@@ -90,26 +92,25 @@ public final class MeasurementService extends Service {
      */
     @Override public int onStartCommand(Intent intent, int flags, int id) {
         if (intent != null && ACTION_STOP.equals(intent.getAction())) {
-            Runnable stop = onStopRequested;
-            if (stop != null) stop.run(); // la app deja de enviar y llama a stop()
+            CaptureRuntime.get(this).stop();
             stopSelf();
             return START_NOT_STICKY;
         }
-        if (intent == null) { // relanzado por el sistema sin la app: no hay nada que medir
-            stopSelf();
-            return START_NOT_STICKY;
-        }
-        String sensor = intent.getStringExtra(EXTRA_SENSOR);
+        CaptureRuntime runtime = CaptureRuntime.get(this);
+        if (!runtime.enabled && !runtime.recover()) { stopSelf(); return START_NOT_STICKY; }
+        String sensor = runtime.selected() == null ? "" : runtime.selected().name;
         try {
             Notification notification = notification(sensor);
             if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, notification, types());
             else startForeground(NOTIFICATION_ID, notification);
         } catch (RuntimeException notAllowed) {
             // Android 12+ lo rechaza si la app ya no está delante; Android 14+ si falta un permiso del tipo.
+            runtime.serviceRejected();
             stopSelf();
             return START_NOT_STICKY;
         }
         running = true;
+        runtime.serviceStarted();
         if (wakeLock == null) {
             PowerManager power = getSystemService(PowerManager.class);
             if (power != null) {
@@ -118,7 +119,7 @@ public final class MeasurementService extends Service {
                 renewWakeLock.run();
             }
         }
-        return START_NOT_STICKY;
+        return START_STICKY;
     }
 
     /**
@@ -168,6 +169,9 @@ public final class MeasurementService extends Service {
         }
         String title = sensor == null || sensor.isEmpty() ? "AERIQ · Midiendo" : "AERIQ · Midiendo con " + sensor;
         builder.setSmallIcon(R.drawable.ic_pulse)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setPublicVersion((Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this)).setSmallIcon(R.drawable.ic_pulse)
+                .setContentTitle("AERIQ · Medición en curso").build())
             .setContentTitle(title)
             .setContentText("Las lecturas se guardan en el móvil y se envían cuando hay conexión.")
             .setContentIntent(open)
@@ -185,6 +189,7 @@ public final class MeasurementService extends Service {
      */
     @Override public void onDestroy() {
         running = false;
+        CaptureRuntime.get(this).serviceDestroyed();
         main.removeCallbacks(renewWakeLock);
         if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
         wakeLock = null;

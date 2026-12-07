@@ -25,35 +25,9 @@ import java.util.concurrent.*;
 import java.util.function.Consumer;
 
 public final class MainActivity extends androidx.fragment.app.FragmentActivity {
-    /**
-     * Escala de la interfaz. El diseño de Figma mide 390 dp de ancho. Solo se encoge en pantallas más estrechas que
-     * el diseño (ancho / 390), y como mucho hasta UI_SCALE_MIN; en móviles de 390 dp o más se ve a tamaño normal.
-     * Antes era un 0,88 fijo y en móviles de 411 dp todo quedaba pequeño (la app se dibujaba como si midiera 467 dp).
-     */
-    public static final float UI_SCALE_MIN = 0.88f, DESIGN_WIDTH_DP = 390f;
-
-    /**
-     * Diseño lógico: (android.content.Context base) --> attachBaseContext()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
-    @Override protected void attachBaseContext(android.content.Context base) {
-        android.content.res.Configuration config = new android.content.res.Configuration(base.getResources().getConfiguration());
-        int density = config.densityDpi;
-        float scale = config.screenWidthDp > 0
-            ? Math.max(UI_SCALE_MIN, Math.min(1f, config.screenWidthDp / DESIGN_WIDTH_DP)) : 1f;
-        if (density > 0 && scale < 1f) {
-            config.densityDpi = Math.round(density * scale);
-            if (config.screenWidthDp > 0) config.screenWidthDp = Math.round(config.screenWidthDp / scale);
-            if (config.screenHeightDp > 0) config.screenHeightDp = Math.round(config.screenHeightDp / scale);
-            if (config.smallestScreenWidthDp > 0) config.smallestScreenWidthDp = Math.round(config.smallestScreenWidthDp / scale);
-            base = base.createConfigurationContext(config);
-        }
-        super.attachBaseContext(base);
-    }
-
     public enum Screen {
         LOGIN, FORGOT, RESET, MAP, LEARN, SENSOR, LINK, HISTORY,
-        CONFIG, COMPARE, SERVICES, ACCOUNT, EDIT_PROFILE, CHANGE_PASSWORD, PANEL, ASSIGN, NOTICES, NOTICE, NOTICE_NEW
+        CONFIG, COMPARE, SERVICES, ACCOUNT, EDIT_PROFILE, CHANGE_PASSWORD, PANEL, ASSIGN, NOTICES, NOTICE, NOTICE_NEW, PRIVACY
     }
     /**
      * Diseño lógico: run()
@@ -62,12 +36,17 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
     private static final EnumSet<Screen> SENSOR_SCREENS = EnumSet.of(Screen.SENSOR, Screen.LINK, Screen.HISTORY, Screen.CONFIG);
     private static final EnumSet<Screen> NOTICE_SCREENS = EnumSet.of(Screen.NOTICES, Screen.NOTICE, Screen.NOTICE_NEW);
     private static final EnumSet<Screen> PUBLIC = EnumSet.of(
-        Screen.LOGIN, Screen.FORGOT, Screen.RESET, Screen.MAP, Screen.LEARN, Screen.COMPARE);
-    private static final int BLE_PERMISSION = 1, ENABLE_BLUETOOTH = 2, GPS_CAPTURE = 3, GPS_MAP = 4, EXPORT = 5, EXPORT_PDF = 6, NOTIFICATIONS = 7;
+        Screen.LOGIN, Screen.FORGOT, Screen.RESET, Screen.MAP, Screen.LEARN, Screen.COMPARE, Screen.PRIVACY);
+    private static final int BLE_PERMISSION = 1, ENABLE_BLUETOOTH = 2, GPS_CAPTURE = 3, GPS_MAP = 4, EXPORT = 5, EXPORT_PDF = 6, NOTIFICATIONS = 7, EXPORT_HTML = 8;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService maps = Executors.newSingleThreadExecutor();
     private Screen current = Screen.LOGIN;
     private Views ui;
+    private ScreenState screenState;
+    private CaptureRuntime capture;
+    private String renderedKey = "";
+    private boolean rail;
+    private boolean renderedBusy;
     private AeriqAuthManager auth;
     private AppPrefs prefs;
     private BiometricAccessStore biometricAccess;
@@ -76,11 +55,13 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
     private ForegroundCaptureLocation location;
     private PublicMapScreen mapScreen;
     private LinearLayout root, body, header, navigation;
-    private FrameLayout stage; // contenedor a pantalla completa (mapa)
+    private FrameLayout appFrame, stage; // contenedor a pantalla completa (mapa)
     private ScrollView scroll;
+    private View navigationFade;
+    private int systemBottom, keyboardBottom;
     private boolean sharing, started, restoring = true;
     // Medición en segundo plano: cada permiso o aviso se pide una vez por apertura de la app.
-    private boolean notificationsAsked, backgroundAdvised, locationAsking;
+    private boolean notificationsAsked, backgroundAdvised, locationAsking, explainingCapture, discardApproved;
     private long lastSyncAt;
     private List<OrbAssignment> assignments = Collections.emptyList();
     private List<StoredReading> history = Collections.emptyList();
@@ -88,16 +69,23 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
     private String historyStatus = "Consulta el historial de tu campaña";
     private String serverStatus = "Envío desactivado";
     private List<StoredReading> exportRows;
-    private String exportTitle = "";
+    private String exportTitle = "", exportOrganization = "", exportCoverage = "";
     private Runnable updateLive;
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             // Con la app en segundo plano (midiendo) solo se reintentan los envíos: la pantalla no se toca.
+            if (started && screenState.map.containsKey("auth_result_screen")) {
+                String target = screenState.map.getString("auth_result_screen"); screenState.map.remove("auth_result_screen");
+                go(Screen.valueOf(target));
+            }
+            sharing = capture.enabled;
+            serverStatus = capture.status;
+            if (started && NOTICE_SCREENS.contains(current) && renderedBusy != operationBusy()) render();
             if (started && updateLive != null) updateLive.run();
             long now = android.os.SystemClock.elapsedRealtime();
             if (workerAccount() && now - lastSyncAt >= 30000) {
                 lastSyncAt = now;
-                field.flushPending(status -> serverStatus = status);
+                field.flushPending(status -> capture.status = status);
                 if (started && (current == Screen.SENSOR || current == Screen.HISTORY)) refreshHistory();
             }
             main.postDelayed(this, 1000);
@@ -119,37 +107,39 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
             | (Build.VERSION.SDK_INT >= 26 ? View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0));
         ui = new Views(this);
-        auth = new AeriqAuthManager(this);
+        screenState = new androidx.lifecycle.ViewModelProvider(this).get(ScreenState.class);
+        screenState.restore(state);
+        capture = CaptureRuntime.get(this);
+        auth = capture.auth;
         prefs = new AppPrefs(this);
         biometricAccess = new BiometricAccessStore(this);
-        field = new AeriqFieldClient(this, auth::sessionToken, () -> auth.user == null ? 0L : auth.user.id);
-        location = new ForegroundCaptureLocation(this);
-        ble = new AeriqBleController(this, this::receive);
-        ble.onBattery = this::receiveBattery;
+        field = capture.field;
+        location = capture.location;
+        ble = capture.ble;
+        sharing = capture.enabled;
+        assignments = capture.assignments();
         // «Parar de medir» desde la notificación fija.
-        MeasurementService.onStopRequested = () -> {
-            setSharing(false);
-            if (!started) {
-                main.removeCallbacks(tick);
-                ble.stopScan();
-            } else {
-                render();
-                message("Medición parada.", TONE_OK);
-            }
-        };
-        // El operador no tiene que vincular a mano su único sensor: al verlo por Bluetooth se conecta y empieza a enviar.
-        ble.onAutoSelect = () -> {
+        capture.attach(() -> {
             OrbAssignment sensor = selected();
             setSharing(sensor != null && !sensor.simulated);
             if (current == Screen.SENSOR || current == Screen.LINK) render();
-        };
+        });
         if (state != null) {
+            noticeId = state.getLong("notice_id", 0);
             // Una pantalla guardada que ya no existe (por ejemplo, la antigua Premium) vuelve al inicio de sesión.
             try { current = Screen.valueOf(state.getString("screen", Screen.LOGIN.name())); }
             catch (IllegalArgumentException removed) { current = Screen.LOGIN; }
         }
         setContentView(R.layout.activity_main);
         root = findViewById(R.id.shell);
+        appFrame = findViewById(R.id.app_frame);
+        navigationFade = new View(this);
+        navigationFade.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        navigationFade.setBackground(new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{0x00f5f8f6, 0xe6f5f8f6, Views.BACKGROUND}));
+        FrameLayout.LayoutParams fadeParams = new FrameLayout.LayoutParams(-1, ui.dp(120), Gravity.BOTTOM);
+        appFrame.addView(navigationFade, appFrame.getChildCount() - 1, fadeParams);
         header = findViewById(R.id.header);
         navigation = findViewById(R.id.navigation);
         scroll = findViewById(R.id.scroll);
@@ -157,14 +147,30 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         stage = new FrameLayout(this);
         stage.setVisibility(View.GONE);
         root.addView(stage, root.indexOfChild(scroll) + 1, new LinearLayout.LayoutParams(-1, 0, 1));
-        root.setOnApplyWindowInsetsListener((view, insets) -> {
-            view.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
-                insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+        appFrame.setOnApplyWindowInsetsListener((view, insets) -> {
+            systemBottom = insets.getStableInsetBottom();
+            keyboardBottom = insets.getSystemWindowInsetBottom() > systemBottom + ui.dp(100)
+                ? insets.getSystemWindowInsetBottom() : 0;
+            root.setTag(new int[]{insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(), insets.getSystemWindowInsetRight()});
+            applyShellPadding();
+            FrameLayout.LayoutParams navParams = (FrameLayout.LayoutParams) navigation.getLayoutParams();
+            navParams.setMargins(ui.dp(16) + insets.getSystemWindowInsetLeft(), 0,
+                ui.dp(16) + insets.getSystemWindowInsetRight(), rail ? 0 : systemBottom + ui.dp(12));
+            navigation.setLayoutParams(navParams);
+            updateContentInsets();
             return insets.consumeSystemWindowInsets();
         });
+        navigation.addOnLayoutChangeListener((view, l, t, r, b, ol, ot, or, ob) -> {
+            if (b - t != ob - ot) updateContentInsets();
+        });
+        scroll.setClipToPadding(false);
         ui.add(body, new ProgressBar(this));
         // HU34/HU33: la animación sale en cada arranque nuevo (no al recrear la actividad); después, el tutorial si nunca se vio.
         if (state == null) showIntro();
+        if (capture.enabled && auth.user != null) {
+            restoring = false; go(current.ordinal() <= Screen.RESET.ordinal() ? Screen.MAP : current);
+            refreshWorker(); return;
+        }
         long biometricUserId = auth.savedUserId();
         boolean legacyBiometric = prefs.consumeLegacyFingerprint(biometricUserId);
         if (legacyBiometric && !biometricAccess.hasEnrollment(biometricUserId) && auth.sessionToken() != null) {
@@ -209,6 +215,9 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         state.putString("screen", current.name());
+        state.putLong("notice_id", noticeId);
+        if (mapScreen != null) mapScreen.saveState();
+        screenState.save(state);
     }
 
     /**
@@ -216,14 +225,22 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
      * Descripción: Procesa go y devuelve el resultado correspondiente..
      */
     public void go(Screen destination) {
+        if (!discardApproved && destination != current && current == Screen.EDIT_PROFILE && screenState.dirty(draftKey())) {
+            final Screen target = destination;
+            new android.app.AlertDialog.Builder(this).setTitle("Cambios sin guardar")
+                .setMessage("Puedes seguir editando o descartar los cambios de tu perfil.")
+                .setNegativeButton("Seguir editando", null)
+                .setPositiveButton("Descartar", (dialog, which) -> { screenState.clear(draftKey()); discardApproved = true; go(target); discardApproved = false; }).show();
+            return;
+        }
         if (auth.user != null && auth.user.mustChangePassword) destination = Screen.CHANGE_PASSWORD;
         else if (auth.user == null && !PUBLIC.contains(destination)) {
             destination = Screen.LOGIN;
             message("Inicia sesión con la cuenta de tu organización para usar tu sensor.", TONE_WARN);
         } else if (auth.user != null && !auth.user.collects() && SENSOR_SCREENS.contains(destination)) {
             // Los administradores no miden: su pestaña es Panel (gestión en la web).
-            destination = Screen.PANEL;
-        } else if (destination == Screen.PANEL && (auth.user == null || auth.user.collects())) {
+            destination = auth.user.manages() ? Screen.PANEL : Screen.ACCOUNT;
+        } else if (destination == Screen.PANEL && (auth.user == null || !auth.user.manages())) {
             destination = auth.user == null ? Screen.LOGIN : Screen.SENSOR;
         } else if (destination == Screen.ASSIGN && (auth.user == null
             || !auth.user.can(AeriqAuthManager.User.PERMISSION_TEAM))) {
@@ -260,6 +277,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         updateLive = null;
         header.removeAllViews();
         navigation.removeAllViews();
+        if (renderedKey != null && scroll.getVisibility() == View.VISIBLE) screenState.map.putInt("scroll:" + renderedKey, scroll.getScrollY());
         body.removeAllViews();
         stage.removeAllViews();
         stage.setVisibility(View.GONE);
@@ -268,9 +286,11 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         boolean form = current.ordinal() <= Screen.RESET.ordinal()
             || current == Screen.EDIT_PROFILE || current == Screen.CHANGE_PASSWORD;
         navigation.setVisibility(form ? View.GONE : View.VISIBLE);
+        updateContentInsets();
         header.setVisibility(form ? View.GONE : View.VISIBLE);
         if (form) {
             new AuthScreens(this, ui, auth).show(current, body);
+            bindScreenState();
             return;
         }
         showNavigation();
@@ -282,6 +302,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
                 scroll.setVisibility(View.GONE);
                 stage.setVisibility(View.VISIBLE);
                 mapScreen = new PublicMapScreen(this, ui, stage, maps);
+                mapScreen.setNavigationClearance(navigationClearance());
                 if (started) mapScreen.resume();
                 break;
             case LEARN:
@@ -332,6 +353,10 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
                 title("Nuevo aviso", Screen.NOTICES);
                 noticeScreens().compose(body, noticeInbox);
                 break;
+            case PRIVACY:
+                title("Privacidad y datos", signedIn() ? Screen.ACCOUNT : Screen.LOGIN);
+                PrivacyScreen.show(this, ui, body);
+                break;
             case ACCOUNT:
                 title("Cuenta", null);
                 design.account(body, auth.user, selected(), sharing, prefs);
@@ -339,12 +364,72 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
             default:
                 throw new IllegalStateException(current.name());
         }
+        bindScreenState();
     }
 
-    /**
-     * Diseño lógico: title: Text, back: Text --> title()
-     * Descripción: Procesa title y devuelve el resultado correspondiente..
-     */
+    public ScreenState screenState() { return screenState; }
+    private String draftKey() { return (auth.user == null ? 0 : auth.user.id) + ":" + current.name()
+        + (current == Screen.NOTICE ? ":" + noticeId : ""); }
+    private void bindScreenState() {
+        renderedKey = draftKey();
+        renderedBusy = operationBusy();
+        screenState.bind(renderedKey, body);
+        setSendingButtons(operationBusy());
+        int savedScroll = screenState.map.getInt("scroll:" + renderedKey, 0);
+        scroll.post(() -> scroll.scrollTo(0, savedScroll));
+        String status = screenState.messages.get(renderedKey);
+        if (status != null && !status.isEmpty()) ui.note(body, status);
+    }
+    public void authFeedback(String action, Screen next, AeriqAuthManager.Result result) {
+        Screen destination = result.success && next != null ? next : current;
+        String key = (auth.user == null ? 0 : auth.user.id) + ":" + destination.name();
+        screenState.messages.put(key, result.message);
+        if (result.success && "change-password".equals(action)) screenState.messages.put(key, result.message + " Si usabas huella o cara, actívala de nuevo desde Cuenta.");
+        if (isDestroyed()) { screenState.map.putString("auth_result_screen", destination.name()); return; }
+        if (result.success && next != null) go(next);
+    }
+    public void bindDraft(String key, View form) { screenState.bind((auth.user == null ? 0 : auth.user.id) + ":" + key, form); }
+    public void clearCurrentDraft() { screenState.clear(renderedKey == null ? draftKey() : renderedKey); }
+    public boolean operationBusy() { return screenState.sending.contains(draftKey()); }
+
+    /** Espacio seguro para desplazar el contenido por encima de la barra flotante. */
+    private void applyShellPadding() {
+        int[] inset = root.getTag() instanceof int[] ? (int[]) root.getTag() : new int[]{0,0,0};
+        boolean side = rail && navigation.getVisibility() == View.VISIBLE;
+        root.setPadding(inset[0] + (side ? ui.dp(144) : 0), inset[1], inset[2], 0);
+        android.widget.FrameLayout.LayoutParams contentParams = (android.widget.FrameLayout.LayoutParams) body.getLayoutParams();
+        int available = getResources().getDisplayMetrics().widthPixels - root.getPaddingLeft() - root.getPaddingRight();
+        contentParams.width = Math.min(available, ui.dp(760));
+        contentParams.gravity = Gravity.CENTER_HORIZONTAL;
+        body.setLayoutParams(contentParams);
+    }
+
+    private int navigationClearance() {
+        return rail ? systemBottom + ui.dp(16)
+            : systemBottom + Math.max(navigation.getHeight(), ui.dp(66)) + ui.dp(24);
+    }
+
+    private void updateContentInsets() {
+        boolean form = navigation.getVisibility() == View.GONE;
+        applyShellPadding();
+        int bottom = keyboardBottom > 0 ? keyboardBottom
+            : form ? systemBottom : navigationClearance();
+        scroll.setPadding(0, 0, 0, bottom);
+        if (keyboardBottom > 0) scroll.post(() -> {
+            View focus = scroll.findFocus();
+            if (focus != null && focus != scroll) focus.requestRectangleOnScreen(
+                new android.graphics.Rect(0, 0, focus.getWidth(), focus.getHeight()), true);
+        });
+        navigationFade.setVisibility(form || rail || current == Screen.MAP || keyboardBottom > 0 ? View.GONE : View.VISIBLE);
+        FrameLayout.LayoutParams fadeParams = (FrameLayout.LayoutParams) navigationFade.getLayoutParams();
+        int fadeHeight = navigationClearance() + ui.dp(12);
+        if (fadeParams.height != fadeHeight) {
+            fadeParams.height = fadeHeight;
+            navigationFade.setLayoutParams(fadeParams);
+        }
+        if (mapScreen != null) mapScreen.setNavigationClearance(navigationClearance());
+    }
+
     public void title(String title, Screen back) { title(title, back, 0, null); }
 
     /**
@@ -353,24 +438,28 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
      */
     public void title(String title, Screen back, int rightIcon, Runnable rightAction) {
         ImageView left = ui.image(back == null ? R.drawable.aeriq_mark : R.drawable.ic_back, 28, 28);
-        left.setPadding(0, ui.dp(18), ui.dp(20), ui.dp(18));
+        left.setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10));
+        left.setBackground(ui.shape(Views.WHITE, 18, 0));
         if (back != null) {
             left.setContentDescription("Atrás");
             left.setOnClickListener(view -> go(back));
         }
-        header.addView(left, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(66)));
-        TextView label = ui.text(title, 17, true, Views.INK);
-        label.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams leftParams = new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48));
+        leftParams.setMargins(0, ui.dp(10), ui.dp(14), ui.dp(10));
+        header.addView(left, leftParams);
+        TextView label = ui.text(title, 20, true, Views.INK);
+        ui.heading(label);
+        label.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         ui.weighted(header, label);
         if (rightIcon != 0) {
             ImageView right = ui.image(rightIcon, 28, 28);
-            right.setPadding(ui.dp(10), ui.dp(10), 0, ui.dp(10));
+            right.setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10));
             right.setColorFilter(Views.INK);
             right.setOnClickListener(view -> rightAction.run());
             header.addView(right, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
         } else {
             View right = new View(this);
-            header.addView(right, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
+            header.addView(right, new LinearLayout.LayoutParams(ui.dp(12), ui.dp(48)));
         }
     }
 
@@ -379,43 +468,71 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
      * Descripción: Procesa show navigation y devuelve el resultado correspondiente..
      */
     private void showNavigation() {
+        navigation.setBackground(ui.shape(Views.WHITE, 40, Views.LINE));
+        navigation.setElevation(ui.dp(5));
+        FrameLayout.LayoutParams navigationParams = (FrameLayout.LayoutParams) navigation.getLayoutParams();
+        navigationParams.gravity = Gravity.BOTTOM;
+        int[] safe = root.getTag() instanceof int[] ? (int[]) root.getTag() : new int[]{0,0,0};
+        navigationParams.setMargins(ui.dp(16) + safe[0], 0,
+            ui.dp(16) + safe[2], systemBottom + ui.dp(12));
+        navigation.setLayoutParams(navigationParams);
+        navigation.setPadding(ui.dp(6), ui.dp(3), ui.dp(6), ui.dp(3));
         // La segunda pestaña depende de los permisos: quien mide ve «Mi sensor»; quien gestiona, «Panel».
         // Sin cuenta no hay segunda pestaña (T55): solo el mapa público, Aprende y Cuenta (para entrar).
-        boolean manager = auth.user != null && !auth.user.collects() && auth.user.manages();
-        Screen[] routes;
-        String[] labels;
-        int[] icons;
-        if (auth.user == null) {
-            routes = new Screen[]{Screen.MAP, Screen.LEARN, Screen.ACCOUNT};
-            labels = new String[]{"Mapa", "Aprende", "Cuenta"};
-            icons = new int[]{R.drawable.figma_nav_map, R.drawable.figma_nav_book, R.drawable.figma_nav_user};
-        } else {
-            routes = new Screen[]{Screen.MAP, manager ? Screen.PANEL : Screen.SENSOR, Screen.LEARN, Screen.ACCOUNT};
-            labels = new String[]{"Mapa", manager ? "Panel" : "Mi sensor", "Aprende", "Cuenta"};
-            icons = new int[]{R.drawable.figma_nav_map, manager ? R.drawable.ic_sliders : R.drawable.figma_nav_chip,
-                R.drawable.figma_nav_book, R.drawable.figma_nav_user};
+        java.util.List<Screen> destinations = new ArrayList<>();
+        java.util.List<String> titles = new ArrayList<>();
+        java.util.List<Integer> symbols = new ArrayList<>();
+        destinations.add(Screen.MAP); titles.add("Mapa"); symbols.add(R.drawable.figma_nav_map);
+        if (auth.user != null && auth.user.collects()) {
+            destinations.add(Screen.SENSOR); titles.add("Mi sensor"); symbols.add(R.drawable.figma_nav_chip);
         }
+        if (auth.user != null && auth.user.manages()) {
+            destinations.add(Screen.PANEL); titles.add("Panel"); symbols.add(R.drawable.ic_sliders);
+        }
+        destinations.add(Screen.LEARN); titles.add("Aprende"); symbols.add(R.drawable.figma_nav_book);
+        destinations.add(Screen.ACCOUNT); titles.add("Cuenta"); symbols.add(R.drawable.figma_nav_user);
+        Screen[] routes = destinations.toArray(new Screen[0]);
+        String[] labels = titles.toArray(new String[0]);
+        int[] icons = new int[symbols.size()];
+        for (int i = 0; i < icons.length; i++) icons[i] = symbols.get(i);
+        rail = getResources().getConfiguration().screenWidthDp >= 600
+            && getResources().getConfiguration().screenHeightDp >= 480;
+        boolean largeNavigation = !rail && getResources().getConfiguration().fontScale >= 1.5f && routes.length > 3;
+        navigation.setOrientation(rail || largeNavigation ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        LinearLayout[] navigationRows = largeNavigation ? new LinearLayout[]{ui.row(), ui.row()} : null;
+        if (largeNavigation) for (LinearLayout row : navigationRows) navigation.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        navigationParams.width = rail ? ui.dp(112) : -1;
+        navigationParams.height = -2;
+        navigationParams.gravity = rail ? Gravity.START | Gravity.CENTER_VERTICAL : Gravity.BOTTOM;
+        navigationParams.bottomMargin = rail ? 0 : systemBottom + ui.dp(12);
+        navigation.setLayoutParams(navigationParams);
+        applyShellPadding();
         Screen active = current;
         if (EnumSet.of(Screen.LINK, Screen.CONFIG, Screen.HISTORY).contains(current)) active = Screen.SENSOR;
         if (current == Screen.COMPARE) active = Screen.MAP;
-        if (current == Screen.SERVICES || NOTICE_SCREENS.contains(current)) active = Screen.ACCOUNT;
+        if (current == Screen.SERVICES || current == Screen.PRIVACY || NOTICE_SCREENS.contains(current)) active = Screen.ACCOUNT;
         if (current == Screen.ASSIGN) active = Screen.PANEL;
         for (int index = 0; index < routes.length; index++) {
             Screen route = routes[index];
             boolean selected = active == route;
             LinearLayout tab = ui.column();
             tab.setGravity(Gravity.CENTER);
-            tab.setPadding(0, ui.dp(8), 0, ui.dp(8));
+            tab.setMinimumHeight(ui.dp(60));
+            tab.setSelected(selected);
+            tab.setFocusable(true);
+            tab.setPadding(0, ui.dp(6), 0, ui.dp(6));
             ImageView icon = ui.image(icons[index], 56, 30);
             icon.setPadding(ui.dp(17), ui.dp(4), ui.dp(17), ui.dp(4));
             icon.setColorFilter(selected ? Views.GREEN : Views.MUTED);
-            if (selected) icon.setBackground(ui.shape(Views.SOFT, 18, 0));
+            if (selected) tab.setBackground(ui.shape(Views.SOFT, 32, 0));
             tab.addView(icon, new LinearLayout.LayoutParams(ui.dp(56), ui.dp(30)));
             // La etiqueta ocupa todo el ancho de la pestaña: hay que centrar su texto
             // para que quede justo debajo del icono (si no, se pega a la izquierda).
             TextView label = ui.text(labels[index], 12, selected, selected ? Views.GREEN : Views.MUTED);
             label.setGravity(Gravity.CENTER);
-            label.setSingleLine(true);
+            label.setSingleLine(false);
+            label.setPadding(ui.dp(3), 0, ui.dp(3), 0);
+            if (Build.VERSION.SDK_INT >= 29) label.setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_HIGH_QUALITY);
             tab.addView(label, new LinearLayout.LayoutParams(-1, -2));
             tab.setContentDescription(labels[index]);
             tab.setTag("tour:tab:" + route.name()); // para el tour con foco (HU33)
@@ -434,7 +551,11 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
                     + (noticeInbox.unread == 1 ? " aviso nuevo" : " avisos nuevos"));
             }
             tab.setOnClickListener(view -> go(route));
-            ui.weighted(navigation, tab);
+            tab.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+            for (int i = 0; i < tab.getChildCount(); i++) tab.getChildAt(i).setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            if (largeNavigation) navigationRows[index < 3 ? 0 : 1].addView(tab, new LinearLayout.LayoutParams(0, -2, 1));
+            else if (rail) navigation.addView(tab, new LinearLayout.LayoutParams(-1, -2));
+            else navigation.addView(tab, new LinearLayout.LayoutParams(0, -1, 1));
         }
     }
 
@@ -451,6 +572,10 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
             boolean biometricPasswordChanged = result.success && "change-password".equals(action)
                 && auth.user != null && biometricAccess.hasEnrollment(auth.user.id);
             if (biometricPasswordChanged) biometricAccess.disable(auth.user.id);
+            if (result.success && auth.user != null && !biometricAccess.hasEnrollment(auth.user.id)) {
+                long owner = auth.user.id; String hash = biometricAccess.pendingRevocation(owner);
+                if (!hash.isEmpty()) auth.revokeBiometric(hash, ok -> { if (ok) biometricAccess.revoked(owner); });
+            }
             if (result.success && auth.user != null && !auth.user.mustChangePassword
                 && Arrays.asList("login", "reset-password", "change-password", "social-login", "google").contains(action)) {
                 refreshWorker();
@@ -480,6 +605,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
             message("Espera a que termine la operación.", TONE_WARN);
             return;
         }
+        screenState.clearAll();
         auth.logout();
         com.google.firebase.auth.FirebaseAuth.getInstance().signOut();
         clearWorker();
@@ -502,6 +628,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         ble.unlink();
         history = Collections.emptyList();
         assignments = Collections.emptyList();
+        capture.assignments(assignments);
     }
 
     /**
@@ -535,6 +662,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         field.assignments((rows, error) -> {
             if (error == null) {
                 assignments = rows;
+                capture.assignments(rows);
                 assignmentStatus = rows.size() + " asignaciones activas";
                 OrbAssignment only = onlyRealAssignment();
                 ble.preferredAddress = only == null ? null : only.address;
@@ -556,8 +684,8 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         if (!workerAccount()) return;
         historyStatus = "Consultando historial…";
         field.history((rows, error) -> {
-            if (error == null) history = rows;
-            historyStatus = error == null ? rows.size() + " lecturas disponibles · máximo 1.000" : error;
+            if (error == null || !rows.isEmpty()) history = rows;
+            historyStatus = error == null ? rows.size() + " lecturas disponibles" + (field.historyTruncated ? " · muestra parcial" : " · consulta completada") : error;
             if (current == Screen.HISTORY || current == Screen.SENSOR) render();
         });
     }
@@ -644,9 +772,26 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
      * Diseño lógico: to: Z, subject: Text, text: Text --> createNotice()
      * Descripción: Procesa create notice y devuelve el resultado correspondiente..
      */
+    private void setSendingButtons(boolean sending) {
+        ScreenState.visit(body, view -> {
+            if (view instanceof Button && String.valueOf(((Button) view).getText()).startsWith("Enviar")) view.setEnabled(!sending);
+        });
+    }
+    private void finishNoticeOperation(String key, String error) {
+        screenState.sending.remove(key);
+        if (error == null) { screenState.clear(key); screenState.requestConfirmed(key); }
+        else screenState.messages.put(key, "No enviado. " + error + " Tu borrador se conserva.");
+        if (!isDestroyed()) { setSendingButtons(false); if (error != null) render(); }
+    }
+
     public void createNotice(long to, String subject, String text) {
+        final String operation = draftKey();
+        if (!screenState.sending.add(operation)) return;
+        setSendingButtons(true);
         message("Enviando el aviso…", TONE_INFO);
-        field.createNotice(to, subject, text, (result, error) -> {
+        field.createNotice(to, subject, text, screenState.requestId(operation, to + "\n" + subject + "\n" + text), (result, error) -> {
+            finishNoticeOperation(operation, error);
+            if (isDestroyed()) return;
             if (error != null) { message(error, TONE_ERROR); return; }
             message(result, TONE_OK);
             go(Screen.NOTICES);
@@ -659,8 +804,13 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
      * Descripción: Procesa reply notice y devuelve el resultado correspondiente..
      */
     public void replyNotice(long id, String text) {
+        final String operation = draftKey();
+        if (!screenState.sending.add(operation)) return;
+        setSendingButtons(true);
         message("Enviando la respuesta…", TONE_INFO);
-        field.replyNotice(id, text, (result, error) -> {
+        field.replyNotice(id, text, screenState.requestId(operation, id + "\n" + text), (result, error) -> {
+            finishNoticeOperation(operation, error);
+            if (isDestroyed()) return;
             if (error != null) { message(error, TONE_ERROR); return; }
             message(result, TONE_OK);
             openNotice(id);
@@ -671,6 +821,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
      * Diseño lógico: id: Z --> closeNotice()
      * Descripción: Procesa close notice y devuelve el resultado correspondiente..
      */
+    public long currentNoticeId() { return noticeId; }
     public void closeNotice(long id) {
         field.closeNotice(id, (result, error) -> {
             if (error != null) { message(error, TONE_ERROR); return; }
@@ -701,16 +852,13 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
      * Descripción: Procesa assign sensor y devuelve el resultado correspondiente..
      */
     public void assignOrb(CampaignTeam.Device existing, String address, String name, CampaignTeam.Operator operator) {
-        message("Asignando " + name + " a " + operator.name + "…", TONE_INFO);
+        assignOrb(existing, address, name, operator, error -> { if (error != null) message("No asignado: " + error, TONE_ERROR); });
+    }
+    public void assignOrb(CampaignTeam.Device existing, String address, String name, CampaignTeam.Operator operator, Consumer<String> completion) {
         field.assignOrb(existing == null ? null : existing.id, name, address, operator.id,
             existing != null && existing.simulated, error -> {
-                if (error != null) {
-                    new android.app.AlertDialog.Builder(this).setTitle("No se pudo asignar el sensor")
-                        .setMessage(error).setPositiveButton("Entendido", null).show();
-                    return;
-                }
-                message(name + " asignado a " + operator.name + ". Le aparecerá al abrir la app.", TONE_OK);
-                refreshTeam();
+                completion.accept(error);
+                if (error == null && !isDestroyed()) { message(name + " asignado a " + operator.name, TONE_OK); refreshTeam(); }
             });
     }
 
@@ -788,7 +936,23 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
      * Descripción: Procesa set sharing y devuelve el resultado correspondiente..
      */
     public void setSharing(boolean enabled) {
+        String infoKey = "capture_explained_" + (auth.user == null ? 0 : auth.user.id);
+        android.content.SharedPreferences info = getSharedPreferences("aeriq_capture_info", MODE_PRIVATE);
+        if (enabled && selected() != null && !info.getBoolean(infoKey, false)) {
+            if (explainingCapture) return;
+            explainingCapture = true;
+            new android.app.AlertDialog.Builder(this).setTitle("Antes de iniciar la medición")
+                .setMessage("Las lecturas del sensor y, si das permiso, su ubicación y hora se enviarán a tu campaña. "
+                    + "Tu administrador decide si se publican en el mapa. Puedes parar desde Mi sensor o desde la notificación.")
+                .setNeutralButton("Privacidad", (dialog, which) -> go(Screen.PRIVACY))
+                .setNegativeButton("Ahora no", (dialog, which) -> { capture.stop(); sharing = false; })
+                .setPositiveButton("Iniciar medición", (dialog, which) -> { info.edit().putBoolean(infoKey, true).apply(); setSharing(true); render(); })
+                .setOnDismissListener(dialog -> explainingCapture = false).show();
+            return;
+        }
         sharing = enabled && selected() != null;
+        capture.setEnabled(sharing);
+        sharing = capture.enabled;
         serverStatus = sharing ? "Envío activado: esperando lecturas de campaña" : "Envío desactivado";
         if (!sharing) location.stop();
         else if (location.allowed()) {
@@ -817,7 +981,10 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
             return;
         }
         if (!started) return;
-        MeasurementService.start(this, sensorName(selected()));
+        if (!MeasurementService.start(this, sensorName(selected()))) {
+            message("Android no ha permitido activar la captura en segundo plano. Mantén la app abierta y revisa sus permisos.", TONE_WARN);
+            return;
+        }
         // Los permisos se piden de uno en uno: primero la ubicación (setSharing), después las notificaciones.
         if (locationAsking) return;
         if (Build.VERSION.SDK_INT >= 33 && !notificationsAsked
@@ -900,7 +1067,15 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
             ble.stopScan();
             return;
         }
-        if (!ble.hasScanPermissions()) requestPermissions(ble.requiredScanPermissions(), BLE_PERMISSION);
+        if (!ble.hasScanPermissions()) {
+            android.content.SharedPreferences permissionPrefs = getSharedPreferences("aeriq_permissions", MODE_PRIVATE);
+            boolean explain = false; for (String permission : ble.requiredScanPermissions()) explain |= shouldShowRequestPermissionRationale(permission);
+            if (permissionPrefs.getBoolean("bleAsked", false) && !explain) {
+                new android.app.AlertDialog.Builder(this).setTitle("Permiso de Bluetooth desactivado")
+                    .setMessage("Para buscar el Orb, activa los permisos de dispositivos cercanos en Ajustes. Puedes seguir usando el mapa sin ellos.")
+                    .setNegativeButton("Ahora no", null).setPositiveButton("Abrir ajustes", (d,w) -> startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null)))).show();
+            } else { permissionPrefs.edit().putBoolean("bleAsked", true).apply(); requestPermissions(ble.requiredScanPermissions(), BLE_PERMISSION); }
+        }
         else scanWithBluetooth();
     }
 
@@ -923,14 +1098,16 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
      * Diseño lógico: serverStatus() --> Text
      * Descripción: Procesa server status y devuelve el resultado correspondiente.
      */
-    public String serverStatus() { return serverStatus; }
+    public String serverStatus() { return (capture.enabled ? MeasurementService.isRunning() ? "Captura activa en segundo plano. " : "Captura con la app abierta; segundo plano no confirmado. " : "Captura detenida. ") + capture.status; }
+    public boolean receivingSensor() { return ble.lastAdvertisementAt > 0 && System.currentTimeMillis() - ble.lastAdvertisementAt <= 15_000; }
+    public boolean captureActive() { return capture.enabled; }
     /**
      * Diseño lógico: retryUploads()
      * Descripción: Procesa retry uploads y devuelve el resultado correspondiente..
      */
     public void retryUploads() {
         serverStatus = "Reintentando lecturas pendientes…";
-        field.retryPending(status -> serverStatus = status);
+        capture.retry();
     }
     /**
      * Diseño lógico: action: Text --> updateLive()
@@ -1070,38 +1247,40 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         }
 
         EditText passwordInput = new EditText(this);
-        passwordInput.setSingleLine(true);
-        passwordInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT
-            | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        passwordInput.setSingleLine(true); passwordInput.setSaveEnabled(false);
+        passwordInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
         passwordInput.setHint("Contraseña de AERIQ");
         passwordInput.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
-        new android.app.AlertDialog.Builder(this)
+        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
             .setTitle("Confirma tu contraseña")
-            .setMessage("Se guardará cifrada en este móvil para iniciar sesión después de validar tu huella o tu cara.")
-            .setView(passwordInput)
-            .setNegativeButton("Cancelar", (dialog, which) -> done.accept(false))
-            .setPositiveButton("Continuar", (dialog, which) -> {
-                String password = passwordInput.getText().toString();
-                if (password.isEmpty()) {
-                    message("Escribe tu contraseña para activar el acceso biométrico.", TONE_WARN);
-                    done.accept(false);
-                    return;
-                }
-                enrollBiometricCredential(userId, password, done);
-            })
-            .show();
+            .setMessage("La contraseña solo verifica tu identidad. Guardaremos una autorización revocable de 30 días protegida por tu biometría.")
+            .setView(passwordInput).setNegativeButton("Cancelar", (d,w) -> { passwordInput.setText(""); done.accept(false); })
+            .setPositiveButton("Continuar", null).create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String password = passwordInput.getText().toString();
+            if (password.isEmpty()) { passwordInput.setError("Escribe tu contraseña"); return; }
+            Button button = dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE); button.setEnabled(false);
+            auth.issueBiometric(password, token -> {
+                button.setEnabled(true);
+                if (token.isEmpty() || token.startsWith("ERROR:")) { passwordInput.setError(token.replace("ERROR:", "")); return; }
+                passwordInput.setText(""); dialog.dismiss();
+                biometricAccess.rememberRevocation(userId, token);
+                enrollBiometricCredential(userId, token, done);
+            });
+        }));
+        dialog.show();
     }
 
     /**
      * Diseño lógico: userId: Z, password: Text, done: Text --> enrollBiometricCredential()
      * Descripción: Procesa enroll biometric credential y devuelve el resultado correspondiente..
      */
-    private void enrollBiometricCredential(long userId, String password, Consumer<Boolean> done) {
+    private void enrollBiometricCredential(long userId, String credentialToken, Consumer<Boolean> done) {
         final Cipher cipher;
         try {
             cipher = biometricAccess.beginEnrollment(userId);
         } catch (Exception error) {
-            biometricAccess.disable(userId);
+            revokeIssuedBiometric(userId, credentialToken);
             message("No se pudo preparar la clave biométrica en este móvil.", TONE_ERROR);
             done.accept(false);
             return;
@@ -1117,10 +1296,10 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
                     try {
                         androidx.biometric.BiometricPrompt.CryptoObject crypto = result.getCryptoObject();
                         biometricAccess.finishEnrollment(userId, crypto == null ? null : crypto.getCipher(),
-                            auth.user.email, password);
+                            auth.user.email, credentialToken);
                         done.accept(true);
                     } catch (Exception error) {
-                        biometricAccess.disable(userId);
+                        revokeIssuedBiometric(userId, credentialToken);
                         message("No se pudo vincular la biometría a esta cuenta.", TONE_ERROR);
                         done.accept(false);
                     }
@@ -1131,7 +1310,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
                  * Descripción: Describe la operación realizada y su resultado.
                  */
                 @Override public void onAuthenticationError(int code, CharSequence error) {
-                    biometricAccess.disable(userId);
+                    revokeIssuedBiometric(userId, credentialToken);
                     if (code != androidx.biometric.BiometricPrompt.ERROR_USER_CANCELED
                         && code != androidx.biometric.BiometricPrompt.ERROR_CANCELED
                         && code != androidx.biometric.BiometricPrompt.ERROR_NEGATIVE_BUTTON) {
@@ -1154,7 +1333,17 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
      * Descripción: Procesa disable biometric access y devuelve el resultado correspondiente..
      */
     public void disableBiometricAccess(long userId) {
+        String hash = biometricAccess.pendingRevocation(userId);
         biometricAccess.disable(userId);
+        if (!hash.isEmpty()) auth.revokeBiometric(hash, ok -> {
+            if (ok) biometricAccess.revoked(userId);
+            else message("Desactivado en este móvil. La revocación del servidor se reintentará al iniciar sesión; caduca en 30 días.", TONE_WARN);
+        });
+    }
+    private void revokeIssuedBiometric(long userId, String token) {
+        biometricAccess.disable(userId);
+        try { auth.revokeBiometric(BiometricAccessStore.hash(token), ok -> { if (ok) biometricAccess.revoked(userId); }); }
+        catch (Exception ignored) { }
     }
 
     /**
@@ -1227,13 +1416,13 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
             message("No se pudieron recuperar las credenciales. Entra con tu correo y vuelve a activar la huella.", TONE_ERROR);
             return;
         }
-        auth.submit("login", loggedIn -> {
+        auth.unlockBiometric(credential.token, expectedUserId, loggedIn -> {
             if (!loggedIn.success) {
                 String detail = loggedIn.message == null ? "" : loggedIn.message;
                 String normalized = detail.toLowerCase(Locale.ROOT);
                 if (normalized.contains("contraseña incorrectos") || normalized.contains("no está activada")) {
                     biometricAccess.disable(expectedUserId);
-                    message("La contraseña guardada ya no es válida. Entra con correo y vuelve a activar la huella.", TONE_ERROR);
+                    message("La autorización biométrica ya no es válida. Entra con correo y vuelve a activar la huella.", TONE_ERROR);
                 } else {
                     message(detail.isEmpty()
                         ? "No se pudo iniciar sesión con la huella. Entra con tu correo y contraseña."
@@ -1249,7 +1438,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
             }
             go(Screen.MAP);
             refreshWorker();
-        }, "email", credential.email, "password", credential.password);
+        });
     }
 
     // Exportar CSV/PDF no se ofrece en la app (en la web el operador no descarga datos). Se conserva por si se habilita.
@@ -1258,8 +1447,23 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
      * Descripción: Procesa export pdf y devuelve el resultado correspondiente..
      */
     public void exportPdf(List<StoredReading> rows, String title) {
+        new android.app.AlertDialog.Builder(this).setTitle("Formato del informe")
+            .setItems(new String[]{"HTML accesible (tabla y encabezados)", "PDF visual"}, (dialog, index) -> {
+                if (index == 1) exportVisualPdf(rows, title);
+                else {
+                    exportRows = new ArrayList<>(rows); exportTitle = title; prepareExportMetadata();
+                    startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("text/html").addCategory(Intent.CATEGORY_OPENABLE)
+                        .putExtra(Intent.EXTRA_TITLE, "AERIQ-informe.html"), EXPORT_HTML);
+                }
+            }).setNegativeButton("Cancelar", null).show();
+    }
+    private void prepareExportMetadata() {
+        exportOrganization = auth.user == null ? "Consulta pública" : auth.user.organization;
+        exportCoverage = historyStatus + ". Muestra disponible; no implica cobertura continua.";
+    }
+    private void exportVisualPdf(List<StoredReading> rows, String title) {
         exportRows = new ArrayList<>(rows);
-        exportTitle = title;
+        exportTitle = title; prepareExportMetadata();
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/pdf")
             .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE, "AERIQ-historial.pdf");
         startActivityForResult(intent, EXPORT_PDF);
@@ -1280,8 +1484,9 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
             try (java.io.OutputStream output = getContentResolver().openOutputStream(uri)) {
                 if (output == null) throw new java.io.IOException("Destino no disponible");
                 android.graphics.Paint bold = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-                bold.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+                bold.setTypeface(ui.font(true));
                 android.graphics.Paint normal = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                normal.setTypeface(ui.font(false));
                 normal.setTextSize(9);
                 normal.setColor(0xff17201d);
                 java.text.SimpleDateFormat local = new java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault());
@@ -1299,7 +1504,8 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
                         bold.setTextSize(18); bold.setColor(0xff0e6b5e);
                         canvas.drawText("AERIQ · Historial de ozono", 40, y, bold); y += 20;
                         normal.setTextSize(10);
-                        canvas.drawText(title + " · " + rows.size() + " mediciones · generado " + local.format(new Date()), 40, y, normal); y += 16;
+                        canvas.drawText(clip(title + " · " + rows.size() + " mediciones · " + exportOrganization, 95), 40, y, normal); y += 16;
+                        canvas.drawText(clip(exportCoverage, 95), 40, y, normal); y += 16;
                         if (!rows.isEmpty()) {
                             String unit = rows.get(0).unit;
                             canvas.drawText(String.format(Locale.getDefault(), "Media %.1f %s · Mínimo %.1f · Máximo %.1f",
@@ -1313,7 +1519,8 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
                     canvas.drawText("sensor", 220, y, bold);
                     canvas.drawText("Zona", 390, y, bold);
                     y += 14;
-                    normal.setTextSize(9);
+                    normal.setTypeface(ui.font(false));
+                normal.setTextSize(9);
                     while (index < rows.size() && y < 805) {
                         StoredReading reading = rows.get(index++);
                         long time = com.aeriq.app.ui.Quality.utc(reading.date);
@@ -1352,6 +1559,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
      * Descripción: Procesa export y devuelve el resultado correspondiente..
      */
     public void export(List<StoredReading> rows) {
+        prepareExportMetadata();
         exportRows = new ArrayList<>(rows);
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("text/csv")
             .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE, "AERIQ-historial.csv");
@@ -1365,6 +1573,15 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         if (request == ENABLE_BLUETOOTH && ble.bluetoothEnabled()) ble.startScan();
+        if (request == EXPORT_HTML && result == RESULT_OK && data != null && exportRows != null) {
+            String html = MeasurementReport.html(exportRows, exportTitle, exportOrganization, exportCoverage); exportRows = null;
+            Uri uri = data.getData(); maps.execute(() -> {
+                try (java.io.OutputStream out = getContentResolver().openOutputStream(uri)) {
+                    if (out == null) throw new java.io.IOException("Destino no disponible");
+                    out.write(html.getBytes(java.nio.charset.StandardCharsets.UTF_8)); runOnUiThread(() -> message("Informe accesible guardado.", TONE_OK));
+                } catch (Exception e) { runOnUiThread(() -> message("No se pudo guardar el informe.", TONE_ERROR)); }
+            }); return;
+        }
         if (request == EXPORT_PDF && result == RESULT_OK && data != null && exportRows != null) {
             List<StoredReading> rows = exportRows;
             exportRows = null;
@@ -1373,7 +1590,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         }
         if (request == EXPORT && result == RESULT_OK && data != null && exportRows != null) {
             Uri uri = data.getData();
-            String csv = MeasurementCsv.format(exportRows);
+            String csv = MeasurementCsv.format(exportRows, exportOrganization, exportCoverage);
             exportRows = null;
             maps.execute(() -> {
 
@@ -1396,6 +1613,39 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
      * Diseño lógico: url: Text --> open()
      * Descripción: Procesa open y devuelve el resultado correspondiente..
      */
+    public String locationStatus() {
+        if (!location.allowed()) return "Sin permiso";
+        android.location.Location point = location.current();
+        return point == null ? "Sin posición reciente: revisa GPS y señal" : "Precisión ±" + Math.round(point.getAccuracy()) + " m · " + Quality.ago(System.currentTimeMillis() - point.getTime());
+    }
+    public void contactSupport() {
+        Intent email = new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:codigonorte.aeriq@gmail.com"));
+        email.putExtra(Intent.EXTRA_SUBJECT, "Consulta sobre AERIQ");
+        try { startActivity(email); }
+        catch (android.content.ActivityNotFoundException error) {
+            new android.app.AlertDialog.Builder(this).setTitle("Contactar con AERIQ")
+                .setMessage("Escribe a codigonorte.aeriq@gmail.com desde tu correo. No incluyas contraseñas ni códigos de acceso.")
+                .setPositiveButton("Copiar correo", (dialog, which) -> {
+                    ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(
+                        android.content.ClipData.newPlainText("Correo de AERIQ", "codigonorte.aeriq@gmail.com"));
+                }).setNegativeButton("Cerrar", null).show();
+        }
+    }
+    public void showPendingReadings() {
+        field.pendingSummary((text) -> new android.app.AlertDialog.Builder(this).setTitle("Lecturas de esta cuenta")
+            .setMessage(text + "\nSe conservan hasta confirmarse o hasta que decidas eliminarlas. No se envían con otra cuenta.")
+            .setPositiveButton("Reintentar", (dialog, which) -> retryUploads()).setNegativeButton("Cerrar", null).show());
+    }
+    public void confirmClearPending() {
+        field.pendingSummary(text -> new android.app.AlertDialog.Builder(this).setTitle("Eliminar pendientes de este móvil")
+            .setMessage(text + "\nEsta acción elimina la cola local de tu cuenta y no puede deshacerse. No borra lecturas ya guardadas en el servidor. "
+                + "Detendremos la captura antes de eliminarla.")
+            .setNegativeButton("Conservar", null).setPositiveButton("Eliminar pendientes", (dialog, which) -> {
+                setSharing(false); MeasurementService.stop(this);
+                field.clearPending(() -> message("Cola local de esta cuenta eliminada.", TONE_OK));
+            }).show());
+    }
+
     public void open(String url) {
         try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); }
         catch (android.content.ActivityNotFoundException error) { message("No hay navegador disponible.", TONE_ERROR); }
@@ -1459,6 +1709,11 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
      */
     @Override protected void onStart() {
         super.onStart();
+        sharing = capture.enabled;
+        capture.attach(() -> {
+            setSharing(selected() != null && !selected().simulated);
+            if (current == Screen.SENSOR || current == Screen.LINK) render();
+        });
         started = true;
         if ((ble.selectedAddress != null || ble.preferredAddress != null) && ble.hasScanPermissions() && ble.bluetoothEnabled()) ble.startScan();
         if (sharing) location.start();
@@ -1475,6 +1730,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
      * Descripción: Describe la operación realizada y su resultado.
      */
     @Override protected void onStop() {
+        capture.detach();
         started = false;
         // Midiendo, la captura sigue con el móvil bloqueado o en otra app: BLE, GPS y reintentos de envío
         // continúan y MeasurementService mantiene viva la app. Sin medir, se para todo como antes.
@@ -1483,6 +1739,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
             ble.stopScan();
             location.stop();
         }
+        main.removeCallbacks(tick);
         if (mapScreen != null) mapScreen.pause();
         super.onStop();
     }
@@ -1493,14 +1750,11 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
      */
     @Override protected void onDestroy() {
         // La captura vive en esta actividad: sin ella el servicio no tiene nada que mantener.
-        MeasurementService.onStopRequested = null;
-        MeasurementService.stop(this);
+        capture.detach();
         main.removeCallbacks(tick);
-        ble.stopScan();
-        location.stop();
+        if (!capture.enabled) { ble.stopScan(); location.stop(); }
         if (mapScreen != null) mapScreen.close();
-        auth.close();
-        field.close();
+
         maps.shutdownNow();
         super.onDestroy();
     }
@@ -1547,10 +1801,12 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         if (auth.user != null && auth.user.mustChangePassword) return;       // primero, la contraseña nueva
         if (current != Screen.MAP) go(Screen.MAP);
         FrameLayout content = findViewById(android.R.id.content);
+        appFrame.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         tutorial = new SpotlightTour(this, ui, tourSteps(), tag -> getWindow().getDecorView().findViewWithTag(tag), () -> {
             prefs.setTutorialSeen();
             content.removeView(tutorial);
             tutorial = null;
+            appFrame.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
         });
         content.addView(tutorial, new FrameLayout.LayoutParams(-1, -1));
         tutorial.start();
@@ -1600,6 +1856,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
             case RESET: go(Screen.FORGOT); break;
             case CONFIG: case HISTORY: case LINK: go(Screen.SENSOR); break;
             case ASSIGN: go(Screen.PANEL); break;
+            case PRIVACY: if (!signedIn()) { go(Screen.LOGIN); break; }
             case EDIT_PROFILE: case CHANGE_PASSWORD: case SERVICES: case NOTICES: go(Screen.ACCOUNT); break;
             case NOTICE: case NOTICE_NEW: go(Screen.NOTICES); break;
             case MAP: case LOGIN: finish(); break;

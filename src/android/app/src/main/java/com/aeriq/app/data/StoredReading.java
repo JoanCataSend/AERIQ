@@ -15,6 +15,8 @@ public final class StoredReading {
     public final int type;
     public final String unit, date, device, campaign, zone;
     public final Double latitude, longitude;
+    public Double accuracy;
+    public long assignmentId;
     public final boolean simulated;
 
     /**
@@ -50,11 +52,14 @@ public final class StoredReading {
      * Descripción: Procesa from json y devuelve el resultado correspondiente.
      */
     static StoredReading fromJson(JSONObject data) throws JSONException {
-        return new StoredReading(data.getLong("id"), data.getDouble("valor"), data.getString("unidad"),
+        StoredReading result = new StoredReading(data.getLong("id"), data.getDouble("valor"), data.getString("unidad"),
             data.getInt("tipo"), data.getString("capturada_en"), data.getString("dispositivo"),
             data.getString("campana"), data.getString("zona"),
             data.isNull("latitud") ? null : data.getDouble("latitud"),
             data.isNull("longitud") ? null : data.getDouble("longitud"),
             data.optInt("simulado") == 1 || data.optBoolean("simulado"), data.optLong("dispositivo_id"));
+        result.accuracy = data.isNull("precision_m") ? null : data.optDouble("precision_m");
+        result.assignmentId = data.optLong("asignacion_id");
+        return result;
     }
 }
