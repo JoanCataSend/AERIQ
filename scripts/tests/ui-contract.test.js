@@ -56,7 +56,8 @@ async function page(name,search=''){
   w.fetch=async(url,options={})=>{
     const u=new URL(url,'http://localhost/');const body=options.body?JSON.parse(options.body):null;calls.push({path:u.pathname,action:u.searchParams.get('action'),body});
     let data;
-    if(u.pathname==='/auth.php'&&u.searchParams.get('action')==='check-reset')data=globalThis.resetExpired?{ok:true,valid:false,state:'caducado',message:'El enlace ha caducado. Pide otro.'}:{ok:true,valid:true,state:'valido',message:''};
+    if(u.pathname==='/assistant.php'){if(globalThis.assistantDown)throw new TypeError('sin red');data={reply:'<b>Ozono bajo</b>',measurements:[],needsClarification:false,scope:'publico'};}
+    else if(u.pathname==='/auth.php'&&u.searchParams.get('action')==='check-reset')data=globalThis.resetExpired?{ok:true,valid:false,state:'caducado',message:'El enlace ha caducado. Pide otro.'}:{ok:true,valid:true,state:'valido',message:''};
     else if(u.pathname==='/auth.php')data={ok:true,csrf:'test',user:globalThis.noSession?null:user};
     else if(u.pathname==='/portal.php'&&String(u.searchParams.get('action')).startsWith('notice'))data=body?{ok:true,id:5,message:'Aviso enviado.'}:u.searchParams.get('action')==='notice-unread'?{unread:1}
       :u.searchParams.get('action')==='notice'?{notice:{id:5,asunto:'sensor sin batería',estado:'abierto',estado_nombre:'Abierto',cerrado:false,creado_en:'2026-11-20 09:00:00',mio:false,con_id:2,con_nombre:'Pau Operador',con_rol:'Operador'},messages:[{id:1,texto:'El sensor no carga.',creado_en:'2026-11-20 09:00:00',mio:false,autor:'Pau Operador'}]}
@@ -279,6 +280,18 @@ async function page(name,search=''){
   // Los enlaces antiguos (?service=estudio) siguen preseleccionando el servicio.
   p=await page('solicitar.html','?service=estudio');await wait();assert(p.document.querySelector('[name=interest][value=estudio]').checked);assert(!p.document.querySelector('[data-study]').hidden);assert.deepEqual(p.errors,[]);p.close();
   p=await page('mapa.html');assert(p.calls.some(c=>c.path==='/public.php'));assert(p.document.querySelector('#map-sensor-list').textContent.includes('68 ppb'));p.document.querySelector('[data-source=mine]').click();await wait();assert(p.calls.some(c=>c.path==='/portal.php'&&c.action==='map'));assert.deepEqual(p.errors,[]);p.close();
+  // Asistente: se entra desde el mapa; si falla, «Reintentar» reenvía la misma pregunta.
+  p=await page('mapa.html');assert.equal(p.document.querySelector('.map-assistant').getAttribute('href'),'asistente.html');p.close();
+  {
+    globalThis.assistantDown=true;p=await page('asistente.html');const d=p.document,sent=()=>p.calls.filter(c=>c.path==='/assistant.php').map(c=>c.body.message);
+    assert.deepEqual([...d.querySelectorAll('a')].map(a=>a.getAttribute('href')),['index.html','mapa.html']);
+    d.querySelector('#assistant-input').value='¿Cómo está la playa?';d.querySelector('#assistant-send').click();await wait();
+    assert(d.querySelector('.is-error'));assert.equal(d.querySelector('#assistant-input').value,'');
+    globalThis.assistantDown=false;d.querySelector('.is-error button').click();await wait();
+    assert.deepEqual(sent(),['¿Cómo está la playa?','¿Cómo está la playa?']);assert(!d.querySelector('.is-error,.is-wait'));
+    assert.equal(d.querySelectorAll('.is-user').length,1);assert.equal(d.querySelector('.is-assistant').textContent,'<b>Ozono bajo</b>');
+    assert.deepEqual(p.errors,[]);p.close();
+  }
   // Header: sin sesión «Iniciar sesión»; con sesión «Mi panel»/«Mi cuenta» según el rol y menú con tu nombre.
   globalThis.noSession=true;p=await page('index.html');let link=p.document.querySelector('#account-link');
   assert(p.document.querySelector('.site-header').hasAttribute('data-ready'));assert.equal(link.textContent,'Iniciar sesión');assert(!p.document.querySelector('.account-menu'));

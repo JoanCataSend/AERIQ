@@ -57,6 +57,7 @@ def main():
     args=argparse.ArgumentParser(description=__doc__)
     args.add_argument('--php',default='C:/xampp/php/php.exe')
     args.add_argument('--mysql-bin',default='C:/xampp/mysql/bin')
+    args.add_argument('--apache',default='C:/xampp/apache',help='Apache de XAMPP, solo para --servir')
     args.add_argument('--servir',action='store_true')
     args.add_argument('--modelo',default='qwen3.5:2b-q4_K_M')
     opt=args.parse_args()
@@ -94,16 +95,20 @@ def main():
             # Calles ya guardadas: la prueba no sale a Internet.
             (web/'server/.calles-cache.json').write_text(json.dumps({f'{lat:.4f},-0.1000':{'calle':street,'barrio':'','municipio':'Vilaprova'} for lat,street in [(39.0,'Carrer Alt'),(39.0010,'Carrer Baix'),(39.0020,'Carrer Real')]}),encoding='utf-8')
         (web/'server/AsistenteConfig.php').write_text(f"<?php return ['url'=>'{url}','model'=>'{opt.modelo}'];",encoding='utf-8')
-        php=subprocess.Popen([opt.php,'-S',f'127.0.0.1:{httpport}','-t',str(web)],stdout=log,stderr=log,creationflags=FLAGS)
+        # El servidor de PHP atiende de una en una: la web se pararía mientras la IA piensa. Para --servir, Apache.
+        command=[str(Path(opt.apache)/'bin/httpd.exe'),'-X','-f',str(apache_conf(folder,web,Path(opt.apache),Path(opt.php).parent,httpport))] if opt.servir else [opt.php,'-S',f'127.0.0.1:{httpport}','-t',str(web)]
+        php=subprocess.Popen(command,stdout=log,stderr=log,creationflags=FLAGS)
         if opt.servir:
             # Calles ya consultadas en la demostración anterior.
             if saved:shutil.copy2(saved[-1],web/'server/.calles-cache.json')
             shutil.copy2(ROOT/'scripts/tests/asistente-prueba.html',web/'asistente-prueba.html')
-            print(f'Chat de prueba: http://127.0.0.1:{httpport}/asistente-prueba.html (Ctrl+C para parar)',flush=True)
+            print(f'Web: http://127.0.0.1:{httpport}/mapa.html\nChat técnico: http://127.0.0.1:{httpport}/asistente-prueba.html\nLos cambios en src/web se ven al recargar. Ctrl+C para parar.',flush=True)
             # Sin límite de preguntas mientras se prueba.
+            tick=0
             while php.poll() is None:
-                sql('DELETE FROM aeriq.limites_acceso');time.sleep(20)
-            return
+                if tick%20==0:sql('DELETE FROM aeriq.limites_acceso')
+                sync(web,private);tick+=1;time.sleep(1)
+            raise RuntimeError(f'El servidor web se ha parado. ¿Está ocupado el puerto {httpport}? Detalles en {folder}')
         time.sleep(1)
         check(sql,f'http://127.0.0.1:{httpport}/',web,opt.php)
         print('Asistente: permisos, datos, aclaraciones y errores correctos.')
@@ -114,6 +119,44 @@ def main():
         for process in (php,db):
             if process:process.terminate();process.wait(20)
         log.close()
+
+# Diseño lógico: folder: Text, web: Text, apache: Text, php: Text, port: N --> apache_conf() --> Text
+# Descripción: Escribe una configuración mínima de Apache, sin tocar la de XAMPP, y devuelve su ruta.
+
+def apache_conf(folder,web,apache,php,port):
+    modules='\n'.join(f'LoadModule {m}_module modules/mod_{m}.so' for m in ['authz_core','dir','mime','headers'])
+    conf=folder/'httpd.conf';conf.write_text(f'''ServerRoot "{apache.as_posix()}"
+Listen 127.0.0.1:{port}
+ServerName 127.0.0.1:{port}
+PidFile "{folder.as_posix()}/httpd.pid"
+ErrorLog "{folder.as_posix()}/apache.log"
+ThreadsPerChild 20
+{modules}
+LoadFile "{php.as_posix()}/php8ts.dll"
+LoadModule php_module "{php.as_posix()}/php8apache2_4.dll"
+PHPIniDir "{php.as_posix()}"
+TypesConfig conf/mime.types
+AddDefaultCharset utf-8
+DirectoryIndex index.html
+DocumentRoot "{web.as_posix()}"
+<Directory "{web.as_posix()}">
+AllowOverride All
+Require all granted
+</Directory>
+<FilesMatch "\\.php$">
+SetHandler application/x-httpd-php
+</FilesMatch>
+''',encoding='utf-8');return conf
+
+# Diseño lógico: web: Text, private: [Text] --> sync()
+# Descripción: Copia a la demostración los archivos de src/web que hayan cambiado.
+
+def sync(web,private):
+    source=ROOT/'src/web'
+    for f in source.rglob('*'):
+        target=web/f.relative_to(source)
+        if f.is_file() and f.name not in private and (not target.exists() or f.stat().st_mtime>target.stat().st_mtime):
+            target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(f,target)
 
 # Diseño lógico: sql: Text, base: Text, web: Text, php: Text --> check()
 # Descripción: Comprueba aislamiento entre organizaciones, visitante, formato de los datos y errores HTTP.
@@ -164,7 +207,7 @@ def check(sql,base,web,php):
     # Visitante: solo lo publicado, con todos los campos, y lo descartado no cuenta.
     r=ask('Centro');assert r['scope']=='publico' and len(r['measurements'])==2,r
     top=r['measurements'][0];assert (top['calle'],top['valor'],top['unidad'],top['zona'],top['nivel'],top['origen'],top['estado'])==('Carrer Alt',130,'ppb','Centro','alto','simulado','valida') and top['fecha'].endswith('Z'),top
-    assert '130 ppb' in r['reply'] and 'simulados' in r['reply'] and '499' not in r['all']
+    assert 'Carrer Alt' in r['reply'] and 'ppb' not in r['reply'] and 'simulados' in r['reply'] and '499' not in r['all']
     assert len(ask('calle Baix')['measurements'])==1 and not ask('Baix')['measurements'] and len(ask('Vilaprova')['measurements'])==2
     # Cada cuenta ve lo publicado y lo suyo: (cuenta, zonas privadas visibles).
     for who,visible in [(None,''),('p',''),('a','Alfa'),('b','Beta'),('o1',''),('o2','Alfa')]:
@@ -180,6 +223,14 @@ def check(sql,base,web,php):
     assert ask('')['needsClarification'] and ask('mi zona')['needsClarification'] and ask('Centro',periodo='fechas',desde='2026-02-31')['needsClarification']
     r=ask('Madrid');assert r['reply'].startswith('No hay mediciones') and not r['measurements']
     assert not ask('Centro',periodo='fechas',desde='2020-01-01',hasta='2020-01-02')['measurements']
+    # Lo que el modelo pequeño no entiende lo completa el servidor: lugar sin extraer, seguimientos y previsiones.
+    def follow(message,*previous):
+        sql('USE aeriq; DELETE FROM limites_acceso');FAKE['intent']={'lugar':''}
+        return call({'message':message,'conversationHistory':[{'role':'user','content':p} for p in previous]})[1]
+    assert '«Madrid»' in follow('¿Cómo está el aire en Madrid?')['reply'] and follow('¿Y en mi calle?','¿Cómo está el Centro?')['needsClarification']
+    r=follow('¿Y en los últimos 3 días?','¿Cómo está el Centro?','¿Qué es el ozono?');assert r['measurements'] and 'de los últimos 3 días' in r['reply'],r
+    assert '«Oliva»' in follow('¿Y ayer?','¿Cómo está el Centro?','¿y en Oliva?')['reply']
+    assert follow('¿Cómo estará mañana el Centro?')['reply'].startswith('No hago previsiones') and follow('¿Cómo está el Centro por la mañana?')['measurements']
     # En cuanto hay una medición real, las simuladas no se usan.
     reading(1,33,39.002,0,200);r=ask('Centro');assert [m['origen'] for m in r['measurements']]==['real'] and r['measurements'][0]['valor']==33,r
     # Errores.

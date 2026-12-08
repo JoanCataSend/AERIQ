@@ -433,7 +433,9 @@ body[data-page="mapa"]{overflow-x:hidden}
 #map-info p:nth-of-type(1){font-variant-numeric:tabular-nums}
 #map-info p:nth-of-type(1){font-size:24px;font-weight:620;color:var(--ink);letter-spacing:-.02em;margin:4px 0 2px}
 #map-info p:last-child{margin-top:6px;padding-top:10px;border-top:1px solid var(--line);font-size:13px;color:var(--ink-3)}
-.map-legend{right:16px;bottom:28px;width:250px;padding:14px 16px}
+.map-legend{right:16px;bottom:88px;width:250px;padding:14px 16px}
+.map-assistant{position:absolute;z-index:800;right:16px;bottom:28px;box-shadow:var(--shadow-2)}
+.map-assistant:hover svg{transform:none}
 .map-legend strong{display:block;font-size:13.5px;font-weight:600}
 .map-legend .scale-strip{height:8px;margin-top:10px}
 .map-legend .scale-labels{font-size:12.5px;margin-top:8px}
@@ -511,7 +513,8 @@ body[data-page="mapa"]{overflow-x:hidden}
   /* En móvil el aviso ocupa el hueco del estado: dice lo mismo y lleva la acción. */
   .map-visual:has(.map-coverage-hint:not([hidden])) .map-loading{display:none}
   .map-visual:has(#map-info:not([hidden])) .map-coverage-hint{display:none}
-  #map-info{left:12px;right:12px;bottom:84px;width:auto}
+  #map-info{left:12px;right:12px;bottom:144px;width:auto}
+  .map-assistant{right:12px;bottom:84px}
 }
 @media (max-width:780px){
   /* Vista explosionada en móvil: escena a todo el ancho y una leyenda contextual con la pieza actual. */
@@ -1183,3 +1186,33 @@ th[aria-sort="ascending"] .sort-button,th[aria-sort="descending"] .sort-button{c
 .inbox-status.is-error{color:#7a5410;background:#fdf1d9;padding:8px 12px;border-radius:10px}
 .inbox-rows{overflow-x:hidden}
 .inbox-rows>*{max-width:100%}
+
+/* Asistente (asistente.html): la conversación se desplaza y el campo queda siempre abajo. */
+.assistant-page{display:flex;flex-direction:column;height:100vh;height:100dvh}
+.assistant-page .site-header{flex:none}
+.assistant-back{margin-left:auto;min-height:36px}
+.assistant{flex:1;min-height:0;display:flex;flex-direction:column;padding-bottom:14px}
+.assistant-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;outline:0}
+.assistant-intro,.assistant-log,.assistant-form,.assistant-note{width:min(100% - var(--gutter)*2,720px);margin-inline:auto}
+.assistant-intro{padding:clamp(32px,11vh,112px) 0 24px;text-align:center}
+.assistant-intro h1{font-size:clamp(30px,4.4vw,46px);font-weight:750;line-height:1.05;letter-spacing:-.035em}
+.assistant-intro p{margin-top:12px;font-size:18px;color:var(--ink-3)}
+.assistant-ideas{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:32px}
+.assistant-ideas button{min-height:60px;padding:12px 18px;border:0;border-radius:16px;background:var(--alt);font-size:15.5px;line-height:1.35;text-align:left;cursor:pointer;transition:background-color .2s}
+.assistant-ideas button:hover{background:var(--plate)}
+.assistant-log{display:grid;gap:12px;padding:24px 0}
+.assistant-log:empty{display:none}
+.assistant-msg{justify-self:start;max-width:min(88%,580px);padding:12px 18px;border-radius:20px;background:var(--alt);font-size:16.5px;line-height:1.5}
+.assistant-msg p{white-space:pre-line;overflow-wrap:anywhere}
+.assistant-msg.is-user{justify-self:end;background:var(--ink);color:#fff}
+.assistant-msg.is-error{background:var(--danger-tint)}
+.assistant-msg.is-error .btn{margin-top:10px}
+.assistant-msg.is-wait{color:var(--ink-3)}
+.assistant-msg.is-wait p::after{content:'…';animation:assistant-wait 1.2s ease-in-out infinite alternate}
+@keyframes assistant-wait{from{opacity:.15}}
+@media (prefers-reduced-motion:reduce){.assistant-msg.is-wait p::after{animation:none}}
+.assistant-form{display:flex;gap:10px;padding-top:12px}
+.assistant-form input.input{flex:1;min-width:0;height:48px;font-size:16px}
+.assistant-form .btn.btn-primary{margin-top:0}
+.assistant-note{margin-top:10px;font-size:13px;line-height:1.4;color:var(--ink-3);text-align:center}
+@media (max-width:560px){.assistant-ideas{grid-template-columns:1fr;gap:8px;margin-top:24px}.assistant-ideas button{min-height:48px}}

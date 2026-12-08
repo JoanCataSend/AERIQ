@@ -106,7 +106,7 @@ Respuesta 200:
 {"reply":"…","measurements":[{"zona":"Playa de Gandia","calle":"Carrer de Cibeles","municipio":"Gandia","valor":84,"unidad":"ppb","fecha":"2026-12-06T12:05:00Z","media":62.3,"maximo":87,"mediciones":24,"nivel":"moderado","nivelMaximo":"moderado","origen":"simulado","estado":"valida"}],"needsClarification":false,"scope":"publico"}
 ```
 
-`reply` es texto plano con saltos de línea y ya incluye los datos. `valor` y `fecha` son de la última medición (UTC); `calle` y `municipio` pueden ser `null`. `needsClarification` indica que falta la zona o las fechas. `scope` es `publico` u `organizacion`.
+`reply` es la conclusión en texto plano, corta y sin cifras; las cifras van en `measurements`. `valor` y `fecha` son de la última medición (UTC); `calle` y `municipio` pueden ser `null`. `needsClarification` indica que falta la zona o las fechas. `scope` es `publico` u `organizacion`.
 
 Errores `{error, retryable, field?}`: 400 petición no válida, 401 token caducado, 403 CSRF, 428 cuenta sin activar, 429 más de 20 preguntas en 5 minutos, 500 y 503 (la IA no responde) con `retryable: true`. Los 400 de JSON mal formado y los 429 solo llevan `error`. La primera respuesta puede tardar bastante mientras se carga el modelo: usa 5 minutos de espera máxima en el cliente. Ver [asistente](asistente.md).
 
