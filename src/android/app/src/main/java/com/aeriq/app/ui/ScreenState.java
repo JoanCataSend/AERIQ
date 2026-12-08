@@ -21,6 +21,7 @@ public final class ScreenState extends ViewModel {
     public final Bundle map = new Bundle();
     public final java.util.Set<String> sending = new java.util.HashSet<>();
     public final Map<String, String> messages = new HashMap<>();
+    public final com.aeriq.app.data.AssistantChat assistant = new com.aeriq.app.data.AssistantChat();
 
     public void bind(String screen, View root) { visit(root, view -> {
         if (view instanceof EditText && view.getTag() instanceof String) {
@@ -63,7 +64,7 @@ public final class ScreenState extends ViewModel {
         return map.getString(key);
     }
     public void requestConfirmed(String screen) { map.remove("request:" + screen); map.remove("request:" + screen + ":payload"); }
-    public void clearAll() { values.clear(); baseline.clear(); sensitive.clear(); messages.clear(); sending.clear(); map.clear(); }
+    public void clearAll() { values.clear(); baseline.clear(); sensitive.clear(); messages.clear(); sending.clear(); map.clear(); assistant.clear(); }
     public void restore(Bundle bundle) {
         if (bundle == null) return;
         Bundle drafts = bundle.getBundle("drafts");

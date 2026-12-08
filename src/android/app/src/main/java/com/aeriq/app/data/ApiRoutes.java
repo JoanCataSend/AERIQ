@@ -21,4 +21,7 @@ public final class ApiRoutes {
     public static final String TEAM = BASE + "mobile-team.php";
     /** Avisos entre personas de la organización (HU36). */
     public static final String NOTICES = BASE + "mobile-avisos.php";
+    /** Asistente: el del servidor, salvo que local.properties indique el del portátil (solo en la versión de pruebas). */
+    public static final boolean ASSISTANT_IS_LOCAL = !com.aeriq.app.BuildConfig.ASISTENTE_LOCAL.isEmpty();
+    public static final String ASSISTANT = ASSISTANT_IS_LOCAL ? com.aeriq.app.BuildConfig.ASISTENTE_LOCAL : BASE + "assistant.php";
 }

@@ -24,6 +24,18 @@ En Plesk no hay Ollama: el chat responde 503 («no está disponible») y el rest
 
 `asistente.html` es una página aparte a la que solo se llega desde el botón del mapa; desde ella se vuelve al mapa o a la portada. Está pensada para un par de preguntas rápidas sin cuenta. La conversación se conserva en la pestaña (`sessionStorage`) y se vacía al cambiar de cuenta. Si una pregunta falla, «Reintentar» la reenvía tal cual.
 
+## En la app Android
+
+El botón «Pregunta al asistente» del mapa abre la misma conversación (`AssistantScreen`, `AssistantChat`), con o sin cuenta. Pregunta al servidor de siempre (`ApiRoutes.ASSISTANT`): mientras allí no haya IA, muestra el error con «Reintentar».
+
+Para probarla con el Ollama de tu portátil, solo en la versión de pruebas y con el móvil por USB:
+
+1. Arranca la web de prueba con `--servir`.
+2. Añade a `src/android/local.properties` (no va a Git) la línea `asistente.local=http://127.0.0.1:8770/assistant.php`.
+3. Ejecuta `adb reverse tcp:8770 tcp:8770` (hay que repetirlo si desconectas el móvil) e instala la app desde Android Studio.
+
+Así se pregunta siempre como visitante, porque las cuentas son del servidor. El resto de la app sigue usando el servidor. Al terminar, borra la línea y vuelve a instalar.
+
 ## Cómo funciona
 
 1. La IA clasifica la pregunta en una de cinco acciones (estado del aire, calles a evitar, listar zonas, información, fuera de tema) y extrae el lugar y el periodo. Solo puede devolver ese JSON; no escribe SQL.
