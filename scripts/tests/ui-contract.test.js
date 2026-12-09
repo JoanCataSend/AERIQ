@@ -280,8 +280,18 @@ async function page(name,search=''){
   // Los enlaces antiguos (?service=estudio) siguen preseleccionando el servicio.
   p=await page('solicitar.html','?service=estudio');await wait();assert(p.document.querySelector('[name=interest][value=estudio]').checked);assert(!p.document.querySelector('[data-study]').hidden);assert.deepEqual(p.errors,[]);p.close();
   p=await page('mapa.html');assert(p.calls.some(c=>c.path==='/public.php'));assert(p.document.querySelector('#map-sensor-list').textContent.includes('68 ppb'));p.document.querySelector('[data-source=mine]').click();await wait();assert(p.calls.some(c=>c.path==='/portal.php'&&c.action==='map'));assert.deepEqual(p.errors,[]);p.close();
-  // Asistente: se entra desde el mapa; si falla, «Reintentar» reenvía la misma pregunta.
-  p=await page('mapa.html');assert.equal(p.document.querySelector('.map-assistant').getAttribute('href'),'asistente.html');p.close();
+  // Asistente: en el mapa es una ventana flotante (sin JavaScript, el enlace lleva a asistente.html); si falla, «Reintentar» reenvía la misma pregunta.
+  {
+    p=await page('mapa.html');const d=p.document,open=d.querySelector('.map-assistant'),panel=d.querySelector('#assistant-panel');
+    assert.equal(open.getAttribute('href'),'asistente.html');assert(panel.hidden);assert(!p.calls.some(c=>c.path==='/assistant.php'));
+    open.click();assert(!panel.hidden&&open.hidden);assert.equal(open.getAttribute('aria-expanded'),'true');assert.equal(d.activeElement.id,'assistant-input');
+    assert.equal(panel.querySelector('.assistant-more').getAttribute('href'),'asistente.html');assert(d.querySelector('#assistant-reset').hidden);
+    panel.querySelector('#assistant-ideas button').click();await wait();
+    assert.equal(panel.querySelector('.is-assistant').textContent,'<b>Ozono bajo</b>');assert(!d.querySelector('#assistant-reset').hidden);
+    d.querySelector('#assistant-reset').click();assert.equal(panel.querySelectorAll('.assistant-msg').length,0);assert(!d.querySelector('#assistant-intro').hidden);
+    panel.dispatchEvent(new p.w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));assert(panel.hidden&&!open.hidden);assert.equal(d.activeElement,open);
+    assert.deepEqual(p.errors,[]);p.close();
+  }
   {
     globalThis.assistantDown=true;p=await page('asistente.html');const d=p.document,sent=()=>p.calls.filter(c=>c.path==='/assistant.php').map(c=>c.body.message);
     assert.deepEqual([...d.querySelectorAll('a')].map(a=>a.getAttribute('href')),['index.html','mapa.html']);

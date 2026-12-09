@@ -1,6 +1,9 @@
 # Asistente conversacional
 
-Chat que responde preguntas sobre el ozono medido, qué calles evitar, el sensor y AERIQ. Da servicio a la web y a Android con un único endpoint, `POST assistant.php`. La IA es un modelo gratuito que se ejecuta en el propio ordenador con [Ollama](https://ollama.com): no hay claves ni pagos, y las preguntas no salen del equipo.
+Chat que responde preguntas sobre el ozono medido, qué calles evitar, el sensor y AERIQ. Da servicio a la web y a Android con un único endpoint, `POST assistant.php`. La IA puede ser:
+
+- **Ollama en el propio ordenador** (por defecto): modelo gratuito, sin claves, y las preguntas no salen del equipo. Sirve en un portátil con XAMPP.
+- **Un servicio compatible con OpenAI, como [Groq](https://console.groq.com)**: gratis con límites diarios, sin tarjeta. Es la opción para Plesk, donde no se puede instalar Ollama.
 
 ## Probarlo en tu portátil
 
@@ -18,11 +21,23 @@ Chat que responde preguntas sobre el ozono medido, qué calles evitar, el sensor
 
 Para otro modelo: `ollama pull qwen3.5:4b` y añade `--modelo qwen3.5:4b`. En una instalación normal (XAMPP o Plesk) se cambia copiando `server/AsistenteConfig.example.php` como `AsistenteConfig.php`.
 
-En Plesk no hay Ollama: el chat responde 503 («no está disponible») y el resto de la web sigue igual.
+## En Plesk (por Internet)
+
+En Plesk no hay Ollama. Sin configurar nada, el servidor intenta conectar con `127.0.0.1:11434`, no hay nadie, y el chat responde 503 («El asistente no está disponible ahora mismo»). El resto de la web sigue igual.
+
+Para que funcione:
+
+1. Crea una cuenta gratuita en [Groq](https://console.groq.com) y una clave en *API Keys*.
+2. Copia `server/AsistenteConfig.example.php` como `server/AsistenteConfig.php`, usa el bloque de Groq y pon la clave. El archivo no va a Git ni al paquete de Plesk: súbelo a mano, como `SDBaseDatos.php`.
+3. Pregunta algo en el mapa. Si sigue sin responder, el registro de errores de PHP en Plesk dice el motivo (`AERIQ asistente: IA (openai) …`): 401 es la clave, 404 un modelo retirado (cámbialo por otro de la [lista de modelos](https://console.groq.com/docs/models); en diciembre de 2026 funciona bien `qwen/qwen3.8-27b`), 429 el límite gratuito y 0 que el servidor no puede salir a Internet.
+
+Qué se envía a Groq: la pregunta, los últimos mensajes de la conversación y la información general del proyecto. A Groq no van mediciones, cuentas ni coordenadas: la conclusión sobre el aire la escribe el propio servidor (ver «Cómo funciona»). Con Groq no se puede forzar el formato JSON con el esquema, así que se pide «un objeto JSON» y el servidor valida la acción y el periodo como con Ollama.
+
+Otros servicios compatibles con OpenAI (OpenRouter, Gemini…) sirven cambiando `url`, `key` y `model`.
 
 ## En la web
 
-`asistente.html` es una página aparte a la que solo se llega desde el botón del mapa; desde ella se vuelve al mapa o a la portada. Está pensada para un par de preguntas rápidas sin cuenta. La conversación se conserva en la pestaña (`sessionStorage`) y se vacía al cambiar de cuenta. Si una pregunta falla, «Reintentar» la reenvía tal cual.
+El botón «Pregunta al asistente» del mapa abre un chat flotante abajo a la derecha, sin salir del mapa; en el móvil ocupa la pantalla. Se cierra con la X o con Escape, y el lápiz empieza una conversación nueva. «Más preguntas» lleva a `asistente.html`, la página completa, con la misma conversación; desde ella se vuelve al mapa o a la portada. Sin JavaScript, el botón del mapa abre directamente esa página. Está pensado para un par de preguntas rápidas sin cuenta. La conversación se conserva en la pestaña (`sessionStorage`) y se vacía al cambiar de cuenta. Si una pregunta falla, «Reintentar» la reenvía tal cual.
 
 ## En la app Android
 
@@ -44,12 +59,15 @@ Así se pregunta siempre como visitante, porque las cuentas son del servidor. El
 
 Reglas:
 
-- **Reales primero.** Las simuladas solo se usan si no hay ninguna real de ese lugar y periodo, y siempre con aviso.
+- **Todas, separadas.** Se describen las reales y, si también hay simuladas de ese lugar y periodo, se añaden aparte («Además hay datos simulados, que no son mediciones reales: …»). Si solo hay simuladas, la respuesta lo dice.
 - **Sin periodo**, usa las 24 horas anteriores a la última medición del lugar, e indica la fecha si no es reciente.
 - **No hace previsiones**: si preguntan por mañana, lo dice.
 - **Sin lugar**, usa el último del que se habló; si no hay, pregunta cuál. **Sin datos**, lo dice y enumera las zonas que sí tienen.
 - Solo ozono, en ppb. Solo lecturas válidas: las descartadas (HU35) no se usan. No existe un estado «pendiente de revisión» en la base.
-- Las calles salen de Photon (OpenStreetMap) y se guardan en `server/.calles-cache.json`. Solo se envían coordenadas de campañas publicadas. Sin Internet responde por zonas.
+- **Dónde busca: por coordenadas.** El lugar de la pregunta («Bellreguard», «playa de Gandia») se sitúa en el mapa con Nominatim (OpenStreetMap), que da su punto, su recuadro y, si lo tiene, su contorno. Después se buscan en la base las mediciones por coordenadas: las que caen dentro del contorno (o, sin contorno, a menos de su radio, entre 1 y 2,5 km). No importa en qué zona o campaña estén guardadas: una ruta por Bellreguard guardada en la campaña del campus sale al preguntar por Bellreguard, y no al preguntar por Gandia.
+- **Si no hay nada dentro**, usa las más cercanas (hasta 20 km) y lo dice: «No hay mediciones en Oliva. Las más cercanas están a unos 4,3 km: …». Esos puntos se nombran por el pueblo de sus coordenadas, no por su zona (como mucho tres consultas nuevas por pregunta; las demás toman el pueblo de un punto vecino ya conocido o, la primera vez, el nombre de su zona).
+- **Por nombre de zona** solo cuando el lugar no se puede situar (sin Internet, o un nombre que el mapa no conoce, como «Recinto municipal») o no hay nada en 20 km. Las lecturas sin GPS solo se encuentran así.
+- Cada lugar y cada pueblo se consulta una vez y se guarda en `server/.calles-cache.json`, con una consulta por segundo como pide Nominatim. A Nominatim van el nombre escrito y, para nombrar puntos cercanos, coordenadas redondeadas a 1 km solo de campañas publicadas. Las calles salen de Photon, también solo de lo publicado; si Photon no responde, contesta por pueblos sin nombrar calles.
 
 ## Quién ve qué
 

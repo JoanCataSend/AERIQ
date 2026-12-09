@@ -168,10 +168,10 @@ final class AeriqRepository {
     }
 
     /**
-     * Diseño lógico: simulated: B, from?: Text, to?: Text, authorization: Text --> assistantCells() --> [Text]
+     * Diseño lógico: simulated: B, from?: Text, to?: Text, authorization: Text, box?: [R] --> assistantCells() --> [Text]
      * Descripción: Ozono válido agrupado por punto: lo publicado y, si hay autorización, lo de su organización (campaña y operador).
      */
-    public static function assistantCells(bool $simulated,?string $from,?string $to,array $authorization): array {
+    public static function assistantCells(bool $simulated,?string $from,?string $to,array $authorization,?array $box=null): array {
         $where=[AeriqQueryCatalog::MAP_VALID_FILTER,AeriqQueryCatalog::MAP_OZONE_FILTER,AeriqQueryCatalog::MAP_SOURCE_FILTER];$params=[$simulated?1:0];
         $visible=AeriqQueryCatalog::ASSISTANT_PUBLIC;
         if (!empty($authorization['organizationId'])) {
@@ -183,6 +183,8 @@ final class AeriqRepository {
         $where[]=$visible;
         if ($from!==null) {$where[]=AeriqQueryCatalog::ASSISTANT_FROM;$params[]=$from;}
         if ($to!==null) {$where[]=AeriqQueryCatalog::ASSISTANT_TO;$params[]=$to;}
+        // Solo los puntos dentro del recuadro [latMin, latMax, lonMin, lonMax] alrededor de un lugar.
+        if ($box!==null) {$where[]=AeriqQueryCatalog::ASSISTANT_NEAR;array_push($params,...array_map('floatval',$box));}
         return self::rows(AeriqQueryCatalog::ASSISTANT_SELECT.AeriqQueryCatalog::UMBRALES_O3.AeriqQueryCatalog::Q_AERIQ_MAP_DATA_2.AeriqQueryCatalog::JOIN_UMBRALES_O3.AeriqQueryCatalog::Q_AERIQ_MAP_DATA_3.implode(AeriqQueryCatalog::Q_AERIQ_MAP_DATA_4,$where).AeriqQueryCatalog::ASSISTANT_GROUP,$params);
     }
 

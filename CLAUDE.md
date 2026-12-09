@@ -55,7 +55,7 @@ HTML/CSS/JS sin framework ni build; PHP sin framework. `styles.css` es el CSS co
 | `mobile-team.php` | Admin de campaña en Android: listar operadores y sensor, registrar/asignar sensor (reutiliza `aeriq_device_save`) | token móvil + `equipo.gestionar` |
 | `mobile-avisos.php` | Avisos entre personas desde Android (misma lógica que `portal.php?action=notice…`, `server/Avisos.php`) | token móvil, cuenta de organización |
 | `public.php` | Mapa público y formularios de solicitud | anónimo |
-| `assistant.php` | Chat con IA local (Ollama) para web y Android, `server/Asistente.php`; ver `doc/asistente.md` | anónimo, token móvil o sesión + CSRF |
+| `assistant.php` | Chat con IA (Ollama local o Groq en Plesk, según `AsistenteConfig.php`) para web y Android, `server/Asistente.php`; ver `doc/asistente.md` | anónimo, token móvil o sesión + CSRF |
 | `api.php?accion=…` | Adaptador de compatibilidad (solo lectura) | admin/analista para datos privados |
 
 Capas en `server/`: `Logica.php` (conexión MySQLi UTF-8/UTC) → `AuthCore.php` (identidad, contraseñas, correo) → `AeriqCore.php` (dominio y permisos) → `AeriqHttp.php` (CSRF, token móvil, errores HTTP vía `AeriqError` / `aeriq_failure`). `FirebaseAuth.php` verifica ID tokens de Google con certificados públicos y solo vincula cuentas ya existentes (no hay autoregistro). Clientes JS: `auth-client.js`, `aeriq-client.js`/`pbio-client.js`; `aeriq-domain.js` contiene cálculos puros (IDW, CSV, estadísticas) testeables sin DOM.

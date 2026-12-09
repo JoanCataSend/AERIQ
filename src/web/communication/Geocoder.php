@@ -2,7 +2,7 @@
 /*
  * Fichero: Geocoder.php
  * Autor: Codigo Norte
- * Descripción: Calle y municipio de una coordenada con Photon (OpenStreetMap), guardados en disco.
+ * Descripción: Calle de una coordenada (Photon) y situación de un lugar por su nombre (Nominatim), de OpenStreetMap y guardados en disco.
  * Fecha: 2026-12-06
  * Copyright (c) 2026 Codigo Norte
  */
@@ -11,12 +11,14 @@ declare(strict_types=1);
 final class Geocoder {
     private array $cache=[];
     private bool $changed=false;
+    private int $reverse=3;
+    private static float $nominatim=0.0;
     private float $deadline;
     /**
      * Diseño lógico: file: Text, pending: Z, seconds: R --> __construct()
      * Descripción: Carga lo ya consultado y limita las consultas nuevas de esta petición.
      */
-    public function __construct(private string $file,private int $pending=25,float $seconds=8) {
+    public function __construct(private string $file,private int $pending=25,float $seconds=8,private bool $online=true) {
         $this->cache=is_file($file)?(json_decode((string)file_get_contents($file),true)?:[]):[];
         $this->deadline=microtime(true)+$seconds;
     }
@@ -27,7 +29,7 @@ final class Geocoder {
     public function place(float $lat,float $lon): ?array {
         $key=sprintf('%.4F,%.4F',$lat,$lon);
         if (isset($this->cache[$key])) return $this->cache[$key];
-        if ($this->pending<=0 || microtime(true)>$this->deadline) return null;
+        if (!$this->online || $this->pending<=0 || microtime(true)>$this->deadline) return null;
         $this->pending--;
         $curl=curl_init(sprintf('https://photon.komoot.io/reverse?lat=%.4F&lon=%.4F&limit=1',$lat,$lon));
         $options=[CURLOPT_RETURNTRANSFER=>true,CURLOPT_CONNECTTIMEOUT=>2,CURLOPT_TIMEOUT=>3,CURLOPT_USERAGENT=>'reverse-geocoder/1.0'];
@@ -44,6 +46,80 @@ final class Geocoder {
         $this->changed=true;
         return $this->cache[$key]=['calle'=>(string)($p['street']??(($p['osm_key']??'')==='highway'?($p['name']??''):'')),
             'barrio'=>(string)($p['district']??$p['locality']??''),'municipio'=>(string)($p['city']??(($p['osm_key']??'')==='place'?($p['name']??''):''))];
+    }
+    /**
+     * Diseño lógico: name: Text --> lugar() --> lugar?: Text
+     * Descripción: Dónde está un pueblo, barrio o playa: ['nombre'=>Text, 'lat'=>R, 'lon'=>R, 'caja'=>[latMin, latMax, lonMin, lonMax],
+     * 'poligonos'=>[[[lon, lat]]]] (el contorno puede faltar), [] si no existe o null si no se ha podido consultar.
+     * Solo se envía el nombre escrito, nunca coordenadas. Cada nombre se consulta una vez y se guarda.
+     */
+    public function lugar(string $name): ?array {
+        $key='lugar:'.mb_strtolower(trim($name),'UTF-8');
+        if (isset($this->cache[$key])) return $this->cache[$key];
+        if (!$this->online) return null;
+        // Nominatim pide identificar la aplicación y no más de una consulta por segundo: aquí es una por lugar nuevo.
+        self::esperar();
+        $curl=curl_init('https://nominatim.openstreetmap.org/search?'.http_build_query(['q'=>$name,'format'=>'jsonv2','limit'=>1,'countrycodes'=>'es',
+            'polygon_geojson'=>1,'polygon_threshold'=>0.0003,'accept-language'=>'es']));
+        $options=[CURLOPT_RETURNTRANSFER=>true,CURLOPT_CONNECTTIMEOUT=>3,CURLOPT_TIMEOUT=>6,CURLOPT_USERAGENT=>'AERIQ-asistente/1.0 (proyecto universitario UPV)'];
+        if (defined('CURLSSLOPT_NATIVE_CA')) $options[CURLOPT_SSL_OPTIONS]=CURLSSLOPT_NATIVE_CA;
+        curl_setopt_array($curl,$options);
+        $raw=curl_exec($curl);$status=(int)curl_getinfo($curl,CURLINFO_HTTP_CODE);$error=curl_error($curl);curl_close($curl);
+        $data=is_string($raw)?json_decode($raw,true):null;
+        if ($status!==200 || !is_array($data)) {error_log('AERIQ asistente: lugares no disponibles '.$status.' '.$error);return null;}
+        $this->changed=true;
+        $hit=$data[0]??null;
+        if (!isset($hit['lat'],$hit['lon'],$hit['boundingbox'])) return $this->cache[$key]=[];
+        $geometry=$hit['geojson']??[];$polygons=[];
+        if (($geometry['type']??'')==='Polygon') $polygons=[$geometry['coordinates'][0]];
+        elseif (($geometry['type']??'')==='MultiPolygon') foreach ($geometry['coordinates'] as $polygon) $polygons[]=$polygon[0];
+        return $this->cache[$key]=['nombre'=>(string)($hit['name']??$name),'lat'=>(float)$hit['lat'],'lon'=>(float)$hit['lon'],
+            'caja'=>array_map('floatval',$hit['boundingbox']),'poligonos'=>$polygons];
+    }
+    /**
+     * Diseño lógico: lat: R, lon: R --> municipio() --> nombre?: Text
+     * Descripción: Pueblo al que pertenece una coordenada (Nominatim), con precisión de un kilómetro; '' si no se sabe
+     * o null si no se ha podido consultar. Como mucho tres consultas nuevas por petición, para respetar a Nominatim.
+     */
+    public function municipio(float $lat,float $lon): ?string {
+        $key=sprintf('municipio:%.2F,%.2F',$lat,$lon);
+        if (isset($this->cache[$key])) return $this->cache[$key];
+        if (!$this->online || $this->reverse<=0) return null;
+        $this->reverse--;
+        self::esperar();
+        $curl=curl_init('https://nominatim.openstreetmap.org/reverse?'.http_build_query(['lat'=>round($lat,2),'lon'=>round($lon,2),'format'=>'jsonv2','zoom'=>10,'accept-language'=>'es']));
+        $options=[CURLOPT_RETURNTRANSFER=>true,CURLOPT_CONNECTTIMEOUT=>3,CURLOPT_TIMEOUT=>6,CURLOPT_USERAGENT=>'AERIQ-asistente/1.0 (proyecto universitario UPV)'];
+        if (defined('CURLSSLOPT_NATIVE_CA')) $options[CURLOPT_SSL_OPTIONS]=CURLSSLOPT_NATIVE_CA;
+        curl_setopt_array($curl,$options);
+        $raw=curl_exec($curl);$status=(int)curl_getinfo($curl,CURLINFO_HTTP_CODE);$error=curl_error($curl);curl_close($curl);
+        $data=is_string($raw)?json_decode($raw,true):null;
+        if ($status!==200 || !is_array($data)) {error_log('AERIQ asistente: lugares no disponibles '.$status.' '.$error);$this->reverse=0;return null;}
+        $this->changed=true;
+        return $this->cache[$key]=(string)($data['name']??'');
+    }
+    /**
+     * Diseño lógico: esperar()
+     * Descripción: Nominatim admite una consulta por segundo: si la anterior fue hace menos, espera lo que falte.
+     */
+    private static function esperar(): void {
+        $wait=self::$nominatim+1.0-microtime(true);
+        if ($wait>0) usleep((int)($wait*1e6));
+        self::$nominatim=microtime(true);
+    }
+    /**
+     * Diseño lógico: lugar: Text, lat: R, lon: R --> dentro() --> B
+     * Descripción: Si el punto cae dentro del contorno del lugar (regla del rayo sobre cada polígono exterior).
+     */
+    public static function dentro(array $lugar,float $lat,float $lon): bool {
+        foreach ($lugar['poligonos']??[] as $ring) {
+            $inside=false;
+            for ($i=0,$j=count($ring)-1;$i<count($ring);$j=$i++) {
+                [$xi,$yi]=$ring[$i];[$xj,$yj]=$ring[$j];
+                if (($yi>$lat)!==($yj>$lat) && $lon<($xj-$xi)*($lat-$yi)/($yj-$yi)+$xi) $inside=!$inside;
+            }
+            if ($inside) return true;
+        }
+        return false;
     }
     /**
      * Diseño lógico: save()

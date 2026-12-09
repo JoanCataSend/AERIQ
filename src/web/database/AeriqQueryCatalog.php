@@ -146,6 +146,7 @@ final class AeriqQueryCatalog {
     public const ASSISTANT_PUBLIC = '(c.publicar=1 AND l.latitud IS NOT NULL AND l.longitud IS NOT NULL)';
     public const ASSISTANT_FROM = 'l.capturada_en>=?';
     public const ASSISTANT_TO = 'l.capturada_en<?';
+    public const ASSISTANT_NEAR = 'l.latitud BETWEEN ? AND ? AND l.longitud BETWEEN ? AND ?';
     public const ASSISTANT_GROUP = ' GROUP BY c.id,z.nombre,c.publicar,t.unidad,lat,lon,umbral_medio,umbral_alto ORDER BY ultima DESC LIMIT 3000';
     public const Q_AERIQ_MAP_DATA_1 = 'SELECT l.id,l.valor,t.unidad,l.capturada_en,l.latitud,l.longitud,l.simulado,z.nombre AS zona,c.id AS campaignId,c.radio_m,';
     public const Q_AERIQ_MAP_DATA_2 = ' FROM mediciones l JOIN asignaciones a ON a.id=l.asignacion_id JOIN magnitudes t ON t.id=l.magnitud_id JOIN campanas c ON c.id=a.campana_id JOIN zonas z ON z.id=c.zona_id ';

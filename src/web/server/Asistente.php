@@ -51,17 +51,20 @@ function aeriq_assistant(?array $access,array $data): array {
     }
     $window=asistente_periodo($intent);
     if ($window===null) return $answer('¿De qué fechas quieres saberlo? Puedes decirme, por ejemplo, hoy, ayer, los últimos 7 días o del 1 al 5 de diciembre.',['needsClarification'=>true]);
-    $geocoder=new Geocoder(__DIR__.'/.calles-cache.json');
+    $geocoder=new Geocoder(__DIR__.'/.calles-cache.json',25,8,(bool)(ollama_config()['calles']??true));
     $result=asistente_buscar($intent['lugar'],$window,$authorization,$geocoder);
     $geocoder->save();
-    if (!$result['cells']) {
+    if (!$result['real'] && !$result['simulado']) {
         $zones=asistente_zonas($authorization);
         return $answer('No hay mediciones de «'.$intent['lugar'].'»'.($window['texto']!==''?' '.$window['texto']:'').', así que no puedo decirte cómo está el aire allí. No tener datos no significa que esté limpio.'.($zones?' Sí tengo mediciones en: '.implode(', ',$zones).'.':''));
     }
-    $measurements=asistente_resumir($result['cells'],$result['simulated']);
-    $summary=asistente_resumen($measurements,$intent['accion']==='calles_a_evitar');
+    // Se describen todas: primero las reales y, aparte y avisando, las simuladas.
+    $avoid=$intent['accion']==='calles_a_evitar';$real=asistente_resumir($result['real'],false);$simulated=asistente_resumir($result['simulado'],true);
+    $summary=$real?asistente_resumen($real,$avoid):asistente_resumen($simulated,$avoid);
     if ($window['texto']!=='') $summary='Con las mediciones '.$window['texto'].': '.lcfirst($summary);
-    return $answer($summary,['measurements'=>$measurements]);
+    if ($result['lejos']!==null) $summary='No hay mediciones en '.$result['lugar'].'. Las más cercanas están a unos '.asistente_distancia($result['lejos']).': '.lcfirst($summary);
+    if ($real && $simulated) $summary.=' Además hay datos simulados, que no son mediciones reales: '.lcfirst(asistente_resumen($simulated,$avoid,false));
+    return $answer($summary,['measurements'=>array_merge($real,$simulated)]);
 }
 /**
  * Diseño lógico: data: Text --> asistente_entrada() --> (mensaje: Text, historial: [Text])
@@ -125,8 +128,13 @@ Ejemplos:
 TXT;
     $text=['type'=>'string'];
     $schema=['type'=>'object','properties'=>['accion'=>['type'=>'string','enum'=>ASISTENTE_ACCIONES],'lugar'=>$text,'periodo'=>['type'=>'string','enum'=>ASISTENTE_PERIODOS],'desde'=>$text,'hasta'=>$text],'required'=>['accion','lugar','periodo','desde','hasta']];
-    $intent=json_decode(ollama_chat([['role'=>'system','content'=>$system],['role'=>'user','content'=>$question]],$schema),true);
-    if (!is_array($intent) || !in_array($intent['accion']??null,ASISTENTE_ACCIONES,true) || !in_array($intent['periodo']??null,ASISTENTE_PERIODOS,true)) throw new AeriqError('No he podido entender la pregunta. Prueba a escribirla de otra forma.','unavailable');
+    $valid=fn($intent)=>is_array($intent) && in_array($intent['accion']??null,ASISTENTE_ACCIONES,true) && in_array($intent['periodo']??null,ASISTENTE_PERIODOS,true);
+    // A veces el modelo se sale del formato: una segunda vez casi siempre sale bien.
+    for ($try=0;$try<2 && !$valid($intent??null);$try++) {$raw=ollama_chat([['role'=>'system','content'=>$system],['role'=>'user','content'=>$question]],$schema);$intent=json_decode($raw,true);}
+    if (!$valid($intent)) {
+        error_log('AERIQ asistente: intención no válida '.mb_substr($raw,0,300,'UTF-8'));
+        throw new AeriqError('No he podido entender la pregunta. Prueba a escribirla de otra forma.','unavailable');
+    }
     foreach (['lugar','desde','hasta'] as $key) $intent[$key]=is_string($intent[$key]??null)?mb_substr(trim($intent[$key]),0,80,'UTF-8'):'';
     return $intent;
 }
@@ -237,18 +245,74 @@ function asistente_periodo(array $intent): ?array {
 }
 /**
  * Diseño lógico: place: Text, window: Text, authorization: Text, geocoder: Geocoder --> asistente_buscar() --> resultado: Text
- * Descripción: Puntos medidos en ese lugar. Primero mediciones reales; solo si no hay ninguna, simuladas.
+ * Descripción: Mediciones de ese lugar, reales y simuladas por separado. Si el lugar se puede situar en el mapa, se buscan en la base
+ * por coordenadas (las de dentro del lugar o, si no hay, las más cercanas); si no, por el nombre de la zona. Sin periodo, el último día medido.
  */
 function asistente_buscar(string $place,array $window,array $authorization,Geocoder $geocoder): array {
-    foreach ([false,true] as $simulated) {
-        $cells=asistente_filtrar(AeriqRepository::assistantCells($simulated,$window['desde'],$window['hasta'],$authorization),$place,$geocoder);
-        if ($cells && !empty($window['reciente'])) {
-            $from=(new DateTimeImmutable(max(array_column($cells,'ultima')),new DateTimeZone('UTC')))->modify('-24 hours')->format('Y-m-d H:i:s');
-            $cells=asistente_filtrar(AeriqRepository::assistantCells($simulated,$from,null,$authorization),$place,$geocoder);
+    $spot=$geocoder->lugar($place);
+    foreach ($spot?[$spot,null]:[null] as $where) {
+        $result=['real'=>[],'simulado'=>[]];$far=[];
+        foreach ([false,true] as $simulated) {
+            $find=fn(?string $from,?string $to)=>$where?asistente_cerca($where,$simulated,$from,$to,$authorization,$geocoder)
+                :['cells'=>asistente_filtrar(AeriqRepository::assistantCells($simulated,$from,$to,$authorization),$place,$geocoder),'lejos'=>null];
+            $found=$find($window['desde'],$window['hasta']);
+            if ($found['cells'] && !empty($window['reciente'])) {
+                $from=(new DateTimeImmutable(max(array_column($found['cells'],'ultima')),new DateTimeZone('UTC')))->modify('-24 hours')->format('Y-m-d H:i:s');
+                $found=$find($from,null);
+            }
+            $result[$simulated?'simulado':'real']=$found['cells'];
+            if ($found['cells']) $far[$simulated?'simulado':'real']=$found['lejos'];
         }
-        if ($cells) return ['cells'=>$cells,'simulated'=>$simulated];
+        // Si unas están dentro del lugar, las otras solo cuentan si también lo están: nada de mezclar con otro sitio.
+        foreach (['real','simulado'] as $a) foreach (['real','simulado'] as $b)
+            if ($a!==$b && array_key_exists($a,$far) && $far[$a]===null && ($far[$b]??null)!==null) {$result[$b]=[];unset($far[$b]);}
+        $result['lejos']=$far?($far['real']??$far['simulado']??null):null;
+        if (array_key_exists('real',$far) && array_key_exists('simulado',$far) && $far['real']!==null) $result['lejos']=min($far['real'],$far['simulado']);
+        // Situado pero sin nada en 20 km: puede ser el nombre de una zona que el mapa no conoce («Recinto municipal»).
+        if ($result['real'] || $result['simulado']) return $result+['lugar'=>$where['nombre']??null];
     }
-    return ['cells'=>[],'simulated'=>false];
+    return $result+['lugar'=>null];
+}
+/**
+ * Diseño lógico: spot: Text, simulated: B, from?: Text, to?: Text, authorization: Text, geocoder: Geocoder --> asistente_cerca() --> (cells: [Text], lejos?: R)
+ * Descripción: Puntos de la base dentro del lugar (su contorno o, sin contorno, su radio). Si no hay ninguno, los más cercanos
+ * hasta 20 km, con su distancia en metros en «lejos».
+ */
+function asistente_cerca(array $spot,bool $simulated,?string $from,?string $to,array $authorization,Geocoder $geocoder): array {
+    $lat=$spot['lat'];$lon=$spot['lon'];$perLon=111320*cos(deg2rad($lat));
+    $meters=fn(float $a,float $b)=>hypot(($a-$lat)*111320,($b-$lon)*$perLon);
+    [$latMin,$latMax,$lonMin,$lonMax]=$spot['caja'];
+    // Radio del lugar: media diagonal de su recuadro, entre 1 y 2,5 km.
+    $radius=max(1000,min(2500,hypot(($latMax-$latMin)*111320,($lonMax-$lonMin)*$perLon)/2));
+    $reach=20000/111320;
+    $cells=AeriqRepository::assistantCells($simulated,$from,$to,$authorization,[$lat-$reach,$lat+$reach,$lon-$reach*111320/$perLon,$lon+$reach*111320/$perLon]);
+    $inside=[];$near=[];
+    foreach ($cells as $c) {
+        if ($c['lat']===null) continue;
+        $c['distancia']=$meters((float)$c['lat'],(float)$c['lon']);
+        $in=$spot['poligonos']?Geocoder::dentro($spot,(float)$c['lat'],(float)$c['lon']):$c['distancia']<=$radius;
+        if ($in) $inside[]=['zona'=>$spot['nombre'],'municipio'=>$spot['nombre'],'calle'=>'','barrio'=>'']+$c;
+        elseif ($c['distancia']<=20000) $near[]=$c+['municipio'=>'','calle'=>'','barrio'=>''];
+    }
+    if ($inside) {
+        // La calle solo se busca para lo publicado: las coordenadas privadas no salen del servidor.
+        foreach ($inside as &$c) if ((int)$c['publicar']) $c=array_merge($c,array_intersect_key($geocoder->place((float)$c['lat'],(float)$c['lon'])??[],['calle'=>1,'barrio'=>1]));
+        unset($c);
+        return ['cells'=>$inside,'lejos'=>null];
+    }
+    if (!$near) return ['cells'=>[],'lejos'=>null];
+    // Lo más cercano: el punto más próximo y todo lo que quede a menos de 1 km más que él.
+    $closest=min(array_column($near,'distancia'));
+    $near=array_values(array_filter($near,fn($c)=>$c['distancia']<=$closest+1000));
+    // Se nombran por el pueblo de sus coordenadas, no por el nombre de su zona. Solo lo publicado sale del servidor.
+    foreach ($near as &$c) if ((int)$c['publicar'] && ($town=$geocoder->municipio((float)$c['lat'],(float)$c['lon']))) $c['zona']=$c['municipio']=$town;
+    unset($c);
+    // Los que aún no tienen pueblo consultado toman el de un punto vecino ya conocido (a menos de 1,5 km).
+    $named=array_values(array_filter($near,fn($c)=>$c['municipio']!==''));
+    foreach ($near as &$c) if ($c['municipio']==='') foreach ($named as $n)
+        if (hypot(((float)$c['lat']-(float)$n['lat'])*111320,((float)$c['lon']-(float)$n['lon'])*$perLon)<=1500) {$c['zona']=$c['municipio']=$n['municipio'];break;}
+    unset($c);
+    return ['cells'=>$near,'lejos'=>$closest];
 }
 /**
  * Diseño lógico: cells: [Text], place: Text, geocoder: Geocoder --> asistente_filtrar() --> [Text]
@@ -276,6 +340,13 @@ function asistente_filtrar(array $cells,string $place,Geocoder $geocoder): array
         if (!$byStreet || $matches($c)) $result[]=$c;
     }
     return $result;
+}
+/**
+ * Diseño lógico: meters: R --> asistente_distancia() --> Text
+ * Descripción: Distancia legible: «600 m» o «3,4 km».
+ */
+function asistente_distancia(float $meters): string {
+    return $meters<1000?(round($meters/100)*100).' m':str_replace('.',',',(string)round($meters/1000,1)).' km';
 }
 /**
  * Diseño lógico: value: R, medium: R, high: R --> asistente_nivel() --> Text
@@ -315,10 +386,10 @@ function asistente_nombres(array $measurements): string {
     return implode(', ',array_map(fn($zone,$streets)=>$streets?$join($streets).' ('.$zone.')':$zone,array_keys($zones),$zones));
 }
 /**
- * Diseño lógico: measurements: [Text], avoid: B --> asistente_resumen() --> Text
+ * Diseño lógico: measurements: [Text], avoid: B, label: B --> asistente_resumen() --> Text
  * Descripción: Conclusión calculada por el servidor. La IA no la reescribe: un modelo pequeño cambia el sentido de los consejos.
  */
-function asistente_resumen(array $measurements,bool $avoid): string {
+function asistente_resumen(array $measurements,bool $avoid,bool $label=true): string {
     $names=fn(string $level)=>asistente_nombres(array_filter($measurements,fn($m)=>$m['nivel']===$level));
     $high=$names('alto');$medium=$names('moderado');$low=$names('bajo');$text=[];
     if ($avoid) {
@@ -331,7 +402,7 @@ function asistente_resumen(array $measurements,bool $avoid): string {
         foreach (['alto'=>$high,'moderado'=>$medium,'bajo'=>$low] as $level=>$list) if ($list!=='') $text[]='El ozono medio es '.$level.' en '.$list.'.';
         if (array_filter($measurements,fn($m)=>$m['nivelMaximo']==='alto' && $m['nivel']!=='alto')) $text[]='Ha habido algún pico alto.';
     }
-    if ($measurements[0]['origen']==='simulado') $text[]='Son datos simulados.';
+    if ($label && $measurements[0]['origen']==='simulado') $text[]='Son datos simulados.';
     $latest=max(array_column($measurements,'fecha'));
     if (strtotime($latest)<time()-86400) $text[]='No hay mediciones de las últimas horas: las más recientes de esta consulta son del '.(new DateTimeImmutable($latest))->setTimezone(new DateTimeZone('Europe/Madrid'))->format('d/m/Y').'.';
     return implode(' ',$text);

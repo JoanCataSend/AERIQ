@@ -1,7 +1,7 @@
 /*
  * Fichero: asistente.js
  * Autor: Codigo Norte
- * Descripción: Chat del asistente (asistente.html) sobre assistant.php. Ver doc/asistente.md.
+ * Descripción: Chat del asistente sobre assistant.php: página asistente.html o ventana flotante del mapa. Ver doc/asistente.md.
  * Fecha: 2026-12-08
  * Copyright (c) 2026 Codigo Norte
  */
@@ -17,7 +17,12 @@
    * Diseño lógico: save()
    * Descripción: Guarda la conversación en esta pestaña; solo hacen falta los últimos mensajes.
    */
-  function save(){chat.messages=chat.messages.slice(-30);try{sessionStorage.setItem(KEY,JSON.stringify(chat));}catch{}}
+  function save(){chat.messages=chat.messages.slice(-30);try{sessionStorage.setItem(KEY,JSON.stringify(chat));}catch{}toolbar();}
+  /**
+   * Diseño lógico: toolbar()
+   * Descripción: «Nueva conversación» solo aparece cuando hay algo que borrar.
+   */
+  function toolbar(){if($('reset'))$('reset').hidden=!chat.messages.length;}
   /**
    * Diseño lógico: kind: Text, text: Text --> bubble() --> Elemento
    * Descripción: Añade un mensaje a la conversación. Siempre como texto, nunca como HTML.
@@ -86,15 +91,41 @@
   $('form').addEventListener('submit',e=>{e.preventDefault();const text=input.value.trim();if(busy||!text)return;input.value='';ask(text);});
   $('ideas').addEventListener('click',e=>{const idea=e.target.closest('button');if(idea){input.focus({preventScroll:true});ask(idea.textContent);}});
   // Volver atrás, en vez de abrir el mapa de nuevo, lo deja como estaba (zona, zoom y periodo).
-  $('back').addEventListener('click',e=>{if(history.length>1&&/\/mapa\.html$/.test(document.referrer.split(/[?#]/)[0])){e.preventDefault();history.back();}});
+  $('back')?.addEventListener('click',e=>{if(history.length>1&&/\/mapa\.html$/.test(document.referrer.split(/[?#]/)[0])){e.preventDefault();history.back();}});
+  $('reset')?.addEventListener('click',()=>{
+    if(busy)return;
+    chat.messages=[];save();log.replaceChildren();$('intro').hidden=false;input.focus();
+  });
 
-  // Al volver al chat: se recupera la conversación si sigue siendo la misma persona.
-  if(chat.messages.length){
-    busy=true;send.disabled=true;
+  /**
+   * Diseño lógico: restore()
+   * Descripción: Al volver al chat, recupera la conversación si sigue siendo la misma persona.
+   */
+  let restored=false;
+  function restore(){
+    if(restored||!chat.messages.length){restored=true;return;}
+    restored=true;busy=true;send.disabled=true;
     AeriqAuth.session().then(({user})=>claim(user),()=>claim(null)).then(()=>{
       busy=false;send.disabled=false;
       for(const m of chat.messages)bubble(m.role,m.content);
       if(chat.messages.at(-1)?.role==='user')failed('Esta pregunta se quedó sin respuesta.');
+      toolbar();
     });
   }
+
+  // En el mapa el chat es una ventana flotante: se abre con el botón y no se carga nada hasta entonces.
+  const panel=$('panel'),opener=$('open');
+  if(!panel){restore();return;}
+  /**
+   * Diseño lógico: open: B --> show()
+   * Descripción: Abre o cierra la ventana; al cerrar, el foco vuelve al botón.
+   */
+  function show(open){
+    panel.hidden=!open;opener.hidden=open;opener.setAttribute('aria-expanded',String(open));
+    if(open){restore();$('scroll').scrollTop=$('scroll').scrollHeight;input.focus({preventScroll:true});}
+    else opener.focus({preventScroll:true});
+  }
+  opener.addEventListener('click',e=>{e.preventDefault();show(true);});
+  $('close').addEventListener('click',()=>show(false));
+  panel.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();show(false);}});
 })();

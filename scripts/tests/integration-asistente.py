@@ -24,7 +24,7 @@ import uuid
 
 ROOT=Path(__file__).resolve().parents[2]
 FLAGS=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0
-FAKE={'intent':{},'reply':'Respuesta de prueba.','prompts':[]}
+FAKE={'intent':{},'reply':'Respuesta de prueba.','prompts':[],'auth':[],'url':''}
 
 # Diseño lógico: free_port() --> N
 # Descripción: Devuelve un puerto local libre.
@@ -40,8 +40,14 @@ class FakeOllama(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         body=json.loads(self.rfile.read(int(self.headers['Content-Length'])));FAKE['prompts'].append(json.dumps(body,ensure_ascii=False))
-        content=json.dumps({'accion':'estado_aire','lugar':'','periodo':'sin_indicar','desde':'','hasta':'',**FAKE['intent']}) if 'format' in body else FAKE['reply']
-        raw=json.dumps({'message':{'role':'assistant','content':content}}).encode()
+        FAKE['auth'].append(self.headers.get('Authorization',''))
+        wants_json='format' in body or body.get('response_format',{}).get('type')=='json_object'
+        content=json.dumps({'accion':'estado_aire','lugar':'','periodo':'sin_indicar','desde':'','hasta':'',**FAKE['intent']}) if wants_json else FAKE['reply']
+        # Modo OpenAI (Groq): otra ruta y otra forma de respuesta; el JSON llega envuelto en ``` como hacen algunos modelos.
+        if self.path.endswith('/chat/completions'):
+            raw=json.dumps({'choices':[{'message':{'role':'assistant','content':'```json'+chr(10)+content+chr(10)+'```' if wants_json else content}}]}).encode()
+        else:
+            raw=json.dumps({'message':{'role':'assistant','content':content}}).encode()
         self.send_response(200);self.send_header('Content-Length',str(len(raw)));self.end_headers();self.wfile.write(raw)
 
     # Diseño lógico: log_message()
@@ -92,12 +98,19 @@ def main():
         if not opt.servir:
             fake=http.server.ThreadingHTTPServer(('127.0.0.1',0),FakeOllama);threading.Thread(target=fake.serve_forever,daemon=True).start()
             url=f'http://127.0.0.1:{fake.server_port}'
+            FAKE['url']=url
             # Calles ya guardadas: la prueba no sale a Internet.
-            (web/'server/.calles-cache.json').write_text(json.dumps({f'{lat:.4f},-0.1000':{'calle':street,'barrio':'','municipio':'Vilaprova'} for lat,street in [(39.0,'Carrer Alt'),(39.0010,'Carrer Baix'),(39.0020,'Carrer Real')]}),encoding='utf-8')
-        (web/'server/AsistenteConfig.php').write_text(f"<?php return ['url'=>'{url}','model'=>'{opt.modelo}'];",encoding='utf-8')
+            cache={f'{lat:.4f},-0.1000':{'calle':street,'barrio':'','municipio':'Vilaprova'} for lat,street in [(39.0,'Carrer Alt'),(39.0010,'Carrer Baix'),(39.0020,'Carrer Real')]}
+            # Lugares ya situados (Nominatim): un pueblo que contiene los puntos de «Centro» y otro a 3 km de ellos.
+            cache['lugar:vilanova']={'nombre':'Vilanova','lat':39.001,'lon':-0.1,'caja':[38.99,39.01,-0.2,0],'poligonos':[[[-0.2,38.99],[0,38.99],[0,39.01],[-0.2,39.01],[-0.2,38.99]]]}
+            cache['lugar:lejanía']={'nombre':'Lejanía','lat':39.03,'lon':-0.1,'caja':[39.025,39.035,-0.105,-0.095],'poligonos':[]}
+            (web/'server/.calles-cache.json').write_text(json.dumps(cache),encoding='utf-8')
+        (web/'server/AsistenteConfig.php').write_text(f"<?php return ['url'=>'{url}','model'=>'{opt.modelo}','calles'=>{'true' if opt.servir else 'false'}];",encoding='utf-8')
         # El servidor de PHP atiende de una en una: la web se pararía mientras la IA piensa. Para --servir, Apache.
         command=[str(Path(opt.apache)/'bin/httpd.exe'),'-X','-f',str(apache_conf(folder,web,Path(opt.apache),Path(opt.php).parent,httpport))] if opt.servir else [opt.php,'-S',f'127.0.0.1:{httpport}','-t',str(web)]
-        php=subprocess.Popen(command,stdout=log,stderr=log,creationflags=FLAGS)
+        # Apache solo encuentra las DLL de php_curl (Ollama, calles) si la carpeta de PHP está en el PATH.
+        env={**os.environ,'PATH':str(Path(opt.php).parent)+os.pathsep+os.environ.get('PATH','')}
+        php=subprocess.Popen(command,stdout=log,stderr=log,creationflags=FLAGS,env=env)
         if opt.servir:
             # Calles ya consultadas en la demostración anterior.
             if saved:shutil.copy2(saved[-1],web/'server/.calles-cache.json')
@@ -209,6 +222,10 @@ def check(sql,base,web,php):
     top=r['measurements'][0];assert (top['calle'],top['valor'],top['unidad'],top['zona'],top['nivel'],top['origen'],top['estado'])==('Carrer Alt',130,'ppb','Centro','alto','simulado','valida') and top['fecha'].endswith('Z'),top
     assert 'Carrer Alt' in r['reply'] and 'ppb' not in r['reply'] and 'simulados' in r['reply'] and '499' not in r['all']
     assert len(ask('calle Baix')['measurements'])==1 and not ask('Baix')['measurements'] and len(ask('Vilaprova')['measurements'])==2
+    # Un lugar situado en el mapa se busca en la base por coordenadas, sin mirar el nombre de la zona; las privadas siguen sin verse.
+    r=ask('Vilanova');assert len(r['measurements'])==2 and {m['zona'] for m in r['measurements']}=={'Vilanova'} and 'Vilanova' in r['reply'],r
+    # Sin nada dentro, las más cercanas y a qué distancia (39,001 → 39,03: unos 3,2 km).
+    r=ask('Lejanía');assert r['reply'].startswith('No hay mediciones en Lejanía. Las más cercanas están a unos 3,2 km') and r['measurements'],r['reply']
     # Cada cuenta ve lo publicado y lo suyo: (cuenta, zonas privadas visibles).
     for who,visible in [(None,''),('p',''),('a','Alfa'),('b','Beta'),('o1',''),('o2','Alfa')]:
         headers=tokens.get(who);listing=ask('',headers,accion='listar_zonas')
@@ -231,8 +248,9 @@ def check(sql,base,web,php):
     r=follow('¿Y en los últimos 3 días?','¿Cómo está el Centro?','¿Qué es el ozono?');assert r['measurements'] and 'de los últimos 3 días' in r['reply'],r
     assert '«Oliva»' in follow('¿Y ayer?','¿Cómo está el Centro?','¿y en Oliva?')['reply']
     assert follow('¿Cómo estará mañana el Centro?')['reply'].startswith('No hago previsiones') and follow('¿Cómo está el Centro por la mañana?')['measurements']
-    # En cuanto hay una medición real, las simuladas no se usan.
-    reading(1,33,39.002,0,200);r=ask('Centro');assert [m['origen'] for m in r['measurements']]==['real'] and r['measurements'][0]['valor']==33,r
+    # Con reales y simuladas se describen todas: primero las reales y después, avisando, las simuladas.
+    reading(1,33,39.002,0,200);r=ask('Centro');assert [m['origen'] for m in r['measurements']]==['real','simulado','simulado'] and r['measurements'][0]['valor']==33,r
+    assert 'Además hay datos simulados, que no son mediciones reales' in r['reply'] and 'Son datos simulados' not in r['reply'],r['reply']
     # Errores.
     sql('USE aeriq; DELETE FROM limites_acceso')
     for body,headers,code in [({'message':''},None,400),({'message':'x'*501},None,400),(b'no-json',None,400),({'message':'a','conversationHistory':[{'role':'system','content':'x'}]},None,400),({'message':'a'},{'X-AERIQ-Token':'0'*64},401),({'message':'a'},{'X-AERIQ-Token':'mal'},401)]:
@@ -245,8 +263,13 @@ def check(sql,base,web,php):
     csrf=json.loads(urllib.request.urlopen(urllib.request.Request(base+'auth.php?action=session',headers=cookie)).read().decode('utf-8-sig'))['csrf']
     assert call({'message':'a'},cookie)[0]==403
     status,data=call({'message':'a'},{**cookie,'X-CSRF-Token':csrf});assert status==200 and data['scope']=='organizacion',(status,data)
+    # Servicio compatible con OpenAI (Groq en Plesk): clave en la cabecera, intención y respuesta leídas de choices.
+    (web/'server/AsistenteConfig.php').write_text(f"<?php return ['api'=>'openai','url'=>'{FAKE['url']}/v1','key'=>'clave-de-prueba','model'=>'m','calles'=>false];",encoding='utf-8')
+    time.sleep(3);FAKE['auth'].clear();r=ask('Centro');assert r['measurements'] and FAKE['auth'] and set(FAKE['auth'])=={'Bearer clave-de-prueba'},(r,FAKE['auth'])
+    assert ask('',accion='informacion')['reply']=='Respuesta de prueba.'
+    assert '"response_format": {"type": "json_object"}' in FAKE['prompts'][0] and 'format' not in json.loads(FAKE['prompts'][0])
     # Ollama apagado: 503 y se puede reintentar.
-    (web/'server/AsistenteConfig.php').write_text(f"<?php return ['url'=>'http://127.0.0.1:{free_port()}'];",encoding='utf-8')
+    (web/'server/AsistenteConfig.php').write_text(f"<?php return ['url'=>'http://127.0.0.1:{free_port()}','calles'=>false];",encoding='utf-8')
     time.sleep(3);status,data=call({'message':'a'});assert status==503 and data['retryable'] is True,(status,data)
     codes=[call({'message':''})[0] for _ in range(25)];assert codes[-1]==429,codes
 
