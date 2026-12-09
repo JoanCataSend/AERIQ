@@ -9,12 +9,19 @@ package com.aeriq.app.ble;
 public final class BeaconReading {
     public final String uuid;
     public final int typeId, counter, value, txPower;
+    /** Solo batería: el % lo estima el sensor por tiempo de uso (no lleva medidor MAX17048). */
+    public final boolean estimated;
 
   /**
    * Diseño lógico: uuid: Text, typeId: Z, counter: Z, value: Z, txPower: Z --> BeaconReading() --> Text
    * Descripción: Describe la operación realizada y su resultado.
    */
     BeaconReading(String uuid, int typeId, int counter, int value, int txPower) {
+        this(uuid, typeId, counter, value, txPower, false);
+    }
+
+    BeaconReading(String uuid, int typeId, int counter, int value, int txPower, boolean estimated) {
+        this.estimated = estimated;
         this.uuid = uuid;
         this.typeId = typeId;
         this.counter = counter;

@@ -33,6 +33,7 @@ Flujo: sensor → BLE → Android → API → BBDD → web. Sólo se modifica el
 | `Protocolo.h` | Serialización explícita y temporizadores |
 | `Consola.h` | Comandos serie de calibración y guardado en flash |
 | `Bateria.h` | Lectura del medidor de batería MAX17048 por I2C (Qwiic) |
+| `BateriaEstimada.h` | % de batería estimado por tiempo de uso cuando no hay medidor, guardado en flash |
 | `Leds.h` | Tres LED de nivel de batería con destello |
 | `tests/` | Casos de conversión, filtrado, bytes, rollover, batería y LED |
 
@@ -44,8 +45,16 @@ Calcula el porcentaje real de la LiPo; un divisor de tensión solo daría una es
 - Batería LiPo → entrada de batería del medidor; salida del medidor → conector de batería de la placa.
 - Qwiic/STEMMA QT a la placa, o cables: SDA → **8**, SCL → **11**, VCC → 3V3, GND → GND.
 - Dirección I2C 0x36. Se lee al arrancar y cada 30 s (`SOC` en 1/256 %, `VCELL` en 78,125 µV).
-- Sin medidor o si no responde (el registro `VERSION` no es 0x001X), la batería es **desconocida**:
-  no se enciende ningún LED de nivel ni se anuncia batería. No se inventa un valor.
+- Sin medidor o si no responde (el registro `VERSION` no es 0x001X), se usa la **batería estimada**.
+
+**Batería estimada (sin medidor):** el porcentaje se calcula por el tiempo de uso, no se mide la carga.
+
+- La [prueba de autonomía](PruebaAutonomia/README.md) de diciembre de 2026 dio 105 h con batería, en una sola sesión y con este mismo ciclo. Se toman **100 h = 100 %**, así que cada hora con batería resta un 1 %. El porcentaje se redondea hacia arriba: marca 0 % solo cuando se agotan las 100 h.
+- Con el USB conectado la batería se carga. No se ha medido la corriente del cargador, así que se supone **carga completa en 2 h**: cada segundo con USB devuelve 50 s de autonomía.
+- El contador se guarda en la flash interna (`/aeriq_bat_a.bin` y `/aeriq_bat_b.bin`, que se alternan), cada 5 min si ha cambiado y al conectar o desconectar el USB. Así se conserva al reiniciar o apagar; como mucho se pierden 5 min. Volver a cargar el sketch no lo borra.
+- La primera vez, sin archivo, se supone la batería llena. `BAT` muestra el % y las horas que quedan; `BAT100` la marca como llena (por ejemplo, después de cargarla del todo).
+- Las constantes `AUTONOMIA_S` y `CARGA_COMPLETA_S` están en `Protocolo.h`.
+- El anuncio de batería (tipo `10`) lleva el bit `0x0100` cuando el porcentaje es estimado. Android lo muestra como «≈ 72 %» o «72 % (estimada por tiempo de uso)». Al servidor solo llega el %.
 
 **LED:** pin → resistencia → pata larga del LED → pata corta → GND. Nunca sin resistencia.
 
@@ -56,7 +65,8 @@ Calcula el porcentaje real de la LiPo; un divisor de tensión solo daría una es
 | Rojo | 2 | 1 kΩ | < 20 % |
 
 Destello de 80 ms cada 5 s con el color del nivel (≈1–2 mA solo durante el destello).
-Los pines se cambian en `Leds.h`. El monitor serie añade `BAT=57%(3912mV)` o `BAT=SIN_MEDIDOR`.
+Los pines se cambian en `Leds.h`. El monitor serie añade `BAT=57%(3912mV)` con medidor o `BAT=72%(estimada)`
+sin él (`BAT=72%(estimada,USB)` mientras carga). Los LED muestran el porcentaje medido o, sin medidor, el estimado.
 
 ## Pines y fórmulas reales
 
@@ -124,7 +134,7 @@ clang++ --target=wasm32 -O1 -nostdlib -nostdinc -fno-builtin -Isrc/firmware/test
 node src/firmware/tests/run.mjs .local-backups/sensor-tests/checks.wasm
 ```
 
-`tests/wasm/` aporta tipos básicos, copia de bytes y declaraciones para el host sin libc. Node proporciona `lroundf` con redondeo al entero más próximo y empates alejándose de cero. Estos headers no se incluyen en la compilación Arduino, que usa su biblioteca estándar real. Las comprobaciones cubren bytes BLE O3, temperatura negativa, ID/estado, rollover del reloj, conversión y compensación, rechazo de picos, reinicio del filtro tras error, límites y saturación de salida, temperatura fuera del intervalo y el intervalo de publicación de temperatura y batería.
+`tests/wasm/` aporta tipos básicos, copia de bytes y declaraciones para el host sin libc. Node proporciona `lroundf` con redondeo al entero más próximo y empates alejándose de cero. Estos headers no se incluyen en la compilación Arduino, que usa su biblioteca estándar real. Las comprobaciones cubren bytes BLE O3, temperatura negativa, ID/estado, rollover del reloj, conversión y compensación, rechazo de picos, reinicio del filtro tras error, límites y saturación de salida, temperatura fuera del intervalo, el intervalo de publicación de temperatura y batería, y la batería estimada (descarga en 100 h, carga en 2 h, redondeo y bit de estimada).
 
 ## Temporización y errores
 
@@ -138,7 +148,7 @@ Ciclo válido (tiempos en `Protocolo.h`): adquisición (~300 ms o más, con la r
 parada) y O3 1200 ms; después vuelve a adquirir. El ozono es la medida principal y
 sale en **cada ciclo, unos 1,5 s**. Temperatura y batería cambian despacio y solo se
 anuncian **cada 30 s**, en el primer ciclo y luego tras el ozono: pausa 300 ms,
-temperatura 1200 ms y, si hay medidor, batería (tipo `10`) 1200 ms. Ese ciclo dura
+temperatura 1200 ms y batería (tipo `10`, medida o estimada) 1200 ms. Ese ciclo dura
 unos 4,2 s. La temperatura se sigue midiendo en cada ciclo porque compensa el ozono;
 solo se publica cada 30 s. O3 y temperatura de un mismo ciclo comparten secuencia.
 Hasta noviembre de 2026 el ciclo anunciaba también temperatura y batería en cada
@@ -170,7 +180,7 @@ AD completo (30 bytes): `02 01 06 1A FF` seguido de los 25 bytes del fabricante.
 | 2 | 16 | ASCII `EPSG-GTI-PROY-3A`, sin NUL |
 | 18 | 1 | `0E` O3; `0C` temperatura; `0F` estado de ciclo inválido; `10` batería |
 | 19 | 1 | Secuencia uint8 del ciclo |
-| 20 | 2 | Big-endian: O3 uint16 ppb; temperatura int16 °C complemento a dos; estado uint16; batería uint16 0–100 % |
+| 20 | 2 | Big-endian: O3 uint16 ppb; temperatura int16 °C complemento a dos; estado uint16; batería: byte bajo 0–100 %, bit `0x0100` = estimada por tiempo de uso |
 | 22 | 1 | `CB` = −53 dBm de referencia RSSI; no es la potencia radio |
 
 Ejemplo fabricante incluido: O3 **123 ppb**, ciclo **7**:

@@ -82,7 +82,7 @@ Java 11 con **Android Views** (no Compose, aunque `src/README.md` diga Kotlin/Co
 
 ### Firmware (`src/firmware/NodoO3/`)
 
-Arduino, Adafruit nRF52 BSP 1.7.0, SparkFun Pro nRF52840 Mini. Sin `delay()`: máquina de estados con `millis()`/`micros()`. El contrato BLE (tipos 14 = O3, 12 = temperatura, 15 = estado inválido, 16 = batería en %; major = tipo/secuencia, minor = valor) está especificado en `src/firmware/README.md` y debe mantenerse compatible con `IBeaconParser.java`.
+Arduino, Adafruit nRF52 BSP 1.7.0, SparkFun Pro nRF52840 Mini. Sin `delay()`: máquina de estados con `millis()`/`micros()`. El contrato BLE (tipos 14 = O3, 12 = temperatura, 15 = estado inválido, 16 = batería en %, con el bit 0x100 si es estimada por tiempo de uso; major = tipo/secuencia, minor = valor) está especificado en `src/firmware/README.md` y debe mantenerse compatible con `IBeaconParser.java`.
 
 ## Configuración privada (excluida de Git)
 

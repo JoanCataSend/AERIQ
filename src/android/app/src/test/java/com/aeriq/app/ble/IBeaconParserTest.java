@@ -55,7 +55,14 @@ public final class IBeaconParserTest {
         assertEquals(16, battery.typeId);
         assertEquals(57, battery.value);
         assertEquals(3, battery.counter);
+        assertFalse(battery.estimated);
         assertNull(IBeaconParser.parseBattery(packet(16, 3, 101)));
+        // Sin medidor el sensor estima el % por tiempo de uso y lo marca con el bit 0x100.
+        BeaconReading estimated = IBeaconParser.parseBattery(packet(16, 3, 0x100 | 72));
+        assertEquals(72, estimated.value);
+        assertTrue(estimated.estimated);
+        assertNull(IBeaconParser.parseBattery(packet(16, 3, 0x100 | 101)));
+        assertNull(IBeaconParser.parseBattery(packet(16, 3, 0x200 | 50)));
         assertNull(IBeaconParser.parseBattery(packet(14, 3, 57)));
     }
 

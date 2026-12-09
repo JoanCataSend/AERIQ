@@ -18,6 +18,8 @@
 //   SENS=<nA/ppm>    sensibilidad de la pegatina si se cambia de sensor, p. ej. SENS=-74.04
 //   CANCELAR         cancela una medicion de CERO en curso
 //   BORRAR           vuelve a los valores de fabrica (cero 0, span 1, -74.04 nA/ppm)
+//   BAT              bateria estimada por tiempo de uso (sin medidor MAX17048)
+//   BAT100           marca la bateria estimada como llena (100 %), p. ej. tras cargarla del todo
 #include <Arduino.h>
 #include <Adafruit_LittleFS.h>
 #include <InternalFileSystem.h>
@@ -27,6 +29,7 @@
 #include <string.h>
 #include <ctype.h>
 #include "Calibracion.h"
+#include "BateriaEstimada.h"
 
 namespace aeriq {
 class Consola {
@@ -46,6 +49,21 @@ class Consola {
   bool midiendo = false;
   uint16_t ciclos = 0, descartados = 0;
   double suma = 0, sumaCuadrados = 0;
+  BateriaEstimada *estimada = nullptr;
+
+  /**
+   * Diseño lógico: mostrarBateria()
+   * Descripción: Imprime el % estimado, las horas que quedan y si se esta cargando.
+   */
+  void mostrarBateria() {
+    if (!Serial || !estimada) return;
+    const uint32_t s = estimada->restanteS();
+    Serial.print(F("BAT estimada=")); Serial.print(estimada->porcentaje());
+    Serial.print(F("%  quedan=")); Serial.print(s / 3600UL); Serial.print(F("h "));
+    Serial.print((s / 60UL) % 60UL); Serial.print(F("m de ")); Serial.print(AUTONOMIA_S / 3600UL);
+    Serial.print(F("h  ")); Serial.println(estimada->cargando() ? F("cargando (USB)") : F("con bateria"));
+    if (!estimada->guardada()) Serial.println(F("AVISO: sin flash, el contador se pierde al reiniciar."));
+  }
 
   /**
    * Diseño lógico: g: Text --> control() --> N
@@ -106,7 +124,7 @@ class Consola {
     const char *valor = strchr(linea, '=');
     const float numero = valor ? static_cast<float>(atof(valor + 1)) : 0.f;
     if (!strcmp(linea, "AYUDA") || !strcmp(linea, "?")) {
-      imprimir("Comandos: CAL | CERO | CERO=<mV> | SPAN=<factor> | SENS=<nA/ppm> | CANCELAR | BORRAR");
+      imprimir("Comandos: CAL | CERO | CERO=<mV> | SPAN=<factor> | SENS=<nA/ppm> | CANCELAR | BORRAR | BAT | BAT100");
       imprimir("CERO: sensor encendido >24 h, dentro de una bolsa/bote con carbon activo 30-60 min, luego CERO.");
     } else if (!strcmp(linea, "CAL")) {
       mostrar(c);
@@ -130,6 +148,11 @@ class Consola {
       c.fijarCero(OFFSET_V); c.fijarSpan(1.f); c.fijarSensibilidad(SENSIBILIDAD);
       InternalFS.remove(ruta());
       imprimir("Valores de fabrica restaurados."); mostrar(c);
+    } else if (!strcmp(linea, "BAT")) {
+      mostrarBateria();
+    } else if (!strcmp(linea, "BAT100")) {
+      if (estimada && estimada->llena()) { imprimir("Bateria marcada como llena."); mostrarBateria(); }
+      else imprimir("ERROR: no se pudo guardar en la flash.");
     } else if (largo) {
       imprimir("Comando desconocido. Escribe AYUDA.");
     }
@@ -141,6 +164,12 @@ class Consola {
    * Descripción: Procesa midiendo cero y devuelve el resultado correspondiente.
    */
   bool midiendoCero() const { return midiendo; }
+
+  /**
+   * Diseño lógico: b: BateriaEstimada --> usarBateria()
+   * Descripción: Enlaza la bateria estimada para los comandos BAT y BAT100.
+   */
+  void usarBateria(BateriaEstimada &b) { estimada = &b; }
 
   /**
    * Diseño lógico: c: Text --> begin()

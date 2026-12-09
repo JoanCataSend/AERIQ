@@ -234,8 +234,9 @@ public final class WorkScreens {
             dot.setShape(android.graphics.drawable.GradientDrawable.OVAL);
             dot.setColor(dotColor);
             receptionDot.setBackground(dot);
-            // Batería en directo del sensor; si no llega, la última guardada. Sin medidor: "—", nunca inventada.
-            battery.setText(ble.batteryPercent >= 0 ? ble.batteryPercent + "%"
+            // Batería en directo del sensor; si no llega, la última guardada. «≈» si el sensor no tiene
+            // medidor y la estima por tiempo de uso.
+            battery.setText(ble.batteryPercent >= 0 ? (ble.batteryEstimated ? "≈" : "") + ble.batteryPercent + "%"
                 : selected != null && selected.batteryPercent >= 0 ? selected.batteryPercent + "% (última)" : "—");
 
             List<SensorWidgets.Point> points = new ArrayList<>(today);

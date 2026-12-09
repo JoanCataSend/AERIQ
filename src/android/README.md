@@ -31,7 +31,7 @@ Para una primera instalación sin caché se necesita sincronización con Interne
 - `app/src/test/`: parser, interpolación y CSV.
 - `design_assets/`: SVG originales de referencia; `res/` conserva logotipos, iconos y fotografías.
 
-La invitación crea una cuenta pendiente. El primer acceso debe cambiar la contraseña temporal. La recepción BLE y el envío tienen estados separados; el GPS es opcional. No se estima ni inventa batería. Consulta el [diseño Android](../../doc/android.md) y la [guía de despliegue](../../doc/despliegue.md).
+La invitación crea una cuenta pendiente. El primer acceso debe cambiar la contraseña temporal. La recepción BLE y el envío tienen estados separados; el GPS es opcional. La batería es la que anuncia el sensor: medida si tiene MAX17048 o, si no, estimada por el propio sensor según el tiempo de uso (se muestra como «≈ 72 %»). Consulta el [diseño Android](../../doc/android.md) y la [guía de despliegue](../../doc/despliegue.md).
 
 El acceso biométrico se vincula por cuenta y por dispositivo. Al activarlo se confirma la contraseña y se cifra con una clave de Android Keystore que exige biometría fuerte. La huella inicia una sesión nueva; **Cerrar sesión** revoca el token del servidor y conserva únicamente esa credencial cifrada. Si cambia la contraseña, hay que activar de nuevo la huella.
 

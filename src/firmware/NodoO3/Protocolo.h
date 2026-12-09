@@ -51,7 +51,7 @@ inline bool transcurrido(uint32_t ahora, uint32_t inicio, uint32_t intervalo) {
 // ---- Ciclo de publicacion ----
 // El ozono es la medida principal: cada ciclo mide (~300 ms con la radio parada) y anuncia el O3.
 // Temperatura y bateria cambian despacio: se anuncian solo cada EXTRAS_PERIODO_MS, tras el ozono.
-// Ciclo normal ~1.5 s; uno con extras, ~4.2 s (o ~3 s sin medidor de bateria).
+// Ciclo normal ~1.5 s; uno con extras, ~4.2 s (la bateria va siempre: medida o estimada).
 constexpr uint32_t OZONO_MS = 1200, PAUSA_MS = 300, TEMPERATURA_MS = 1200, BATERIA_MS = 1200;
 constexpr uint32_t EXTRAS_PERIODO_MS = 30000;
 // Reposo tras un ciclo invalido: no se repite el estado sin parar mientras se revisa el cableado.
@@ -90,8 +90,50 @@ inline uint16_t milivoltiosMax17048(uint16_t vcell) {
  */
 inline bool esMax1704x(uint16_t version) { return (version & 0xfff0) == 0x0010; }
 
+// ---- Bateria estimada por tiempo de uso (cuando no hay MAX17048) ----
+// La prueba de autonomia (PruebaAutonomia, dic. 2026) dio 105 h con bateria en una sola sesion con este
+// mismo ciclo; se toman 100 h. El % es una estimacion: cuenta el tiempo, no mide la carga de la LiPo.
+constexpr uint32_t AUTONOMIA_S = 100UL * 3600UL;
+// Con USB la bateria se carga. No se ha medido la corriente de carga (el MCP73831 admite 15..500 mA):
+// se supone carga completa en 2 h, es decir, cada segundo con USB devuelve 50 s de autonomia.
+constexpr uint32_t CARGA_COMPLETA_S = 2UL * 3600UL;
+constexpr uint32_t RECARGA_POR_SEGUNDO = AUTONOMIA_S / CARGA_COMPLETA_S;
+// Bit del valor del anuncio de bateria: el % es estimado (sin medidor). Sin el bit, es del MAX17048.
+constexpr uint16_t BATERIA_ESTIMADA = 0x0100;
+
+/**
+ * Diseño lógico: gastado: N, usb: B, segundos: N --> gastoBateria() --> N
+ * Descripción: Segundos de autonomia ya gastados tras funcionar «segundos» con o sin USB.
+ *              Sin USB suben 1 por segundo hasta AUTONOMIA_S; con USB bajan RECARGA_POR_SEGUNDO hasta 0.
+ */
+inline uint32_t gastoBateria(uint32_t gastado, bool usb, uint32_t segundos) {
+  if (gastado > AUTONOMIA_S) gastado = AUTONOMIA_S;
+  if (usb) {
+    if (segundos >= CARGA_COMPLETA_S) return 0;
+    const uint32_t recarga = segundos * RECARGA_POR_SEGUNDO;
+    return recarga >= gastado ? 0 : gastado - recarga;
+  }
+  return segundos >= AUTONOMIA_S - gastado ? AUTONOMIA_S : gastado + segundos;
+}
+/**
+ * Diseño lógico: gastado: N --> porcentajeEstimado() --> N
+ * Descripción: Porcentaje restante (0..100) redondeado hacia arriba: marca 0 % solo al agotar las 100 h.
+ */
+inline uint8_t porcentajeEstimado(uint32_t gastado) {
+  if (gastado >= AUTONOMIA_S) return 0;
+  const uint32_t restante = AUTONOMIA_S - gastado;
+  return static_cast<uint8_t>((restante * 100UL + AUTONOMIA_S - 1) / AUTONOMIA_S);
+}
+/**
+ * Diseño lógico: porcentaje: N, estimada: B --> valorBateria() --> N
+ * Descripción: Valor de 16 bits del anuncio de bateria: el % y, si es estimado, el bit BATERIA_ESTIMADA.
+ */
+inline uint16_t valorBateria(uint8_t porcentaje, bool estimada) {
+  return static_cast<uint16_t>(porcentaje > 100 ? 100 : porcentaje) | (estimada ? BATERIA_ESTIMADA : 0);
+}
+
 // Color del LED segun la bateria: verde > 60 %, azul 20..60 %, rojo < 20 %.
-// Sin medidor o sin lectura (porcentaje < 0) no se enciende ninguno: no se inventa el nivel.
+// Sin lectura ni estimacion (porcentaje < 0) no se enciende ninguno.
 enum class Color : uint8_t { NINGUNO, ROJO, AZUL, VERDE };
 /**
  * Diseño lógico: porcentaje: Z --> colorBateria() --> Color

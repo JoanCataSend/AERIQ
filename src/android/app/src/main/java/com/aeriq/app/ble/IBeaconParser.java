@@ -17,6 +17,8 @@ public final class IBeaconParser {
      * Descripción: Describe la operación realizada y su resultado.
      */
     public static final int BATTERY_ID = 16;
+    /** Bit del valor de batería: el sensor no tiene medidor y estima el % por tiempo de uso (100 h). */
+    public static final int BATTERY_ESTIMATED = 0x100;
     public static final String STATUS_UUID = "e3b44c20-3f02-4d76-9cb2-bdcb3105a001";
     public static int parseDiagnostic(byte[] data, int counter) {
         if (data == null || data.length != 12 || data[0] != 1 || (data[1] & 255) != counter) return -1;
@@ -51,7 +53,11 @@ public final class IBeaconParser {
      */
     public static BeaconReading parseBattery(byte[] data) {
         BeaconReading reading = parseType(data, BATTERY_ID);
-        return reading != null && reading.value <= 100 ? reading : null;
+        if (reading == null) return null;
+        int percent = reading.value & 0xff, flags = reading.value & ~0xff;
+        if (percent > 100 || (flags != 0 && flags != BATTERY_ESTIMATED)) return null;
+        return new BeaconReading(reading.uuid, reading.typeId, reading.counter, percent, reading.txPower,
+            flags == BATTERY_ESTIMATED);
     }
 
     /**

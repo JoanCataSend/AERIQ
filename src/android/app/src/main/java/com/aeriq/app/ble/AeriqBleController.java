@@ -56,6 +56,8 @@ public final class AeriqBleController {
      * Descripción: Procesa aeriq ble controller y devuelve el resultado correspondiente.
      */
     public int batteryPercent = -1;
+    /** El % llega estimado por el sensor (tiempo de uso), no medido. */
+    public boolean batteryEstimated;
     public long batteryAt;
     public java.util.function.BiConsumer<String, Integer> onBattery;
     public LiveMeasurement lastO3, lastTemperature;
@@ -313,6 +315,7 @@ public final class AeriqBleController {
         if (reading.typeId == IBeaconParser.BATTERY_ID) {
             // La batería es estado del sensor: se muestra y se envía aparte, nunca como medición.
             batteryPercent = reading.value;
+            batteryEstimated = reading.estimated;
             batteryAt = received;
             if (onBattery != null) onBattery.accept(address, reading.value);
             return;
@@ -393,6 +396,7 @@ public final class AeriqBleController {
         lastAdvertisementAt = 0;
         sensorDiagnostic = -1;
         batteryPercent = -1;
+        batteryEstimated = false;
         batteryAt = 0;
         lastO3 = null;
         lastTemperature = null;
