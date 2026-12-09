@@ -296,5 +296,5 @@ La única animación autorada: una vista explosionada 3D sincronizada con el scr
 - **Don't** usar los colores de nivel en botones, fondos o decoración.
 - **Don't** añadir un segundo color de acento ni volver a los paneles bordeados del sistema anterior.
 - **Don't** editar, sustituir ni regenerar las imágenes, maquetas o el modelo 3D originales.
-- **Don't** añadir animaciones autoradas fuera del despiece del sensor.
+- **Don't** añadir animaciones autoradas fuera del despiece del sensor (la espera del asistente es un indicador de estado).
 - **Don't** copiar la marca de Apple (logotipos, nombres de producto, iconografía); la referencia es el nivel de acabado y la composición.

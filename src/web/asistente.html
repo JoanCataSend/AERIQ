@@ -1,0 +1,50 @@
+<!--
+ * Fichero: asistente.html
+ * Autor: Codigo Norte
+ * Descripción: Chat del asistente. Se entra desde el mapa y solo se vuelve al mapa o a la portada.
+ * Fecha: 2026-12-08
+ * Copyright (c) 2026 Codigo Norte
+-->
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+<meta name="theme-color" content="#ffffff">
+<meta name="description" content="Pregunta al asistente de AERIQ cómo está el ozono en una zona o qué calles evitar.">
+<title>Asistente · AERIQ</title>
+<link rel="icon" href="assets/aeriq_mark.png">
+<link rel="stylesheet" href="aeriq.css">
+<script src="auth-client.js"></script>
+<script src="asistente.js" defer></script>
+</head>
+<body class="assistant-page">
+<header class="site-header">
+  <div class="container header-inner">
+    <a href="index.html" class="brand" aria-label="AERIQ, inicio"><img src="assets/aeriq_logo.png" alt="AERIQ" width="926" height="288"></a>
+    <a href="mapa.html" class="btn btn-secondary btn-sm assistant-back" id="assistant-back">Volver al mapa</a>
+  </div>
+</header>
+<main class="assistant">
+  <div class="assistant-scroll" id="assistant-scroll" tabindex="-1">
+    <div class="assistant-intro" id="assistant-intro">
+      <h1>¿Qué aire quieres consultar?</h1>
+      <p>Pregúntame por una zona, una calle o unos días.</p>
+      <div class="assistant-ideas" id="assistant-ideas">
+        <button type="button">¿Cómo está el aire en la playa de Gandia?</button>
+        <button type="button">¿Qué calles de Gandia debería evitar?</button>
+        <button type="button">¿Cómo ha estado el campus esta semana?</button>
+        <button type="button">¿En qué zonas hay mediciones?</button>
+      </div>
+    </div>
+    <div class="assistant-log" id="assistant-log" role="log" aria-label="Conversación"></div>
+  </div>
+  <form class="assistant-form" id="assistant-form">
+    <label class="visually-hidden" for="assistant-input">Tu pregunta</label>
+    <input class="input" id="assistant-input" maxlength="500" placeholder="Escribe tu pregunta" autocomplete="off" enterkeyhint="send" required>
+    <button class="btn btn-primary" id="assistant-send" type="submit">Enviar</button>
+  </form>
+  <p class="assistant-note">Solo ozono, en los puntos medidos. Es orientativo y no sustituye a las estaciones oficiales.</p>
+</main>
+</body>
+</html>

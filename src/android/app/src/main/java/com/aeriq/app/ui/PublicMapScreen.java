@@ -257,10 +257,26 @@ public final class PublicMapScreen {
         LinearLayout floating = ui.row();
         floating.setGravity(Gravity.BOTTOM);
         floating.setPadding(ui.dp(12), 0, ui.dp(12), ui.dp(12));
-        LinearLayout legendBox = ui.row();
+        LinearLayout legendBox = ui.column();
         legendBox.setGravity(Gravity.BOTTOM);
         legendBox.setPadding(0, 0, ui.dp(8), 0);
-        legendBox.addView(legend);
+        LinearLayout assistant = ui.row();
+        assistant.setGravity(Gravity.CENTER);
+        assistant.setBackground(ui.shape(GREEN, 24, 0));
+        assistant.setElevation(ui.dp(3));
+        assistant.setMinimumHeight(ui.dp(48));
+        assistant.setPadding(ui.dp(16), ui.dp(8), ui.dp(18), ui.dp(8));
+        ImageView chat = ui.image(R.drawable.ic_chat, 20, 20);
+        chat.setColorFilter(WHITE);
+        assistant.addView(chat, new LinearLayout.LayoutParams(ui.dp(20), ui.dp(20)));
+        TextView assistantLabel = ui.text("Pregunta al asistente", 15, true, WHITE);
+        assistantLabel.setPadding(ui.dp(10), 0, 0, 0);
+        assistant.addView(assistantLabel);
+        assistant.setOnClickListener(view -> activity.go(Screen.ASSISTANT));
+        LinearLayout.LayoutParams assistantParams = new LinearLayout.LayoutParams(-2, -2);
+        assistantParams.bottomMargin = ui.dp(8);
+        legendBox.addView(assistant, assistantParams);
+        legendBox.addView(legend, new LinearLayout.LayoutParams(-2, -2));
         floating.addView(legendBox, new LinearLayout.LayoutParams(0, -2, 1));
         floating.addView(controls);
 

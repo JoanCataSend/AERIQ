@@ -42,6 +42,8 @@ function aeriq_assistant(?array $access,array $data): array {
         $zones=asistente_zonas($authorization);
         return $answer($zones?'Hay mediciones de ozono en: '.implode(', ',$zones).'. ¿De cuál quieres saber más?':'Todavía no hay ninguna medición que pueda enseñarte.');
     }
+    // «Mañana» como día, no «por la mañana» ni «esta mañana».
+    if (preg_match('/(?<!la )(?<!esta )\bmañana\b|\bpr[oó]xim[oa]s?\b|\bque viene\b/iu',$message)) return $answer('No hago previsiones: solo puedo contarte lo que ya se ha medido. Pregúntame cómo está el aire ahora o cómo ha estado estos días.');
     $intent=asistente_completar($intent,$message,$history,$authorization);
     if (!asistente_palabras($intent['lugar'])) {
         $zones=asistente_zonas($authorization);
@@ -57,9 +59,9 @@ function aeriq_assistant(?array $access,array $data): array {
         return $answer('No hay mediciones de «'.$intent['lugar'].'»'.($window['texto']!==''?' '.$window['texto']:'').', así que no puedo decirte cómo está el aire allí. No tener datos no significa que esté limpio.'.($zones?' Sí tengo mediciones en: '.implode(', ',$zones).'.':''));
     }
     $measurements=asistente_resumir($result['cells'],$result['simulated']);
-    $facts=asistente_hechos($measurements);
-    $summary=($window['texto']!==''?'Con las mediciones '.$window['texto'].': ':'').asistente_resumen($measurements,$intent['accion']==='calles_a_evitar');
-    return $answer($summary."\n\n".$facts,['measurements'=>$measurements]);
+    $summary=asistente_resumen($measurements,$intent['accion']==='calles_a_evitar');
+    if ($window['texto']!=='') $summary='Con las mediciones '.$window['texto'].': '.lcfirst($summary);
+    return $answer($summary,['measurements'=>$measurements]);
 }
 /**
  * Diseño lógico: data: Text --> asistente_entrada() --> (mensaje: Text, historial: [Text])
@@ -145,10 +147,25 @@ function asistente_completar(array $intent,string $message,array $history,array 
     $place=$words($intent['lugar']);$said=$words($message);$named=array_values(array_unique(array_intersect($said,$known)));
     if ($named && !array_intersect($place,$said)) $intent['lugar']=implode(' ',$named);
     elseif ($place && $place!==asistente_palabras($intent['lugar'])) $intent['lugar']=implode(' ',$place);
-    elseif (!$place && !preg_match('/\b(en|por)\b/iu',$message)) {
-        // «¿Y ayer?»: vale el lugar de la última pregunta, salvo que ahora nombre otro sitio («¿y en…?»).
+    elseif (!$place) {
+        // «¿Y ayer?»: vale el último lugar del que se habló, aunque no tenga mediciones.
         $previous=array_column(array_filter($history,fn($h)=>$h['role']==='user'),'content');
-        $intent['lugar']=implode(' ',array_unique(array_intersect($words($previous?end($previous):''),$known)));
+        foreach ([$message,...array_reverse($previous)] as $text) {
+            $intent['lugar']=implode(' ',array_unique(array_intersect($words($text),$known)))?:asistente_lugar($text);
+            // «En mi calle» es un sitio, pero no sabemos cuál: hay que preguntarlo.
+            if ($intent['lugar']!=='' || preg_match('/\b(aqu[ií]|mi|cerca)\b/iu',$text)) break;
+        }
+    }
+    // «Los últimos 3 días»: un modelo pequeño lo confunde con una semana o con un solo día.
+    $numbers=['dos'=>2,'tres'=>3,'cuatro'=>4,'cinco'=>5,'seis'=>6,'siete'=>7,'diez'=>10,'quince'=>15];
+    $count='(\d{1,2}|'.implode('|',array_keys($numbers)).')';
+    if (preg_match("/(?:[uú]ltim[oa]s|estos)\s+$count\s+d[ií]as|\b$count\s+[uú]ltimos\s+d[ií]as/iu",$message,$m)) {
+        $n=mb_strtolower(end($m),'UTF-8');$n=$numbers[$n]??(int)$n;
+        if ($n>0) return array_merge($intent,['periodo'=>'ultimos_dias','dias'=>$n]);
+    }
+    if (preg_match('/\bfin(de| de semana)\b/iu',$message)) {
+        $today=new DateTimeImmutable('today',new DateTimeZone('Europe/Madrid'));$saturday=$today->modify('-'.(((int)$today->format('w')+1)%7).' days');
+        return array_merge($intent,['periodo'=>'fechas','desde'=>$saturday->format('Y-m-d'),'hasta'=>$saturday->modify('+1 day')->format('Y-m-d')]);
     }
     $days=array_values(array_intersect(asistente_palabras($message),['domingo','lunes','martes','miercoles','jueves','viernes','sabado']));
     if (count($days)===1 && !preg_match('/\d/',$message)) {
@@ -157,6 +174,16 @@ function asistente_completar(array $intent,string $message,array $history,array 
         $intent=array_merge($intent,['periodo'=>'fechas','desde'=>$today->modify("-$ago days")->format('Y-m-d'),'hasta'=>'']);
     }
     return $intent;
+}
+/**
+ * Diseño lógico: text: Text --> asistente_lugar() --> lugar: Text
+ * Descripción: Lo que va detrás de «en» o «por» si no es un momento («por la tarde»). Vacío si no hay ninguno.
+ */
+function asistente_lugar(string $text): string {
+    if (!preg_match('/\b(?:en|por)\s+([^¿?¡!.,;]+)/iu',$text,$m)) return '';
+    $times=['ahora','ayer','bici','casa','dia','dias','dos','estos','favor','fin','finde','general','hay','hoy','manana','mediciones','mes','momento','noche','que','semana','tarde','tres','ultima','ultimas','ultimo','ultimos','domingo','lunes','martes','miercoles','jueves','viernes','sabado'];
+    $words=asistente_palabras($m[1]);$place=array_filter(array_diff($words,$times),fn($w)=>!ctype_digit((string)$w));
+    return count($place)===count($words)?trim($m[1]):implode(' ',$place);
 }
 /**
  * Diseño lógico: message: Text, history: [Text] --> asistente_informar() --> respuesta: Text
@@ -195,6 +222,7 @@ function asistente_periodo(array $intent): ?array {
     switch ($intent['periodo']) {
         case 'hoy': return ['desde'=>$utc($today),'hasta'=>null,'texto'=>'de hoy'];
         case 'ayer': return ['desde'=>$utc($today->modify('-1 day')),'hasta'=>$utc($today),'texto'=>'de ayer'];
+        case 'ultimos_dias': return ['desde'=>$utc($today->modify('-'.$intent['dias'].' days')),'hasta'=>null,'texto'=>$intent['dias']===1?'del último día':'de los últimos '.$intent['dias'].' días'];
         case 'ultimos_7_dias': return ['desde'=>$utc($today->modify('-7 days')),'hasta'=>null,'texto'=>'de los últimos 7 días'];
         case 'ultimos_30_dias': return ['desde'=>$utc($today->modify('-30 days')),'hasta'=>null,'texto'=>'de los últimos 30 días'];
         case 'todo': return ['desde'=>null,'hasta'=>null,'texto'=>''];
@@ -277,30 +305,21 @@ function asistente_resumir(array $cells,bool $simulated): array {
     return array_slice($rows,0,8);
 }
 /**
- * Diseño lógico: m: Text --> asistente_nombre() --> Text
- * Descripción: Nombre legible del lugar de una fila.
+ * Diseño lógico: measurements: [Text] --> asistente_nombres() --> Text
+ * Descripción: Lugares de las filas, con las calles agrupadas por zona: «Carrer A y Carrer B (Playa)».
  */
-function asistente_nombre(array $m): string { return $m['calle']!==null?$m['calle'].' ('.$m['zona'].')':$m['zona']; }
-/**
- * Diseño lógico: measurements: [Text] --> asistente_hechos() --> Text
- * Descripción: Lista de datos que siempre acompaña a la respuesta, escrita por el servidor y no por la IA.
- */
-function asistente_hechos(array $measurements): string {
-    $number=fn(float $n)=>str_replace('.',',',(string)$n);$lines=[];
-    foreach ($measurements as $m) {
-        $date=(new DateTimeImmutable($m['fecha']))->setTimezone(new DateTimeZone('Europe/Madrid'))->format('d/m/Y H:i');
-        $lines[]='• '.asistente_nombre($m).': última medición '.$number($m['valor']).' '.$m['unidad'].' ('.$date.'); media '.$number($m['media']).' y máximo '.$number($m['maximo']).' '.$m['unidad'].' en '.$m['mediciones'].($m['mediciones']===1?' medición':' mediciones').'. Nivel medio '.$m['nivel'].'. Dato '.$m['origen'].', válido.';
-    }
-    if ($measurements[0]['origen']==='simulado') $lines[]='Aviso: son datos simulados de demostración; no reflejan el aire real.';
-    $lines[]='Solo mide ozono, en los puntos indicados. Es orientativo y no sustituye a las estaciones oficiales.';
-    return implode("\n",$lines);
+function asistente_nombres(array $measurements): string {
+    $zones=[];
+    foreach ($measurements as $m) {$zones[$m['zona']]??=[];if ($m['calle']!==null) $zones[$m['zona']][]=$m['calle'];}
+    $join=function(array $items): string {$last=array_pop($items);return $items?implode(', ',$items).' y '.$last:$last;};
+    return implode(', ',array_map(fn($zone,$streets)=>$streets?$join($streets).' ('.$zone.')':$zone,array_keys($zones),$zones));
 }
 /**
  * Diseño lógico: measurements: [Text], avoid: B --> asistente_resumen() --> Text
  * Descripción: Conclusión calculada por el servidor. La IA no la reescribe: un modelo pequeño cambia el sentido de los consejos.
  */
 function asistente_resumen(array $measurements,bool $avoid): string {
-    $names=fn(string $level)=>implode(', ',array_unique(array_map('asistente_nombre',array_filter($measurements,fn($m)=>$m['nivel']===$level))));
+    $names=fn(string $level)=>asistente_nombres(array_filter($measurements,fn($m)=>$m['nivel']===$level));
     $high=$names('alto');$medium=$names('moderado');$low=$names('bajo');$text=[];
     if ($avoid) {
         if ($high!=='') $text[]='Mejor evita: '.$high.', con ozono alto.';

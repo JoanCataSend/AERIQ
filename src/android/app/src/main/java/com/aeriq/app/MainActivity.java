@@ -27,7 +27,7 @@ import java.util.function.Consumer;
 public final class MainActivity extends androidx.fragment.app.FragmentActivity {
     public enum Screen {
         LOGIN, FORGOT, RESET, MAP, LEARN, SENSOR, LINK, HISTORY,
-        CONFIG, COMPARE, SERVICES, ACCOUNT, EDIT_PROFILE, CHANGE_PASSWORD, PANEL, ASSIGN, NOTICES, NOTICE, NOTICE_NEW, PRIVACY
+        CONFIG, COMPARE, SERVICES, ACCOUNT, EDIT_PROFILE, CHANGE_PASSWORD, PANEL, ASSIGN, NOTICES, NOTICE, NOTICE_NEW, PRIVACY, ASSISTANT
     }
     /**
      * Diseño lógico: run()
@@ -36,7 +36,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
     private static final EnumSet<Screen> SENSOR_SCREENS = EnumSet.of(Screen.SENSOR, Screen.LINK, Screen.HISTORY, Screen.CONFIG);
     private static final EnumSet<Screen> NOTICE_SCREENS = EnumSet.of(Screen.NOTICES, Screen.NOTICE, Screen.NOTICE_NEW);
     private static final EnumSet<Screen> PUBLIC = EnumSet.of(
-        Screen.LOGIN, Screen.FORGOT, Screen.RESET, Screen.MAP, Screen.LEARN, Screen.COMPARE, Screen.PRIVACY);
+        Screen.LOGIN, Screen.FORGOT, Screen.RESET, Screen.MAP, Screen.LEARN, Screen.COMPARE, Screen.PRIVACY, Screen.ASSISTANT);
     private static final int BLE_PERMISSION = 1, ENABLE_BLUETOOTH = 2, GPS_CAPTURE = 3, GPS_MAP = 4, EXPORT = 5, EXPORT_PDF = 6, NOTIFICATIONS = 7, EXPORT_HTML = 8;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService maps = Executors.newSingleThreadExecutor();
@@ -275,6 +275,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
             mapScreen = null;
         }
         updateLive = null;
+        screenState.assistant.listen(null);
         header.removeAllViews();
         navigation.removeAllViews();
         if (renderedKey != null && scroll.getVisibility() == View.VISIBLE) screenState.map.putInt("scroll:" + renderedKey, scroll.getScrollY());
@@ -285,7 +286,8 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         scroll.scrollTo(0, 0);
         boolean form = current.ordinal() <= Screen.RESET.ordinal()
             || current == Screen.EDIT_PROFILE || current == Screen.CHANGE_PASSWORD;
-        navigation.setVisibility(form ? View.GONE : View.VISIBLE);
+        // El chat no lleva barra: solo se vuelve al mapa.
+        navigation.setVisibility(form || current == Screen.ASSISTANT ? View.GONE : View.VISIBLE);
         updateContentInsets();
         header.setVisibility(form ? View.GONE : View.VISIBLE);
         if (form) {
@@ -293,7 +295,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
             bindScreenState();
             return;
         }
-        showNavigation();
+        if (current != Screen.ASSISTANT) showNavigation();
         WorkScreens work = new WorkScreens(this, ui);
         DesignScreens design = new DesignScreens(this, ui);
         switch (current) {
@@ -304,6 +306,13 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
                 mapScreen = new PublicMapScreen(this, ui, stage, maps);
                 mapScreen.setNavigationClearance(navigationClearance());
                 if (started) mapScreen.resume();
+                break;
+            case ASSISTANT:
+                title("Asistente", Screen.MAP);
+                scroll.setVisibility(View.GONE);
+                stage.setVisibility(View.VISIBLE);
+                screenState.assistant.claim(auth.user == null ? 0 : auth.user.id);
+                new AssistantScreen(this, ui, stage, screenState.assistant, () -> auth.user == null ? null : auth.sessionToken());
                 break;
             case LEARN:
                 title("Aprende", null);
@@ -415,6 +424,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         int bottom = keyboardBottom > 0 ? keyboardBottom
             : form ? systemBottom : navigationClearance();
         scroll.setPadding(0, 0, 0, bottom);
+        stage.setPadding(0, 0, 0, current == Screen.ASSISTANT ? bottom : 0);
         if (keyboardBottom > 0) scroll.post(() -> {
             View focus = scroll.findFocus();
             if (focus != null && focus != scroll) focus.requestRectangleOnScreen(
@@ -1754,6 +1764,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         main.removeCallbacks(tick);
         if (!capture.enabled) { ble.stopScan(); location.stop(); }
         if (mapScreen != null) mapScreen.close();
+        screenState.assistant.listen(null);
 
         maps.shutdownNow();
         super.onDestroy();

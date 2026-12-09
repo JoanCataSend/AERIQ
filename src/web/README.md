@@ -9,6 +9,7 @@ Raíz desplegable del producto AERIQ de Código Norte. Se conserva el diseño de
 | `index.html` | Portada original, vista explosionada 3D del sensor con el scroll (`sensor-explode.js` + anime.js v4), sensor 3D, tres soluciones y acceso al mapa |
 | `sensor.html` | Galería de cuatro vistas y preparación de un kit |
 | `mapa.html` | Público/organización, real/simulado, periodo, búsqueda, capas y aspecto |
+| `asistente.html` | Chat del asistente (`asistente.js`); se abre desde el botón del mapa |
 | `portal.html` | Panel según el rol. Admin principal: resumen, equipo, campañas, sensor (consulta), informes sin CSV y solicitudes. Admin de campaña: Mi campaña, equipo, flota de sensor (tabla con filtros, edición y asignación), informes con CSV |
 | `perfil.html` | Mi cuenta: datos, contraseña, organización y campaña |
 | `login.html` | Acceso con correo/contraseña o Google mediante Firebase (solo cuentas ya invitadas) |

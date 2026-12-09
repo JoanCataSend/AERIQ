@@ -47,12 +47,21 @@ final class JsonHttp {
      * Descripción: Envía una solicitud al servicio y devuelve la respuesta validada.
      */
     static Response request(String endpoint, JSONObject body, String token) throws IOException {
+        return request(endpoint, body, token, 12000);
+    }
+
+    /**
+     * Diseño lógico: endpoint: Text, body: Text, token: Text, readTimeout: Z --> request() --> Text
+     * Descripción: Igual, con la espera máxima de la respuesta en milisegundos.
+     */
+    static Response request(String endpoint, JSONObject body, String token, int readTimeout) throws IOException {
         URL url = new URL(endpoint);
-        if (!"https".equals(url.getProtocol())) throw new IOException("La conexión requiere HTTPS");
+        boolean localAssistant = ApiRoutes.ASSISTANT_IS_LOCAL && endpoint.equals(ApiRoutes.ASSISTANT);
+        if (!"https".equals(url.getProtocol()) && !localAssistant) throw new IOException("La conexión requiere HTTPS");
         HttpURLConnection connection = (HttpURLConnection) url.openConnection();
         try {
             connection.setConnectTimeout(12000);
-            connection.setReadTimeout(12000);
+            connection.setReadTimeout(readTimeout);
             connection.setInstanceFollowRedirects(false);
             connection.setRequestProperty("Accept", "application/json");
             connection.setRequestProperty("Cache-Control", "no-store");
