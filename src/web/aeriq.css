@@ -564,12 +564,8 @@ body[data-page="mapa"]{overflow-x:hidden}
   /* En móvil el aviso ocupa el hueco del estado: dice lo mismo y lleva la acción. */
   .map-visual:has(.map-coverage-hint:not([hidden])) .map-loading{display:none}
   .map-visual:has(#map-info:not([hidden])) .map-coverage-hint{display:none}
-<<<<<<< Updated upstream
-  #map-info{left:12px;right:12px;bottom:144px;width:auto}
-  .map-assistant{right:12px;bottom:84px}
-=======
-  #map-info{left:12px;right:12px;bottom:calc(var(--sheet-peek) + 84px);width:auto}
->>>>>>> Stashed changes
+  #map-info{left:12px;right:12px;bottom:calc(var(--sheet-peek) + 144px);width:auto}
+  .map-assistant{right:12px;bottom:calc(var(--sheet-peek) + 84px)}
 }
 /* El asa del panel inferior solo existe en teléfono. */
 @media (min-width:861px){.sheet-handle{display:none}}
