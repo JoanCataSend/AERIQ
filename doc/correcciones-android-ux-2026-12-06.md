@@ -60,7 +60,7 @@ El analizador de Android termina correctamente, aunque emite avisos de metadatos
 
 Para que funcionen la nueva autorización biométrica, la paginación completa y los reintentos idempotentes, el servidor debe usar los mismos archivos de esta revisión:
 
-1. Aplicar **solo** `src/database/4-avisos-idempotentes.sql` sobre la base existente. Es una migración aditiva; crea `aviso_peticiones` y no borra cuentas ni lecturas.
+1. Importar `src/database/3-actualizar.sql` sobre la base existente (crea `aviso_peticiones` y no borra cuentas ni lecturas; se puede repetir).
 2. Publicar `src/web/mobile-auth.php`, `src/web/field.php`, `src/web/server/Avisos.php` y `src/web/database/AeriqQueryCatalog.php` manteniendo sus rutas.
 3. Verificar inicio de sesión, enrolamiento/revocación biométrica y repetir un aviso con el mismo `requestId`: debe devolver el mismo aviso sin duplicarlo.
 

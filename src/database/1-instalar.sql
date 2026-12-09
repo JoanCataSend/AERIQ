@@ -20,7 +20,7 @@
 --
 -- ⚠ BORRA todas las tablas y vistas de esa base antes de instalar.
 --
--- Crea: 32 tablas, 4 vistas, los catálogos (roles, permisos, magnitudes,
+-- Crea: 33 tablas, 4 vistas, los catálogos (roles, permisos, magnitudes,
 -- servicios…), la organización «AERIQ Gandia» y el admin principal
 --   gandia@gmail.com / 1234  (cámbiala tras el primer acceso).
 -- Después, si quieres datos de prueba, importa 2-simulacion.sql.
@@ -547,16 +547,8 @@ CREATE VIEW vista_solicitudes AS
  LEFT JOIN tipos_organizacion t ON t.id=s.tipo_organizacion_id
  JOIN estados_solicitud e ON e.id=s.estado_id;
 
-SET @aeriq_sql = CONCAT('ALTER TABLE usuarios AUTO_INCREMENT = ', @aeriq_next_user);
-PREPARE aeriq_stmt FROM @aeriq_sql; EXECUTE aeriq_stmt; DEALLOCATE PREPARE aeriq_stmt;
-
--- ------------------------------------------------------------ 3. Organización y admin principal
-INSERT INTO organizaciones (nombre) VALUES ('AERIQ Gandia');
--- Contraseña inicial: 1234 (hash bcrypt).
-INSERT INTO usuarios (organizacion_id, rol_id, nombre, apellidos, email, password_hash, verificado_en)
-SELECT o.id, r.id, 'Marina', 'Ferrer', 'gandia@gmail.com', '$2y$10$/MrmCv/SRn0c1d9JG47pJuozOWhX7bR6KfEGG6iZO2oB.NtFstlY2', UTC_TIMESTAMP()
-FROM organizaciones o JOIN roles r ON r.codigo = 'admin' WHERE o.nombre = 'AERIQ Gandia';
-
+-- Mensajes enviados desde la app Android: cada envío lleva un identificador para que, si se repite por mala
+-- conexión, no se cree el mismo mensaje dos veces.
 CREATE TABLE IF NOT EXISTS aviso_peticiones (
   autor_id BIGINT UNSIGNED NOT NULL,
   peticion_uuid CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
@@ -566,6 +558,16 @@ CREATE TABLE IF NOT EXISTS aviso_peticiones (
   CONSTRAINT fk_peticion_autor FOREIGN KEY (autor_id) REFERENCES usuarios(id) ON DELETE CASCADE,
   CONSTRAINT fk_peticion_aviso FOREIGN KEY (aviso_id) REFERENCES avisos(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+SET @aeriq_sql = CONCAT('ALTER TABLE usuarios AUTO_INCREMENT = ', @aeriq_next_user);
+PREPARE aeriq_stmt FROM @aeriq_sql; EXECUTE aeriq_stmt; DEALLOCATE PREPARE aeriq_stmt;
+
+-- ------------------------------------------------------------ 3. Organización y admin principal
+INSERT INTO organizaciones (nombre) VALUES ('AERIQ Gandia');
+-- Contraseña inicial: 1234 (hash bcrypt).
+INSERT INTO usuarios (organizacion_id, rol_id, nombre, apellidos, email, password_hash, verificado_en)
+SELECT o.id, r.id, 'Marina', 'Ferrer', 'gandia@gmail.com', '$2y$10$/MrmCv/SRn0c1d9JG47pJuozOWhX7bR6KfEGG6iZO2oB.NtFstlY2', UTC_TIMESTAMP()
+FROM organizaciones o JOIN roles r ON r.codigo = 'admin' WHERE o.nombre = 'AERIQ Gandia';
 
 -- ------------------------------------------------------------ Resumen
 SELECT DATABASE() AS base_instalada, (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()) AS tablas_y_vistas;

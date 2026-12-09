@@ -19,6 +19,7 @@
 --     descarte en las mediciones (las descartadas se guardan como no válidas).
 --   · HU36: tablas de avisos entre personas (estados_aviso, avisos,
 --     aviso_mensajes).
+--   · Mensajes desde Android sin duplicados (aviso_peticiones).
 --   · Chat de las solicitudes: respuestas desde el panel y mensajes del solicitante
 --     desde su enlace (solicitud_respuestas, solicitudes.clave_chat y visto_admin_en).
 --   · Solicitudes: catálogo de resultados o informes pedidos
@@ -160,6 +161,17 @@ CREATE UNIQUE INDEX IF NOT EXISTS clave_chat ON solicitudes (clave_chat);
 -- Respuestas por correo del solicitante (leídas del buzón): su Message-ID, para no guardarlas dos veces.
 ALTER TABLE solicitud_respuestas ADD COLUMN IF NOT EXISTS id_correo VARCHAR(255) NULL AFTER correo_enviado;
 CREATE UNIQUE INDEX IF NOT EXISTS id_correo ON solicitud_respuestas (id_correo);
+
+-- ------------------------------------------------------------ Mensajes desde Android sin duplicados
+CREATE TABLE IF NOT EXISTS aviso_peticiones (
+  autor_id BIGINT UNSIGNED NOT NULL,
+  peticion_uuid CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  contenido_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  aviso_id BIGINT UNSIGNED NULL,
+  PRIMARY KEY (autor_id, peticion_uuid),
+  CONSTRAINT fk_peticion_autor FOREIGN KEY (autor_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+  CONSTRAINT fk_peticion_aviso FOREIGN KEY (aviso_id) REFERENCES avisos(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 SELECT 'Base actualizada' AS resultado,
  (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE') AS tablas;
