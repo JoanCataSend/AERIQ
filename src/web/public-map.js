@@ -8,6 +8,59 @@
 
 'use strict';
 /**
+ * Diseño lógico: page: Element --> initMapSheet() --> clase .sheet-open y --sheet-drag en la barra
+ * Descripción: En móvil (≤860 px) la barra lateral del mapa es un panel inferior. Se abre o cierra pulsando
+ * el asa o arrastrando el asa o el título; con Escape se cierra. En escritorio no hace nada (aeriq.css).
+ */
+function initMapSheet(page){
+  const sheet=document.querySelector('#map-sidebar'),handle=document.querySelector('#sheet-handle');
+  if(!page||!sheet||!handle)return;
+  const mobile=window.matchMedia('(max-width:860px)');
+  const label=handle.querySelector('.visually-hidden');
+  const setOpen=open=>{
+    sheet.classList.toggle('sheet-open',open);handle.setAttribute('aria-expanded',String(open));
+    if(label)label.textContent=open?'Cerrar las opciones del mapa':'Abrir las opciones del mapa';
+    if(!open)sheet.scrollTop=0;
+  };
+  // Recorrido del panel: de la altura asomada (--sheet-peek) a la altura completa.
+  const travel=()=>sheet.offsetHeight-parseFloat(getComputedStyle(sheet).getPropertyValue('--sheet-peek')||'0');
+  let drag=null;
+  const start=e=>{
+    if(!mobile.matches||page.classList.contains('is-guest')||e.button>0)return;
+    drag={y:e.clientY,t:performance.now(),open:sheet.classList.contains('sheet-open'),dy:0,moved:false,id:e.pointerId,target:e.currentTarget};
+  };
+  const move=e=>{
+    if(!drag||e.pointerId!==drag.id)return;
+    const dy=e.clientY-drag.y;
+    if(!drag.moved){if(Math.abs(dy)<6)return;drag.moved=true;drag.target.setPointerCapture?.(e.pointerId);sheet.classList.add('sheet-dragging');}
+    const max=travel();
+    // Abierto: 0 → max hacia abajo. Cerrado: max → 0 hacia arriba. Se limita al recorrido.
+    const offset=Math.min(max,Math.max(0,(drag.open?0:max)+dy));
+    drag.dy=dy;sheet.style.setProperty('--sheet-drag',offset+'px');
+  };
+  const end=e=>{
+    if(!drag||e.pointerId!==drag.id)return;
+    const d=drag;drag=null;
+    if(!d.moved)return; // un toque sin arrastre lo resuelve el clic del asa
+    sheet.classList.remove('sheet-dragging');sheet.style.removeProperty('--sheet-drag');
+    const speed=d.dy/Math.max(1,performance.now()-d.t); // px/ms; un gesto rápido decide aunque sea corto
+    const open=Math.abs(speed)>.5?speed<0:(d.open?d.dy<travel()/3:-d.dy>travel()/3);
+    setOpen(open);
+    // El clic que el navegador emite al soltar no debe volver a alternar el panel.
+    handle.dataset.dragged='1';setTimeout(()=>delete handle.dataset.dragged,80);
+  };
+  for(const zone of [handle,sheet.querySelector('.sheet-head')]){
+    if(!zone)continue;
+    zone.addEventListener('pointerdown',start);zone.addEventListener('pointermove',move);
+    zone.addEventListener('pointerup',end);zone.addEventListener('pointercancel',end);
+  }
+  handle.addEventListener('click',()=>{if(!handle.dataset.dragged)setOpen(!sheet.classList.contains('sheet-open'));});
+  // Pulsar el título con el panel cerrado también lo abre.
+  sheet.querySelector('.sheet-head')?.addEventListener('click',()=>{if(!handle.dataset.dragged&&mobile.matches&&!sheet.classList.contains('sheet-open'))setOpen(true);});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheet.classList.contains('sheet-open')){setOpen(false);handle.focus();}});
+  mobile.addEventListener?.('change',()=>setOpen(false));
+}
+/**
  * Diseño lógico: initAeriqMap() --> Text
  * Descripción: Describe la operación realizada y su resultado.
  */
@@ -314,6 +367,7 @@ function initAeriqMap(){
     page?.classList.remove('is-guest');q('#source-switch').hidden=!s.user.organizationId;map.invalidateSize?.();
     setFilters(store('aeriq.mapa.filtros')!=='ocultos');
   }).catch(asGuest);
+  initMapSheet(page);
   for(const button of document.querySelectorAll('[data-source]'))button.onclick=()=>{source=button.dataset.source;hasFit=false;for(const b of document.querySelectorAll('[data-source]'))b.classList.toggle('selected',b===button);refresh();};q('#heat-toggle').onchange=drawZones;
   q('#marker-toggle').onchange=e=>{if(e.target.checked)pins.addTo(map);else map.removeLayer(pins);};
   q('#route-toggle').onchange=()=>drawRoute(true);q('#route-device').onchange=()=>drawRoute(true);

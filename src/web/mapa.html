@@ -36,7 +36,7 @@
 
 <header class="site-header">
   <div class="container header-inner">
-    <a href="index.html" class="brand" aria-label="AERIQ, inicio"><img src="assets/aeriq_logo.png" alt="AERIQ" width="926" height="288"></a>
+    <a href="index.html" class="brand" aria-label="Código Norte · AERIQ, inicio"><img src="assets/codigo-norte-logo.svg?v=2" alt="Código Norte" width="220" height="41"></a>
     <nav class="main-nav" id="primary-navigation" aria-label="Principal"><a href="mapa.html">Mapa</a><a href="sensor.html">El sensor</a><a href="organizaciones.html">Organizaciones</a><a href="nosotros.html">Nosotros</a><a class="nav-cta" href="solicitar.html">Solicitar presupuesto</a></nav>
     <div class="header-actions">
       <a class="link-login" href="login.html" id="account-link">Iniciar sesión</a>
@@ -48,8 +48,15 @@
 
 <!-- T55: sin sesión (is-guest) solo se ve el mapa con mediciones reales; la barra lateral aparece al confirmar una cuenta (public-map.js). -->
 <main class="map-page is-guest">
+<<<<<<< Updated upstream
   <aside class="map-sidebar" id="map-sidebar" aria-label="Opciones del mapa">
     <div>
+=======
+  <!-- En móvil la barra es un panel inferior: se abre deslizando o pulsando el asa (public-map.js). -->
+  <aside class="map-sidebar" id="map-sidebar" aria-label="Opciones del mapa">
+    <button class="sheet-handle" id="sheet-handle" type="button" aria-controls="map-sidebar" aria-expanded="false"><span class="sheet-grabber" aria-hidden="true"></span><span class="visually-hidden">Abrir las opciones del mapa</span></button>
+    <div class="sheet-head">
+>>>>>>> Stashed changes
       <h1>Mapa de ozono</h1>
       <p class="intro">Toca el mapa para ver el valor estimado de una zona.</p>
     </div>

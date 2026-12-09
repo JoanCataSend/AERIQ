@@ -343,8 +343,23 @@ function initPbioReadings() {
 }
 
 /**
+ * Diseño lógico: tarjetas .plans-kits .plan --> initPlanGlow() --> --mx/--my en cada tarjeta
+ * Descripción: Hace que el filo de luz de las tarjetas de kits y estudios siga al cursor (aeriq.css). Solo con ratón.
+ */
+function initPlanGlow(){
+  if(!window.matchMedia('(hover:hover) and (pointer:fine)').matches)return;
+  for(const card of document.querySelectorAll('.plans-kits .plan')){
+    let frame=0,x=0,y=0;
+    const paint=()=>{frame=0;card.style.setProperty('--mx',x+'px');card.style.setProperty('--my',y+'px');};
+    card.addEventListener('pointermove',e=>{const r=card.getBoundingClientRect();x=e.clientX-r.left;y=e.clientY-r.top;if(!frame)frame=requestAnimationFrame(paint);});
+    // Al salir, la luz se apaga donde quedó el cursor (la opacidad la lleva el CSS).
+    card.addEventListener('pointerleave',()=>{if(frame){cancelAnimationFrame(frame);paint();}});
+  }
+}
+
+/**
  * Diseño lógico: init() --> Text
  * Descripción: Procesa init y devuelve el resultado correspondiente.
  */
-function init(){initNavigation();initForms();initSensorProduct();initMap();initModelViewer();initDevices();initProfile();initPbioReadings();}
+function init(){initNavigation();initForms();initSensorProduct();initMap();initModelViewer();initDevices();initProfile();initPbioReadings();initPlanGlow();}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
