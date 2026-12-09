@@ -1082,7 +1082,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
             boolean explain = false; for (String permission : ble.requiredScanPermissions()) explain |= shouldShowRequestPermissionRationale(permission);
             if (permissionPrefs.getBoolean("bleAsked", false) && !explain) {
                 new android.app.AlertDialog.Builder(this).setTitle("Permiso de Bluetooth desactivado")
-                    .setMessage("Para buscar el Orb, activa los permisos de dispositivos cercanos en Ajustes. Puedes seguir usando el mapa sin ellos.")
+                    .setMessage("Para buscar el sensor, activa los permisos de dispositivos cercanos en Ajustes. Puedes seguir usando el mapa sin ellos.")
                     .setNegativeButton("Ahora no", null).setPositiveButton("Abrir ajustes", (d,w) -> startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null)))).show();
             } else { permissionPrefs.edit().putBoolean("bleAsked", true).apply(); requestPermissions(ble.requiredScanPermissions(), BLE_PERMISSION); }
         }

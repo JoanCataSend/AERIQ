@@ -14,7 +14,7 @@ require_once __DIR__.'/../communication/Geocoder.php';
 // Lo único que el asistente sabe del proyecto. Si cambia el producto, se cambia aquí.
 const ASISTENTE_CONOCIMIENTO=<<<'TXT'
 - AERIQ es una plataforma para medir el ozono (O3) del aire en cualquier lugar. La desarrolla Código Norte. Es un prototipo universitario.
-- El sensor AERIQ (también llamado AERIQ Orb) es portátil y cabe en un llavero. Lleva un sensor de ozono SPEC ULPSM-O3, una placa SparkFun Pro nRF52840 Mini y una batería LiPo de 500 mAh. Mide ozono en ppb (partes por mil millones) y la temperatura del módulo en grados. No mide CO2, partículas ni otros gases.
+- El sensor AERIQ es portátil y cabe en un llavero. Lleva un sensor de ozono SPEC ULPSM-O3, una placa SparkFun Pro nRF52840 Mini y una batería LiPo de 500 mAh. Mide ozono en ppb (partes por mil millones) y la temperatura del módulo en grados. No mide CO2, partículas ni otros gases.
 - Cómo funciona: el sensor emite por Bluetooth, la app Android recibe las mediciones y las envía al servidor, y se ven en el mapa web.
 - El mapa público y la app son gratis y no necesitan cuenta. Verde es nivel bajo, naranja moderado y rojo alto. Una zona sin color no tiene datos: no significa que el aire esté limpio.
 - Niveles de referencia: bajo por debajo de 60 ppb, moderado desde 60 ppb y alto desde 100 ppb. Cada campaña puede ajustar los suyos. No son límites legales.
@@ -109,7 +109,7 @@ accion:
 - estado_aire: cómo está o estuvo el aire, el ozono o la contaminación en un lugar, o si se puede pasear o hacer deporte allí. También si pregunta por un día pasado.
 - calles_a_evitar: qué calles o zonas evitar, o por dónde es mejor pasar.
 - listar_zonas: en qué sitios hay mediciones.
-- informacion: saludos, qué es AERIQ, el sensor AERIQ Orb y sus piezas, la app, precios, kits, cuentas, qué es el ozono o sus efectos en general.
+- informacion: saludos, qué es AERIQ, el sensor AERIQ y sus piezas, la app, precios, kits, cuentas, qué es el ozono o sus efectos en general.
 - fuera_de_tema: cualquier otra cosa.
 lugar: la calle, zona o población, tal como la escribe la persona. Si no la dice en la pregunta, usa la última de las preguntas anteriores. Si no hay ninguna, deja "".
 periodo: hoy (solo si dice hoy), ayer, ultimos_7_dias (últimos días, esta semana), ultimos_30_dias (este mes), todo (siempre, histórico), fechas (días concretos) o sin_indicar (ahora, o no lo dice).

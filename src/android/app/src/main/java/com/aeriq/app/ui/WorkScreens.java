@@ -431,7 +431,7 @@ public final class WorkScreens {
             serverState.setText(activity.serverStatus());
             temperatureState.setText(ble.lastTemperature == null ? "Sin observación disponible" : ble.lastTemperature.reading.value + " °C · " + Quality.when(ble.lastTemperature.receivedAtMillis));
             int bits = ble.sensorDiagnostic;
-            diagnosisState.setText(!recent ? "No hay señal reciente. Acerca el Orb y revisa Bluetooth."
+            diagnosisState.setText(!recent ? "No hay señal reciente. Acerca el sensor y revisa Bluetooth."
                 : bits < 0 ? "El sensor no ha enviado diagnóstico."
                 : (bits & 128) != 0 ? "Lectura fuera de rango: no usar para interpretar el aire."
                 : (bits & 8) != 0 ? "Calibración o conexión del sensor pendiente de revisión."

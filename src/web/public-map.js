@@ -205,13 +205,13 @@ function initAeriqMap(){
   function drawRoute(fit=false){
     trail.clearLayers();
     const devices=new Map();
-    if(source==='mine')for(const r of rows)if(r.dispositivo_id!==undefined&&r.dispositivo_id!==null&&!devices.has(String(r.dispositivo_id)))devices.set(String(r.dispositivo_id),r.dispositivo||`AERIQ #${r.dispositivo_id}`);
+    if(source==='mine')for(const r of rows)if(r.dispositivo_id!==undefined&&r.dispositivo_id!==null&&!devices.has(String(r.dispositivo_id)))devices.set(String(r.dispositivo_id),r.dispositivo||`Sensor #${r.dispositivo_id}`);
     const box=q('#route-control'),toggle=q('#route-toggle'),select=q('#route-device'),note=q('#route-note'),current=select.value;
     box.hidden=!devices.size;q('#legend-route').hidden=true;
     select.replaceChildren(...[...devices].sort((a,b)=>a[1].localeCompare(b[1],'es')).map(([id,name])=>new Option(name,id)));
     if(devices.has(current))select.value=current;
     select.disabled=!toggle.checked;
-    if(!devices.size||!toggle.checked){note.textContent='Une las posiciones de un AERIQ en orden de captura, dentro del periodo elegido.';q('#route-distance').textContent='';return;}
+    if(!devices.size||!toggle.checked){note.textContent='Une las posiciones de un sensor en orden de captura, dentro del periodo elegido.';q('#route-distance').textContent='';return;}
     /**
      * Diseño lógico: (rows.filter(r=>String(r.dispositivo_id)===select.value)) → segments() → resultado de la operación; según doc/frontend_business_logic_design.md.
      * Descripción: Describe la operación realizada y su resultado.
@@ -300,10 +300,19 @@ function initAeriqMap(){
   // T55: sin cuenta solo se ve el mapa con las mediciones reales, sin la barra lateral (ni simuladas, ni capas, ni CSV).
   // La página empieza como invitado; con una sesión válida aparece la barra y el mapa recalcula su tamaño.
   const page=host.closest('.map-page');
+  // Flecha para recoger la barra de filtros (solo hay barra con sesión). Se recuerda en este navegador.
+  const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(e){return null;}};
+  const setFilters=open=>{
+    page?.classList.toggle('filters-collapsed',!open);const t=q('#filters-toggle');
+    t.setAttribute('aria-expanded',String(open));t.ariaLabel=t.title=open?'Ocultar filtros':'Mostrar filtros';
+    map.invalidateSize?.();
+  };
+  q('#filters-toggle').onclick=()=>{const open=page?.classList.contains('filters-collapsed');setFilters(open);store('aeriq.mapa.filtros',open?'visibles':'ocultos');};
   const asGuest=()=>{page?.classList.add('is-guest');if(q('#simulated-toggle').checked){q('#simulated-toggle').checked=false;hasFit=false;refresh();}};
   if(typeof AeriqAuth!=='undefined')AeriqAuth.session().then(s=>{
     if(!s?.user){asGuest();return;}
     page?.classList.remove('is-guest');q('#source-switch').hidden=!s.user.organizationId;map.invalidateSize?.();
+    setFilters(store('aeriq.mapa.filtros')!=='ocultos');
   }).catch(asGuest);
   for(const button of document.querySelectorAll('[data-source]'))button.onclick=()=>{source=button.dataset.source;hasFit=false;for(const b of document.querySelectorAll('[data-source]'))b.classList.toggle('selected',b===button);refresh();};q('#heat-toggle').onchange=drawZones;
   q('#marker-toggle').onchange=e=>{if(e.target.checked)pins.addTo(map);else map.removeLayer(pins);};

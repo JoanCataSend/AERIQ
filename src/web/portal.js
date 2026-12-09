@@ -75,7 +75,7 @@ function options(id,rows,label){const select=document.getElementById(id),value=s
  * Diseño lógico: form: Text, data: Text --> fill() --> Text
  * Descripción: Procesa fill y devuelve el resultado correspondiente.
  */
-function fill(form,data){for(const [key,value] of Object.entries(data)){const field=form.elements.namedItem(key);if(!field)continue;if(field.type==='checkbox')field.checked=Boolean(Number(value));else field.value=value??'';}form.scrollIntoView({behavior:'smooth',block:'center'});}
+function fill(form,data,scroll=true){for(const [key,value] of Object.entries(data)){const field=form.elements.namedItem(key);if(!field)continue;if(field.type==='checkbox')field.checked=Boolean(Number(value));else field.value=value??'';}if(scroll)form.scrollIntoView({behavior:'smooth',block:'center'});}
 /**
  * Diseño lógico: form: Text --> payload() --> Text
  * Descripción: Procesa payload y devuelve el resultado correspondiente.
@@ -112,7 +112,7 @@ async function refresh(){
     set('my-campaign-workers',dashboard.workers.filter(w=>Number(w.puede_medir)).length);
     set('my-campaign-devices',dashboard.devices.filter(d=>Number(d.activo)&&d.trabajador_id).length);
     set('my-campaign-public',Number(mine.publicar)?'Sí':'No');
-    fill(document.querySelector('#campaign-settings-form'),{medium:mine.umbral_medio,high:mine.umbral_alto,radius:mine.radio_m,public:mine.publicar});
+    fill(document.querySelector('#campaign-settings-form'),{medium:mine.umbral_medio,high:mine.umbral_alto,radius:mine.radio_m,public:mine.publicar},false);
   }
   const pick=document.querySelector('#report-device');
   if(pick){const keep=new Set([...pick.querySelectorAll('input:checked')].map(i=>i.value));pick.replaceChildren();

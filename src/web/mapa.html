@@ -11,7 +11,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#ffffff">
-<meta name="description" content="Mapa público de ozono de AERIQ: mediciones del AERIQ en Gandia, con su valor en ppb, hora y origen.">
+<meta name="description" content="Mapa público de ozono de AERIQ: mediciones del sensor AERIQ en Gandia, con su valor en ppb, hora y origen.">
 <title>Mapa de ozono · AERIQ</title>
 <link rel="icon" href="assets/aeriq_mark.png">
 <link rel="stylesheet" href="aeriq.css">
@@ -21,6 +21,7 @@
 </head>
 <body data-page="mapa">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
   <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
@@ -34,7 +35,7 @@
 </svg>
 
 <header class="site-header">
-  <div class="container header-inner" style="width:auto;max-width:none;margin-inline:var(--gutter)">
+  <div class="container header-inner">
     <a href="index.html" class="brand" aria-label="AERIQ, inicio"><img src="assets/aeriq_logo.png" alt="AERIQ" width="926" height="288"></a>
     <nav class="main-nav" id="primary-navigation" aria-label="Principal"><a href="mapa.html">Mapa</a><a href="sensor.html">El sensor</a><a href="organizaciones.html">Organizaciones</a><a href="nosotros.html">Nosotros</a><a class="nav-cta" href="solicitar.html">Solicitar presupuesto</a></nav>
     <div class="header-actions">
@@ -47,7 +48,7 @@
 
 <!-- T55: sin sesión (is-guest) solo se ve el mapa con mediciones reales; la barra lateral aparece al confirmar una cuenta (public-map.js). -->
 <main class="map-page is-guest">
-  <aside class="map-sidebar" aria-label="Opciones del mapa">
+  <aside class="map-sidebar" id="map-sidebar" aria-label="Opciones del mapa">
     <div>
       <h1>Mapa de ozono</h1>
       <p class="intro">Toca el mapa para ver el valor estimado de una zona.</p>
@@ -75,11 +76,11 @@
       </div>
       <!-- Solo con «Mi organización»: el mapa público no lleva el AERIQ de cada medición (public-map.js). -->
       <div class="route-control" id="route-control" hidden>
-        <label class="check"><input id="route-toggle" type="checkbox">Ruta del AERIQ</label>
-        <label class="visually-hidden" for="route-device">AERIQ cuya ruta se muestra</label>
+        <label class="check"><input id="route-toggle" type="checkbox">Ruta del sensor</label>
+        <label class="visually-hidden" for="route-device">Sensor cuya ruta se muestra</label>
         <select class="select" id="route-device" disabled></select>
         <p class="route-distance" id="route-distance" aria-live="polite"></p>
-        <p class="help" id="route-note">Une las posiciones de un AERIQ en orden de captura, dentro del periodo elegido.</p>
+        <p class="help" id="route-note">Une las posiciones de un sensor en orden de captura, dentro del periodo elegido.</p>
       </div>
       <div class="radius-control">
         <label for="radius-range">Radio de interpolación <output for="radius-range" id="radius-value">30 m</output></label>
@@ -114,18 +115,16 @@
       <div class="map-float map-loading" id="map-loading" role="status">Preparando el mapa…</div>
       <div class="map-float map-coverage-hint" id="coverage-hint" hidden><span id="coverage-hint-text"></span><button class="btn btn-primary btn-sm" id="coverage-hint-action" type="button"></button></div>
       <div class="map-float" id="map-info" hidden aria-live="polite"></div>
+      <button class="map-float map-filters-toggle" id="filters-toggle" type="button" aria-controls="map-sidebar" aria-expanded="true" aria-label="Ocultar filtros" title="Ocultar filtros"><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
       <div class="map-float map-zoom"><button aria-label="Acercar el mapa" id="zoomin-map" type="button"><svg aria-hidden="true"><use href="#i-plus"/></svg></button><button aria-label="Alejar el mapa" id="zoomout-map" type="button"><svg aria-hidden="true"><use href="#i-minus"/></svg></button></div>
       <div class="map-float map-legend">
         <strong>Nivel de ozono</strong>
         <div class="scale-strip" aria-hidden="true"><span></span><span></span><span></span></div>
         <div class="scale-labels"><span>Bajo</span><span>Moderado</span><span>Alto</span></div>
         <ul class="legend-states">
-          <li><span aria-hidden="true" class="legend-swatch legend-partial"></span>Datos insuficientes</li>
-          <li><span aria-hidden="true" class="legend-swatch legend-empty"></span>Sin color: sin datos</li>
           <li hidden id="legend-coverage"><span aria-hidden="true" class="legend-swatch legend-coverage"></span>Lugar con mediciones</li>
-          <li hidden id="legend-route"><span aria-hidden="true" class="legend-swatch legend-route"></span>Ruta del AERIQ</li>
+          <li hidden id="legend-route"><span aria-hidden="true" class="legend-swatch legend-route"></span>Ruta del sensor</li>
         </ul>
-        <p>Umbrales fijados por cada campaña, no oficiales. Prototipo: no sustituye a las estaciones de vigilancia.</p>
       </div>
       <a class="btn btn-primary map-assistant" href="asistente.html" id="assistant-open" aria-controls="assistant-panel" aria-expanded="false"><svg aria-hidden="true"><use href="#i-chat"/></svg>Pregunta al asistente</a>
       <!-- Chat flotante del asistente (asistente.js). Sin JavaScript, el botón abre asistente.html. -->
