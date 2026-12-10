@@ -268,6 +268,9 @@ html[data-session="user"] .site-header:not([data-ready]) .main-nav,html[data-ses
 .sensor-3d-shell{position:absolute;inset:0}
 .sensor-model-viewer{width:100%;height:100%;--poster-color:transparent;--progress-bar-color:transparent;background:transparent}
 .sensor-model-viewer::part(default-progress-bar){display:none}
+/* Pantallas táctiles: el visor que gira solo recibe el dedo en un círculo central algo mayor que el modelo
+   (clip-path también recorta la zona táctil); tocando a los lados se desplaza la página. */
+@media (hover:none) and (pointer:coarse){.tile-3d .sensor-model-viewer{clip-path:circle(30% at 50% 50%)}}
 .sensor-model-viewer::part(poster){background-size:contain;background-position:center}
 /* Aviso de carga casi invisible: esquina inferior izquierda, se apaga cuando el modelo está listo. */
 .mv-loading{position:absolute;left:14px;bottom:12px;z-index:2;font-size:11px;line-height:1;letter-spacing:.01em;color:var(--ink-3);opacity:.55;pointer-events:none;transition:opacity .4s}
@@ -422,7 +425,8 @@ body[data-page="mapa"]{overflow-x:hidden}
 .sensor-list-item{width:100%;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:13.5px;line-height:1.4;color:var(--ink);cursor:pointer;transition:border-color .2s,background-color .2s}
 .sensor-list-item:hover{border-color:var(--line-strong);background:var(--bg)}
 .map-main{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0}
-.map-toolbar{position:absolute;z-index:500;inset:0 0 auto;display:flex;align-items:center;gap:10px;padding:12px 16px;background:transparent;border:0;flex-wrap:wrap;pointer-events:none}
+/* A la derecha queda reservado el hueco del zoom (16 + 40 + 12 px) para que el periodo no quede debajo. */
+.map-toolbar{position:absolute;z-index:500;inset:0 0 auto;display:flex;align-items:center;gap:10px;padding:12px 68px 12px 16px;background:transparent;border:0;flex-wrap:wrap;pointer-events:none}
 .map-toolbar>*{pointer-events:auto}
 .base-muted{filter:grayscale(1) contrast(.9) brightness(1.06)}
 .map-search-wrap{position:relative;flex:1;min-width:200px;max-width:460px}
@@ -438,14 +442,19 @@ body[data-page="mapa"]{overflow-x:hidden}
 .map-visual .leaflet-container{font-family:inherit;background:#e9edea}
 .map-visual .leaflet-control-attribution{font-size:10.5px;background:rgba(255,255,255,.9)!important;border-radius:6px 0 0 0;padding:2px 6px!important}
 .map-float{position:absolute;z-index:800;background:rgba(255,255,255,.97);border:0;border-radius:14px;box-shadow:var(--shadow-2)}
-.map-loading{top:16px;left:50%;transform:translateX(-50%);padding:10px 16px;font-size:13.5px;color:var(--ink-2);max-width:min(90%,520px);text-align:center}
+.map-loading{top:68px;left:50%;transform:translateX(-50%);padding:10px 16px;font-size:13.5px;color:var(--ink-2);max-width:min(90%,520px);text-align:center}
 .map-loading[hidden]{display:none}
+/* El aviso de periodo vacío dice lo mismo que el estado y lleva la acción: se muestra solo él. */
+.map-visual:has(.map-coverage-hint:not([hidden])) .map-loading{display:none}
 .map-zoom{top:16px;right:16px;display:grid;overflow:hidden}
 .map-zoom button{width:40px;height:40px;border:0;background:transparent;display:grid;place-items:center;cursor:pointer;color:var(--ink)}
 .map-zoom button+button{border-top:1px solid var(--line)}
 .map-zoom button:hover{background:var(--bg)}
 .map-zoom svg{width:18px;height:18px}
-#map-info{left:16px;bottom:16px;width:300px;padding:16px 18px;display:grid;gap:4px}
+#map-info{left:16px;bottom:16px;width:300px;padding:16px 44px 16px 18px;display:grid;gap:4px}
+.map-info-close{position:absolute;top:6px;right:6px;width:36px;height:36px;display:grid;place-items:center;border:0;border-radius:10px;background:transparent;color:var(--ink-3);cursor:pointer}
+.map-info-close:hover{background:var(--alt);color:var(--ink)}
+.map-info-close svg{width:16px;height:16px}
 #map-info[hidden]{display:none}
 #map-info strong{font-size:16px;font-weight:600;line-height:1.3}
 #map-info p{font-size:14px;color:var(--ink-2)}
@@ -526,7 +535,7 @@ body[data-page="mapa"]{overflow-x:hidden}
   .map-page,.map-page.is-guest{display:flex;flex-direction:column;height:calc(100svh - var(--header-h) - 1px);min-height:0}
   .map-main{flex:1;min-height:0}
   .map-visual{flex:1;height:auto;min-height:0}
-  .map-page{--sheet-peek:76px}
+  .map-page{--sheet-peek:72px}
   .map-page.is-guest{--sheet-peek:0px}
   .map-sidebar{position:fixed;left:0;right:0;bottom:0;z-index:900;height:min(82svh,calc(100svh - var(--header-h) - 24px));padding:0 var(--gutter) calc(24px + env(safe-area-inset-bottom));border:0;border-radius:22px 22px 0 0;box-shadow:0 -10px 34px rgba(0,0,0,.16),0 -1px 0 var(--line);overflow:hidden;overscroll-behavior:contain;
     transform:translateY(var(--sheet-drag,calc(100% - var(--sheet-peek))));transition:transform .38s var(--ease-out)}
@@ -544,28 +553,68 @@ body[data-page="mapa"]{overflow-x:hidden}
   .sheet-head .intro{transition:opacity .25s}
   /* Lo que flota abajo en el mapa sube por encima del panel asomado. */
   .map-visual .leaflet-bottom{bottom:var(--sheet-peek)}
-  .map-zoom{top:12px;right:12px}
   .map-filters-toggle{display:none}
   .map-page.filters-collapsed .map-sidebar{display:flex}
-  /* Barra del mapa en dos filas fijas (buscador / periodo) y con el hueco del zoom reservado a la derecha. */
-  .map-toolbar{padding:12px 64px 12px 12px}
+  /* Móvil, como el mapa de la app: arriba el buscador y, debajo, el periodo compacto a la izquierda y el zoom
+     en horizontal a la derecha; abajo una sola línea (leyenda, aviso o punto consultado) y el asistente encima. */
+  /* Abajo a la derecha, justo encima de los créditos, el botón redondo del asistente (48 px); la línea inferior
+     (aviso o punto consultado) va por encima de él. */
+  .map-page{--assist-bottom:calc(var(--sheet-peek) + 24px);--map-bottom:calc(var(--assist-bottom) + 58px)}
+  .map-visual .leaflet-control-attribution{font-size:9.5px;line-height:1.35}
+  .map-toolbar{padding:12px;row-gap:8px}
   .map-search-wrap{min-width:0;max-width:none;flex:1 1 100%}
-  .map-toolbar-actions{margin-left:0;width:100%}
-  .map-period{flex:1 1 100%;min-width:0}
-  .period-switch{flex:1;grid-template-columns:repeat(3,1fr)}
-  /* Leyenda bajo la barra (12 + 42 + 10 + 44 + 12 px), sin tapar el periodo. */
-  .map-legend{width:auto;max-width:calc(100% - 24px);left:12px;right:auto;top:122px;bottom:auto;padding:10px 12px}
-  .map-legend .legend-states{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px}
-  .map-legend p{display:none}
+  .map-search{height:44px;border-radius:12px;background:rgba(255,255,255,.94);box-shadow:0 2px 10px rgba(20,32,28,.1)}
+  .map-toolbar-actions{margin-left:0;width:auto}
   .period-label{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .period-switch{grid-template-columns:repeat(3,auto);padding:3px;background:rgba(255,255,255,.94)}
+  .period-switch button{min-height:34px;padding:0 12px;font-size:13.5px}
+  .map-zoom{top:64px;right:12px;display:flex;border-radius:12px}
+  .map-zoom button{width:44px;height:40px}
+  .map-zoom button+button{border-top:0;border-left:1px solid var(--line)}
+  /* Leyenda en una línea: «Leyenda: ● Bajo ● Moderado ● Alto». */
+  .map-legend{left:12px;right:12px;top:auto;bottom:var(--map-bottom);width:auto;max-width:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:8px 12px;border-radius:12px;font-size:13px}
+  .map-legend strong{font-size:13px}
+  .map-legend strong::after{content:':'}
+  .map-legend .scale-strip,.map-legend p{display:none}
+  .map-legend .scale-labels{display:contents}
+  .map-legend .scale-labels span{display:inline-flex;align-items:center;gap:5px;color:var(--ink-2)}
+  .map-legend .scale-labels span::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--low)}
+  .map-legend .scale-labels span:nth-child(2)::before{background:var(--mid)}
+  .map-legend .scale-labels span:nth-child(3)::before{background:var(--high)}
+  .map-legend .legend-states{display:contents}
+  .map-legend .legend-states li{font-size:13px}
+  /* Con panel inferior (hay sesión) la leyenda va en su parte asomada, bajo el asa, como en la app (public-map.js). */
+  .map-legend.in-sheet{position:static;transform:none;width:auto;margin:0;padding:2px 0 12px;border-radius:0;background:transparent;box-shadow:none;border-bottom:1px solid var(--line);touch-action:none;cursor:grab}
+  .map-legend.in-sheet~.sheet-head{padding-top:14px}
+  /* Sin sesión no hay panel: la leyenda ocupa una franja fija abajo con el mismo aspecto que la parte asomada
+     del panel, siempre visible; --sheet-peek sube por encima los créditos, el asistente y los avisos. */
+  .map-page.is-guest{--sheet-peek:50px}
+  .map-page.is-guest .map-legend{display:flex!important;left:0;right:0;bottom:0;min-height:50px;padding:10px var(--gutter) calc(10px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0;background:var(--surface);box-shadow:0 -8px 24px rgba(0,0,0,.12),0 -1px 0 var(--line)}
+  /* Sin sesión no hay panel: la leyenda ocupa una franja fija abajo con el mismo aspecto que la parte asomada
+     del panel, siempre visible; --sheet-peek sube por encima los créditos, el asistente y los avisos. */
+  .map-page.is-guest{--sheet-peek:50px}
+  .map-page.is-guest .map-legend{display:flex!important;left:0;right:0;bottom:0;min-height:50px;padding:10px var(--gutter) calc(10px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0;background:var(--surface);box-shadow:0 -8px 24px rgba(0,0,0,.12),0 -1px 0 var(--line)}
+  /* Lo que va abajo ocupa el mismo hueco: el punto consultado manda; si no, el aviso; si no, la leyenda. */
+  .map-loading,.map-coverage-hint{top:auto;bottom:var(--map-bottom);left:12px;right:12px;transform:none;max-width:none;text-align:left;border-radius:12px}
+  .map-loading{padding:9px 12px;font-size:13px}
+  .map-coverage-hint{justify-content:space-between;gap:10px;padding:6px 6px 6px 12px;font-size:13px;white-space:normal}
+  .map-coverage-hint .btn{min-height:34px;padding:0 12px;font-size:13px;white-space:nowrap}
+  .map-visual:has(.map-coverage-hint:not([hidden])) .map-legend,
+  .map-visual:has(.map-loading:not([hidden])) .map-legend{display:none}
+  .map-visual:has(#map-info:not([hidden])) .map-coverage-hint,
+  .map-visual:has(#map-info:not([hidden])) .map-loading{display:none}
   #map-info:not([hidden]) ~ .map-legend{display:none}
-  .map-loading{top:auto;bottom:calc(var(--sheet-peek) + 26px);left:12px;right:12px;transform:none;max-width:none;text-align:left}
-  .map-coverage-hint{top:auto;bottom:calc(var(--sheet-peek) + 26px);left:12px;right:12px;transform:none;justify-content:space-between;white-space:normal}
-  /* En móvil el aviso ocupa el hueco del estado: dice lo mismo y lleva la acción. */
-  .map-visual:has(.map-coverage-hint:not([hidden])) .map-loading{display:none}
-  .map-visual:has(#map-info:not([hidden])) .map-coverage-hint{display:none}
-  #map-info{left:12px;right:12px;bottom:calc(var(--sheet-peek) + 144px);width:auto}
-  .map-assistant{right:12px;bottom:calc(var(--sheet-peek) + 84px)}
+  /* Punto consultado: tarjeta compacta (título, valor y explicación); las coordenadas no caben en el teléfono. */
+  #map-info{left:12px;right:12px;bottom:var(--map-bottom);width:auto;padding:10px 44px 10px 14px;gap:2px;border-radius:12px;max-height:40%;overflow:auto}
+  #map-info strong{font-size:14.5px}
+  #map-info p{font-size:13px;line-height:1.4}
+  #map-info p:nth-of-type(1){font-size:19px;margin:0}
+  #map-info .info-coord{display:none}
+  #map-info p:last-child{margin-top:4px;padding-top:6px;font-size:12.5px}
+  .map-info-close{top:4px;right:4px}
+  /* Asistente: círculo verde solo con el icono; el texto se conserva como nombre accesible (font-size:0). */
+  .map-assistant{right:12px;bottom:var(--assist-bottom);width:48px;height:48px;min-height:0;padding:0;gap:0;border-radius:50%;font-size:0}
+  .map-assistant svg{width:22px;height:22px}
 }
 /* El asa del panel inferior solo existe en teléfono. */
 @media (min-width:861px){.sheet-handle{display:none}}
@@ -595,12 +644,7 @@ body[data-page="mapa"]{overflow-x:hidden}
   .xv.is-pinned .xv-stage{height:auto;flex:1;min-height:0}
   .xv.is-pinned .xv-body{display:flex;flex-direction:column;align-items:stretch}
 }
-@media (max-width:560px){
-  .map-toolbar-actions{margin-left:0;width:100%}
-  .map-period{flex:1 1 100%;min-width:0}
-  .period-switch{flex:1;grid-template-columns:repeat(3,1fr)}
-  .map-search-wrap{max-width:none}
-}
+
 
 /* Portada · adaptación */
 @media (max-width:1050px){

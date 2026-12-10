@@ -49,7 +49,19 @@ function initMapSheet(page){
     // El clic que el navegador emite al soltar no debe volver a alternar el panel.
     handle.dataset.dragged='1';setTimeout(()=>delete handle.dataset.dragged,80);
   };
-  for(const zone of [handle,sheet.querySelector('.sheet-head')]){
+  // Como en la app: en el teléfono, con panel (hay sesión), la leyenda va en la parte asomada del panel, bajo el asa;
+  // sin panel (invitado) o en escritorio vuelve a flotar sobre el mapa. Se mueve el mismo nodo para conservar sus estados.
+  const legend=document.querySelector('.map-legend'),legendHome=legend?.parentElement,legendNext=legend?.nextSibling;
+  const placeLegend=()=>{
+    if(!legend||!legendHome)return;
+    const inSheet=mobile.matches&&!page.classList.contains('is-guest');
+    if(inSheet&&legend.parentElement!==sheet)handle.after(legend);
+    else if(!inSheet&&legend.parentElement===sheet)legendHome.insertBefore(legend,legendNext);
+    legend.classList.toggle('in-sheet',inSheet);
+  };
+  placeLegend();mobile.addEventListener?.('change',placeLegend);
+  new MutationObserver(placeLegend).observe(page,{attributes:true,attributeFilter:['class']});
+  for(const zone of [handle,sheet.querySelector('.sheet-head'),legend]){
     if(!zone)continue;
     zone.addEventListener('pointerdown',start);zone.addEventListener('pointermove',move);
     zone.addEventListener('pointerup',end);zone.addEventListener('pointercancel',end);
@@ -158,17 +170,25 @@ function initAeriqMap(){
     }
     if(!best)best={e:AeriqDomain.estimate(point,[],P.radio),g:{},radius:P.radio};
     const text=AeriqDomain.describe(best.e,best.radius,best.g),info=q('#map-info');info.hidden=false;info.replaceChildren();
-    for(const [tag,value] of [['strong','Punto consultado'],['p',text.titulo],['p',`${coord(point[0])}, ${coord(point[1])}`],['p',text.detalle]]){const n=document.createElement(tag);n.textContent=value;info.append(n);}
+    for(const [tag,value,cls] of [['strong','Punto consultado'],['p',text.titulo],['p',`${coord(point[0])}, ${coord(point[1])}`,'info-coord'],['p',text.detalle]]){const n=document.createElement(tag);n.textContent=value;if(cls)n.className=cls;info.append(n);}
+    infoClose(info);
   }
+  /**
+   * Diseño lógico: info: Element --> infoClose() --> botón de cerrar añadido a la tarjeta
+   * Descripción: Añade a la tarjeta del punto un botón que la oculta (en el móvil libera el mapa).
+   */
+  function infoClose(info){const b=document.createElement('button');b.type='button';b.className='map-info-close';b.setAttribute('aria-label','Cerrar');
+    b.innerHTML='<svg aria-hidden="true"><use href="#i-close"/></svg>';b.addEventListener('click',()=>{info.hidden=true;});info.prepend(b);}
   /**
    * Diseño lógico: r: Text, pan: Text --> choose() --> Text
    * Descripción: Procesa choose y devuelve el resultado correspondiente.
    */
   function choose(r,pan=true){selected=r;queried=null;const info=q('#map-info');info.hidden=false;info.replaceChildren();
-    const lines=[['strong',r.zona],['p',`${r.valor} ${r.unidad} · ${level(r)}`],['p',utcLabel(r.capturada_en)],['p',`${coord(r.latitud)}, ${coord(r.longitud)}`],['p',r.simulado?'Datos simulados':'Medición real · no sustituye a estaciones oficiales']];
+    const lines=[['strong',r.zona],['p',`${r.valor} ${r.unidad} · ${level(r)}`],['p',utcLabel(r.capturada_en)],['p',`${coord(r.latitud)}, ${coord(r.longitud)}`,'info-coord'],['p',r.simulado?'Datos simulados':'Medición real · no sustituye a estaciones oficiales']];
     // El nombre del AERIQ solo llega en el mapa de la organización, nunca en el público.
     if(r.dispositivo)lines.splice(1,0,['p',r.dispositivo]);
-    for(const [tag,text] of lines){const n=document.createElement(tag);n.textContent=text;info.append(n);}
+    for(const [tag,text,cls] of lines){const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;info.append(n);}
+    infoClose(info);
     if(pan)map.panTo([r.latitud,r.longitud]);q('#selected-id').textContent=r.id;markSelected?.();
   }
   /**

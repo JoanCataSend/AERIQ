@@ -10,6 +10,8 @@
 'use strict';
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'../../src/web');
+// --invitado: sin sesión, como un ciudadano sin cuenta (en 8767, para tenerlo abierto junto a la revisión con cuenta).
+const guest=process.argv.includes('--invitado'),port=guest?8767:8766;
 const campaign={id:1,nombre:'Campaña de revisión visual',zona:'UPV Gandía',inicio:'2026-11-01',fin:'2026-12-01',activa:1,publicar:1,radio_m:30,umbral_medio:60,umbral_alto:100};
 const worker={id:2,nombre:'Persona',apellidos:'de prueba',email:'trabajador@example.test',rol:'trabajador',rol_nombre:'Trabajador',puede_medir:1,activo:1,cambiar_clave:1};
 const device={id:1,nombre:'sensor de prueba',direccion_ble:'AA:BB:CC:DD:EE:01',trabajador_id:2,trabajador:worker.email,campana_id:1,campana:campaign.nombre,activo:1,simulado:1,ultima_medicion:'2026-11-02 12:00:00'};
@@ -68,7 +70,8 @@ const catalogs={services:[{codigo:'kits',nombre:'Comprar sensor para mi organiza
  */
 const server=http.createServer((req,res)=>{
   const u=new URL(req.url,'http://localhost');let data;
-  if(u.pathname==='/auth.php')data={ok:true,csrf:'visual-test',user:{id:1,name:'Revisión',last:'visual',role:'admin',roleName:'Administrador',permissions:['informes.ver','mapa.organizacion','equipo.gestionar','datos.exportar'],organization:'Organización de prueba · revisión visual',organizationId:1,mustChangePassword:false,email:'admin@example.test'}};
+  if(u.pathname==='/auth.php'&&guest)data={ok:true,csrf:'visual-test',user:null};
+  else if(u.pathname==='/auth.php')data={ok:true,csrf:'visual-test',user:{id:1,name:'Revisión',last:'visual',role:'admin',roleName:'Administrador',permissions:['informes.ver','mapa.organizacion','equipo.gestionar','datos.exportar'],organization:'Organización de prueba · revisión visual',organizationId:1,mustChangePassword:false,email:'admin@example.test'}};
   else if(u.pathname==='/portal.php'&&u.searchParams.get('action')==='map')data={measurements:u.searchParams.get('mode')==='simulated'?mine:[],mode:u.searchParams.get('mode'),truncated:false};
   else if(u.pathname==='/portal.php')data=u.searchParams.get('action')==='readings'?{readings:report}:{workers:[worker],campaigns:[campaign],devices:fleet,zones:[{id:1,nombre:campaign.zona}],roles:[{codigo:'trabajador',nombre:'Trabajador',descripcion:'Recoge mediciones con los sensor que tiene asignados.'},{codigo:'analista',nombre:'Analista',descripcion:'Consulta informes y exporta los datos de su organización.'}],thresholds:{umbral_medio:60,umbral_alto:100}};
   else if(u.pathname==='/assistant.php')data={reply:'En la playa de Gandia el ozono ha estado bajo en las últimas 24 horas. Puedes pasear o hacer deporte con normalidad (respuesta ficticia de la vista previa).',measurements:[],needsClarification:false,scope:'publico'};
@@ -80,4 +83,4 @@ const server=http.createServer((req,res)=>{
   if(!file.startsWith(root+path.sep)||!['.html','.css','.js','.png','.jpg','.svg','.webp','.glb','.hdr'].includes(path.extname(file))){res.writeHead(404);res.end();return;}
   fs.stat(file,(error,stat)=>{if(error||!stat.isFile()){res.writeHead(404);res.end();return;}const type={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'application/javascript','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.glb':'model/gltf-binary','.hdr':'image/vnd.radiance'}[path.extname(file)]||'application/octet-stream';res.writeHead(200,{'Content-Type':type});fs.createReadStream(file).pipe(res);});
 });
-server.listen(8766,'127.0.0.1',()=>console.log('Revisión visual con datos ficticios: http://127.0.0.1:8766'));
+server.listen(port,'127.0.0.1',()=>console.log(`Revisión visual con datos ficticios${guest?', sin sesión':''}: http://127.0.0.1:${port}`));

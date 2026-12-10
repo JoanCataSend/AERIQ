@@ -21,7 +21,7 @@ python scripts/tests/integration-aeriq.py --php C:/xampp/php/php.exe --mysql-bin
 python -X utf8 scripts/tests/integration-asistente.py  # asistente con IA falsa; --servir deja la web con datos simulados y Ollama real
 php scripts/tests/google-auth-unit.php
 python scripts/tests/google-auth-live.py           # solo envía un token inválido al despliegue real
-node scripts/tests/preview-aeriq.js                # vista previa estática con respuestas ficticias en 127.0.0.1:8766 (sin PHP)
+node scripts/tests/preview-aeriq.js                # vista previa estática con respuestas ficticias en 127.0.0.1:8766 (sin PHP); --invitado: sin sesión en :8767
 python scripts/servir-local.py                     # src/web con PHP y MariaDB reales (XAMPP) en 127.0.0.1:8771; base aislada en .local-backups/web-local (--reiniciar)
 node scripts/estudio-hdr.mjs                       # regenera assets/estudio-aeriq.hdr, la luz de estudio de los visores model-viewer
 node scripts/render-explode.mjs                    # regenera tapa/carcasa de la vista explosionada desde el GLB (three y three-mesh-bvh en .local-backups/test-tools + Chrome)

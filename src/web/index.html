@@ -29,8 +29,8 @@
 
 <header class="site-header">
   <div class="container header-inner">
-    <a href="index.html" class="brand" aria-label="Código Norte · AERIQ, inicio"><img src="assets/codigo-norte-logo.svg?v=2" alt="Código Norte" width="220" height="41"></a>
-    <nav class="main-nav" id="primary-navigation" aria-label="Principal"><a href="mapa.html">Mapa</a><a href="sensor.html">El sensor</a><a href="organizaciones.html">Organizaciones</a><a href="nosotros.html">Nosotros</a><a class="nav-cta" href="solicitar.html">Contáctanos</a></nav>
+    <a href="index.html" class="brand" aria-label="AERIQ, inicio"><img src="assets/aeriq_logo.png" alt="AERIQ" width="926" height="288"></a>
+    <nav class="main-nav" id="primary-navigation" aria-label="Principal"><a href="mapa.html">Mapa</a><a href="sensor.html">El sensor</a><a href="nosotros.html">Nosotros</a><a class="nav-cta" href="solicitar.html">Contáctanos</a></nav>
     <div class="header-actions">
       <a href="login.html" class="link-login" id="account-link">Iniciar sesión</a>
       <a href="solicitar.html" class="btn btn-primary btn-sm">Contáctanos</a>
@@ -108,10 +108,10 @@
     <h2 id="specs-title" class="display-2 center">Todo lo necesario para medir, en un llavero.</h2>
     <div class="bento">
       <article class="tile tile-3d">
-        <div class="tile-copy"><h3>Gíralo.</h3><p>Arrástralo hacia arriba o hacia abajo para verlo por delante, por arriba y por detrás.</p></div>
+        <div class="tile-copy"><h3>Gíralo.</h3><p>Arrástralo en cualquier dirección para verlo por todos los lados.</p></div>
         <div class="feature-media-3d">
           <div class="sensor-3d-shell">
-                        <model-viewer class="sensor-model-viewer" loading="eager" reveal="auto" src="assets/aeriq_sensor_3d.glb?v=malla-corregida" alt="Modelo 3D del sensor que se puede girar de arriba abajo" camera-controls disable-zoom disable-pan camera-orbit="12deg 86deg 160%" min-camera-orbit="12deg 0deg 160%" max-camera-orbit="12deg 180deg 160%" interaction-prompt="none" touch-action="pan-x" environment-image="assets/estudio-aeriq.hdr" tone-mapping="neutral" exposure="1.15" shadow-intensity="0"></model-viewer>
+                        <model-viewer class="sensor-model-viewer" loading="eager" reveal="auto" src="assets/aeriq_sensor_3d.glb?v=malla-corregida" alt="Modelo 3D del sensor que se puede girar en cualquier dirección" camera-controls disable-zoom disable-pan camera-orbit="12deg 86deg 160%" min-camera-orbit="-Infinity 0deg 160%" max-camera-orbit="Infinity 180deg 160%" interaction-prompt="none" touch-action="none" environment-image="assets/estudio-aeriq.hdr" tone-mapping="neutral" exposure="1.15" shadow-intensity="0"></model-viewer>
             <span class="mv-loading" role="status">Cargando modelo 3D…</span>
           </div>
         </div>
@@ -127,7 +127,7 @@
       </article>
       <article class="tile tile-photo">
         <div class="tile-3d-small sensor-3d-shell">
-          <model-viewer class="sensor-model-viewer" loading="lazy" reveal="auto" src="assets/aeriq_sensor_3d.glb?v=malla-corregida" alt="Modelo 3D del sensor que se puede girar de lado a lado" camera-controls disable-zoom disable-pan camera-orbit="-30deg 86deg 125%" min-camera-orbit="-Infinity 86deg 125%" max-camera-orbit="Infinity 86deg 125%" interaction-prompt="none" touch-action="pan-y" environment-image="assets/estudio-aeriq.hdr" tone-mapping="neutral" exposure="1.15" shadow-intensity="1" shadow-softness="1"></model-viewer>
+          <model-viewer class="sensor-model-viewer" loading="lazy" reveal="auto" src="assets/aeriq_sensor_3d.glb?v=malla-corregida" alt="El sensor AERIQ visto de lado" camera-orbit="-30deg 86deg 125%" interaction-prompt="none" environment-image="assets/estudio-aeriq.hdr" tone-mapping="neutral" exposure="1.15" shadow-intensity="1" shadow-softness="1"></model-viewer>
           <span class="mv-loading" role="status">Cargando modelo 3D…</span>
         </div>
         <div class="tile-copy"><h3>Se cuelga de las llaves.</h3><p>O de la mochila.</p></div>
@@ -162,7 +162,7 @@
       <h2 id="planes-title" class="display-2">Vendemos kits. Cada uno trae su cuenta.</h2>
       <p class="sub">Un kit son sensores y las cuentas de la app para tu equipo. Tu organización mide donde lo necesita y gana información útil sobre su entorno; sus datos son privados hasta que decide publicarlos.</p>
       <p class="plans-free">La app se descarga gratis y el mapa público no pide cuenta. La cuenta del kit es la que permite medir con un sensor, gestionar el equipo y ver los informes.</p>
-      <p class="plans-more"><a class="chev-link" href="organizaciones.html">Cómo funciona un kit<svg aria-hidden="true"><use href="#i-chev"/></svg></a></p>
+      <p class="plans-more"><a class="chev-link" href="#como-funciona">Cómo funciona un kit<svg aria-hidden="true"><use href="#i-chev"/></svg></a></p>
     </div>
     <div class="plans plans-kits">
       <a class="tile plan plan-link" href="solicitar.html?interes=kits">
@@ -180,13 +180,24 @@
     </div>
   </div>
 </section>
+
+<section id="como-funciona" class="section section-alt" aria-labelledby="como-title">
+  <div class="container">
+    <h2 id="como-title" class="display-2 center">Cómo funciona.</h2>
+    <div class="three-col">
+      <div><h3>1. Nos cuentas qué quieres medir.</h3><p>La zona, el objetivo y cuánto tiempo. Recibes un número de referencia en cuanto envías la solicitud.</p></div>
+      <div><h3>2. Te proponemos un kit.</h3><p>Cuántos sensores y cuentas necesitas según la zona y tus objetivos. Si prefieres no comprar sensores, te planteamos un estudio.</p></div>
+      <div><h3>3. Presupuesto sin compromiso.</h3><p>Nada se compra ni se cobra hasta que lo aceptas.</p></div>
+    </div>
+  </div>
+</section>
 </main>
 
 <footer class="footer">
   <div class="container">
     <div class="footer-top">
       <a href="index.html" class="footer-brand"><img src="assets/codigo-norte-logo.svg?v=2" alt="Código Norte" width="220" height="41"><span>Medir para comprender.</span></a>
-      <nav aria-label="Pie de página"><a href="mapa.html">Mapa</a><a href="sensor.html">El sensor</a><a href="organizaciones.html">Organizaciones</a><a href="nosotros.html">Nosotros</a><a href="solicitar.html">Solicitar presupuesto</a></nav>
+      <nav aria-label="Pie de página"><a href="mapa.html">Mapa</a><a href="sensor.html">El sensor</a><a href="nosotros.html">Nosotros</a><a href="solicitar.html">Solicitar presupuesto</a></nav>
     </div>
     <div class="footer-bottom"><span>© 2026 AERIQ · Código Norte</span></div>
   </div>

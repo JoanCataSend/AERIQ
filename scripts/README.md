@@ -36,7 +36,7 @@ node scripts/tests/ui-contract.test.js
 node scripts/tests/map-interpolation.test.js
 ```
 
-`preview-aeriq.js` sirve la interfaz con respuestas ficticias para una revisión manual local en `127.0.0.1:8766`. No ejecuta PHP ni acredita pruebas de permisos; se detiene con Ctrl+C.
+`preview-aeriq.js` sirve la interfaz con respuestas ficticias para una revisión manual local en `127.0.0.1:8766`, con una cuenta ficticia de administrador. Con `--invitado` responde sin sesión, como un ciudadano sin cuenta, en `127.0.0.1:8767`. No ejecuta PHP ni acredita pruebas de permisos; se detiene con Ctrl+C.
 
 ---
 

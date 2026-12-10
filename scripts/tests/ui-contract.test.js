@@ -306,13 +306,13 @@ async function page(name,search=''){
   globalThis.noSession=true;p=await page('index.html');let link=p.document.querySelector('#account-link');
   assert(p.document.querySelector('.site-header').hasAttribute('data-ready'));assert.equal(link.textContent,'Iniciar sesión');assert(!p.document.querySelector('.account-menu'));
   // Sin sesión: el mismo menú de páginas en toda la web (sin anclas) y la acción «Solicitar presupuesto»; la página actual queda marcada.
-  assert.deepEqual([...p.document.querySelectorAll('.main-nav a')].map(a=>a.textContent),['Mapa','El sensor','Organizaciones','Nosotros','Solicitar presupuesto']);assert(![...p.document.querySelectorAll('.main-nav a')].some(a=>a.getAttribute('href').includes('#')),'sin anclas en la cabecera');assert(!p.document.querySelector('.header-actions .btn').hidden);p.close();globalThis.noSession=false;
+  assert.deepEqual([...p.document.querySelectorAll('.main-nav a')].map(a=>a.textContent),['Mapa','El sensor','Nosotros','Solicitar presupuesto']);assert(![...p.document.querySelectorAll('.main-nav a')].some(a=>a.getAttribute('href').includes('#')),'sin anclas en la cabecera');assert(!p.document.querySelector('.header-actions .btn').hidden);p.close();globalThis.noSession=false;
   /**
    * Diseño lógico: ('.main-nav a') → navText() → resultado de la operación; según scripts/README.md.
    * Descripción: Describe la operación realizada y su resultado.
    */
   const navText=p=>[...p.document.querySelectorAll('.main-nav a')].map(a=>a.textContent);
-  for(const [perms,page_,items] of [[ADMIN,'index.html',['Mapa','El sensor','Organizaciones','Nosotros','Mi panel']],[ADMIN_CAMPANA,'solicitar.html',['Mapa','El sensor','Organizaciones','Nosotros','Mi campaña']],[['mapa.organizacion','mediciones.registrar'],'mapa.html',['Mapa','El sensor','Organizaciones','Nosotros','Mi campaña']]]){
+  for(const [perms,page_,items] of [[ADMIN,'index.html',['Mapa','El sensor','Nosotros','Mi panel']],[ADMIN_CAMPANA,'solicitar.html',['Mapa','El sensor','Nosotros','Mi campaña']],[['mapa.organizacion','mediciones.registrar'],'mapa.html',['Mapa','El sensor','Nosotros','Mi campaña']]]){
     user.permissions=[...perms];p=await page(page_);link=p.document.querySelector('#account-link');
     // Con sesión: el mismo menú más el acceso al panel, sin el enlace de acceso ni el botón «Solicitar presupuesto».
     assert.deepEqual(navText(p),items,page_);assert(link.hidden);assert([...p.document.querySelectorAll('.header-actions .btn')].every(b=>b.hidden));
