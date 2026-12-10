@@ -94,8 +94,8 @@ html{scrollbar-color:#c5ceca transparent}
 .brand{display:flex;align-items:center;flex:none}
 .brand img{height:24px;width:auto}
 .brand img[src*="codigo-norte-simbolo"]{height:40px;width:43px;object-fit:contain}
-/* Logo de Código Norte en la cabecera, el mismo recurso que el pie. */
-.brand img[src*="codigo-norte-logo"]{height:26px;width:auto;max-width:min(160px,42vw);object-fit:contain}
+/* Logo de AERIQ en la cabecera. */
+.brand img[src*="aeriq_logo"]{height:30px;width:auto;max-width:min(160px,42vw);object-fit:contain}
 .main-nav{display:flex;gap:2px;margin-inline:auto}
 .main-nav a{padding:6px 12px;border-radius:999px;text-decoration:none;color:var(--ink-2);font-size:14px;font-weight:500;transition:color .2s}
 .main-nav a:hover{color:var(--ink)}
@@ -524,7 +524,7 @@ body[data-page="mapa"]{overflow-x:hidden}
   .mobile-toggle svg{width:26px;height:26px}
   .mobile-toggle:active{background:rgba(0,0,0,.06)}
   .brand{min-height:48px;padding-right:8px}
-  .brand img[src*="codigo-norte-logo"]{height:30px;max-width:min(190px,48vw)}
+  .brand img[src*="aeriq_logo"]{height:34px;max-width:min(190px,48vw)}
   .account-avatar{width:36px;height:36px;font-size:13px}
   .header-inner{gap:12px}
   .header-actions .btn{display:none}
