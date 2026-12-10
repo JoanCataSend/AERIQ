@@ -974,20 +974,20 @@ public final class DesignScreens {
                 () -> activity.go(Screen.SENSOR));
         } else if (user.manages()) {
             data.addView(divider(), new LinearLayout.LayoutParams(-1, ui.dp(1)));
-            menuRow(data, R.drawable.ic_sliders, GREEN, PANEL_SOFT, "Panel", INK, "Asignar sensor, avisos y panel web", chevron(),
+            menuRow(data, R.drawable.ic_sliders, GREEN, PANEL_SOFT, "Panel", INK, "Asignar sensor, mensajería y panel web", chevron(),
                 () -> activity.go(Screen.PANEL));
         }
 
-        // Avisos (HU36): bandeja de mensajes con tu admin o tu equipo.
+        // Mensajería (avisos HU36): bandeja de mensajes con tu admin o tu equipo.
         if (activity.noticesAvailable()) {
             data.addView(divider(), new LinearLayout.LayoutParams(-1, ui.dp(1)));
             int unread = activity.noticesUnread();
             View trailing = chevron();
             if (unread > 0) trailing = chip(String.valueOf(unread), RED, WHITE);
-            LinearLayout row = menuRow(data, R.drawable.ic_help, GREEN, PANEL_SOFT, "Avisos", INK,
-                unread > 0 ? (unread == 1 ? "1 aviso nuevo" : unread + " avisos nuevos") : "Mensajes con tu admin o tu equipo",
+            LinearLayout row = menuRow(data, R.drawable.ic_help, GREEN, PANEL_SOFT, "Mensajería", INK,
+                unread > 0 ? (unread == 1 ? "1 mensaje nuevo" : unread + " mensajes nuevos") : "Mensajes con tu admin o tu equipo",
                 trailing, () -> activity.go(Screen.NOTICES));
-            row.setContentDescription("Avisos" + (unread > 0 ? ", " + unread + (unread == 1 ? " nuevo" : " nuevos") : ""));
+            row.setContentDescription("Mensajería" + (unread > 0 ? ", " + unread + (unread == 1 ? " nuevo" : " nuevos") : ""));
         }
 
         LinearLayout security = panel(body, 16);

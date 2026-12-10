@@ -663,7 +663,7 @@ public final class WorkScreens {
             place.setPadding(0, ui.dp(4), 0, 0);
             who.addView(place);
         }
-        TextView intro = ui.text("Desde la app puedes asignar sensor con el móvil y responder avisos. Las campañas, los operadores "
+        TextView intro = ui.text("Desde la app puedes asignar sensor con el móvil y responder mensajes. Las campañas, los operadores "
             + "y los informes se gestionan en el panel web, con el mismo correo y contraseña.", 14, false, MUTED);
         intro.setPadding(0, ui.dp(12), 0, 0);
         intro.setLineSpacing(ui.dp(2), 1);
@@ -677,7 +677,7 @@ public final class WorkScreens {
             Button open = ui.button(body, "Abrir el panel web", () -> activity.open(ApiRoutes.BASE + "portal.html"));
             open.setContentDescription("Abrir el panel web de AERIQ en el navegador");
         }
-        ui.outline(body, "Avisos de tu equipo", () -> activity.go(Screen.NOTICES));
+        ui.outline(body, "Mensajería de tu equipo", () -> activity.go(Screen.NOTICES));
 
         List<String> tasks = new ArrayList<>();
         if (user.can(AeriqAuthManager.User.PERMISSION_CAMPAIGNS)) {
@@ -876,8 +876,8 @@ public final class WorkScreens {
         LinearLayout help = section(body, "¿Cómo funciona la app?", "Vuelve a ver la introducción: el mapa, tu cuenta, el sensor y los permisos.");
         ui.button(help, "Ver el tutorial de la app", activity::showTutorial);
         if (activity.noticesAvailable()) {
-            LinearLayout contact = section(body, "¿Algo no funciona?", "Escribe un aviso a tu admin o a tu equipo: lo verán en la web y en la app, y podréis seguir la conversación.");
-            ui.button(contact, "Escribir un aviso", () -> activity.go(Screen.NOTICES));
+            LinearLayout contact = section(body, "¿Algo no funciona?", "Escribe un mensaje a tu admin o a tu equipo: lo verán en la web y en la app, y podréis seguir la conversación.");
+            ui.button(contact, "Escribir un mensaje", () -> activity.go(Screen.NOTICES));
         } else {
             LinearLayout contact = section(body, "¿Tienes una pregunta?", "Escríbenos desde la web de AERIQ y el equipo de Código Norte te responde.");
             ui.button(contact, "Escribir a Código Norte", activity::contactSupport);

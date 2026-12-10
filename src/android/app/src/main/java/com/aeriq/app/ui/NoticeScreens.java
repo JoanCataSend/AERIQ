@@ -103,20 +103,20 @@ public final class NoticeScreens {
      */
     public void inbox(LinearLayout body, Notices.Inbox inbox, String status) {
         LinearLayout intro = panel(body, 18);
-        intro.addView(ui.text("Avisos de tu equipo", 19, true, INK));
+        intro.addView(ui.text("Mensajería de tu equipo", 19, true, INK));
         TextView how = ui.text("Escribe a tu admin o a tu equipo y sigue la conversación hasta cerrarla. "
-            + "Los avisos con un punto tienen mensajes nuevos.", 14, false, MUTED);
+            + "Las conversaciones con un punto tienen mensajes nuevos.", 14, false, MUTED);
         how.setPadding(0, ui.dp(8), 0, 0);
         how.setLineSpacing(ui.dp(2), 1);
         intro.addView(how);
         if (!status.isEmpty()) { status(intro, status); if (status.startsWith("No se pudo")) ui.link(intro, "Reintentar", activity::refreshNotices); }
         if (inbox.contacts.isEmpty()) { status(intro, "No hay contactos disponibles para esta cuenta. Pide a tu organización que revise tu campaña."); ui.link(intro, "Contactar con soporte", activity::contactSupport); }
 
-        Button write = ui.button(body, "Nuevo aviso", () -> activity.go(Screen.NOTICE_NEW));
+        Button write = ui.button(body, "Nuevo mensaje", () -> activity.go(Screen.NOTICE_NEW));
         write.setEnabled(!inbox.contacts.isEmpty());
         write.setAlpha(inbox.contacts.isEmpty() ? .5f : 1f);
-        write.setContentDescription(inbox.contacts.isEmpty() ? "Nuevo aviso. No hay nadie a quien puedas escribir todavía"
-            : "Escribir un aviso nuevo");
+        write.setContentDescription(inbox.contacts.isEmpty() ? "Nuevo mensaje. No hay nadie a quien puedas escribir todavía"
+            : "Escribir un mensaje nuevo");
 
         // Filtro: abiertos (por defecto) o todos.
         LinearLayout filter = ui.row();
@@ -152,7 +152,7 @@ public final class NoticeScreens {
             list.addView(row(notice), new LinearLayout.LayoutParams(-1, -2));
         }
         if (shown == 0) {
-            TextView none = ui.text(inbox.notices.isEmpty() ? "Todavía no tienes avisos." : "No tienes avisos abiertos.",
+            TextView none = ui.text(inbox.notices.isEmpty() ? "Todavía no tienes mensajes." : "No tienes conversaciones abiertas.",
                 14, false, MUTED);
             none.setPadding(ui.dp(12), ui.dp(14), ui.dp(12), ui.dp(14));
             list.addView(none);
@@ -202,7 +202,7 @@ public final class NoticeScreens {
     public void conversation(LinearLayout body, Notices.Conversation notice, String status) {
         if (notice == null) {
             LinearLayout wait = panel(body, 18);
-            wait.addView(ui.text(status.isEmpty() ? "Abriendo el aviso…" : status, 15, false,
+            wait.addView(ui.text(status.isEmpty() ? "Abriendo el mensaje…" : status, 15, false,
                 status.startsWith("No se pudo") ? RED : MUTED));
             ui.link(wait, "Reintentar", () -> activity.openNotice(activity.currentNoticeId()));
             return;
@@ -235,7 +235,7 @@ public final class NoticeScreens {
         }
 
         LinearLayout reply = panel(body, 18);
-        EditText text = area(reply, "Responder", notice.closed ? "Escribe para volver a abrir el aviso…"
+        EditText text = area(reply, "Responder", notice.closed ? "Escribe para volver a abrir la conversación…"
             : "Escribe tu respuesta…", 3);
         ui.button(reply, "Enviar respuesta", () -> {
             String value = text.getText().toString().trim();
@@ -245,7 +245,7 @@ public final class NoticeScreens {
             }
             activity.replyNotice(notice.id, value);
         });
-        if (!notice.closed) ui.outline(reply, "Cerrar aviso", () -> activity.closeNotice(notice.id));
+        if (!notice.closed) ui.outline(reply, "Cerrar conversación", () -> activity.closeNotice(notice.id));
     }
 
     // ================================================================= Nuevo aviso
@@ -289,8 +289,8 @@ public final class NoticeScreens {
 
         EditText subject = ui.field(form, "Asunto", "", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         subject.setFilters(new InputFilter[]{new InputFilter.LengthFilter(MAX_SUBJECT)});
-        EditText message = area(form, "Mensaje", "Escribe el aviso…", 5);
-        ui.button(form, "Enviar aviso", () -> {
+        EditText message = area(form, "Mensaje", "Escribe el mensaje…", 5);
+        ui.button(form, "Enviar mensaje", () -> {
             String title = subject.getText().toString().trim(), text = message.getText().toString().trim();
             if (chosen[0] == 0) { activity.message("Elige a quién escribir.", MainActivity.TONE_WARN); return; }
             if (title.isEmpty()) { subject.setError("Escribe el asunto"); subject.requestFocus(); return; }

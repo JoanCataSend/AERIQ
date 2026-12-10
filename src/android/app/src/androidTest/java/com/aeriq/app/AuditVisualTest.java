@@ -84,7 +84,7 @@ public class AuditVisualTest {
                         });
                 }
                 if (screen == MainActivity.Screen.NOTICE_NEW) {
-                    androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withHint("Escribe el aviso…"))
+                    androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withHint("Escribe el mensaje…"))
                         .perform(androidx.test.espresso.action.ViewActions.scrollTo(), androidx.test.espresso.action.ViewActions.click());
                     Thread.sleep(800);
                     Bitmap keyboard = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();

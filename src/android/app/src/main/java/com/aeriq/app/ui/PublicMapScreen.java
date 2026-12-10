@@ -170,7 +170,7 @@ public final class PublicMapScreen {
         LinearLayout searchBar = ui.row();
         searchBar.setBackground(ui.shape(WHITE, 30, 0));
         searchBar.setElevation(ui.dp(4));
-        searchBar.setPadding(ui.dp(16), 0, ui.dp(8), 0);
+        searchBar.setPadding(ui.dp(16), 0, ui.dp(16), 0);
         ImageView searchIcon = ui.image(R.drawable.ic_search, 22, 22);
         searchIcon.setColorFilter(MUTED);
         searchBar.addView(searchIcon, new LinearLayout.LayoutParams(ui.dp(22), ui.dp(22)));
@@ -188,10 +188,7 @@ public final class PublicMapScreen {
         query.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS);
         query.setMinimumHeight(ui.dp(56));
         searchBar.addView(query, new LinearLayout.LayoutParams(0, -2, 1));
-        Button list = ui.action("Lista", WHITE, GREEN, this::showMeasurementsList);
-        list.setContentDescription("Ver mediciones del mapa en una lista accesible");
-        list.setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8));
-        searchBar.addView(list, new LinearLayout.LayoutParams(-2, -2));
+        // «Lista» está en la cabecera (MainActivity, caso MAP), que llama a showMeasurementsList().
         searchBar.setTag("tour:search"); // elementos que ilumina el tour (HU33)
         LinearLayout topOverlay = ui.column();
         topOverlay.addView(searchBar, new LinearLayout.LayoutParams(-1, -2));
@@ -537,7 +534,7 @@ public final class PublicMapScreen {
         load();
     }
 
-    private void showMeasurementsList() {
+    public void showMeasurementsList() {
         List<String> rows = new ArrayList<>();
         if (dataResult != null) rows.add((dataResult.fromCache ? "Copia sin conexión de " : "Consulta de ") + Quality.when(dataResult.fetchedAt)
             + (dataResult.truncated ? ". Muestra parcial." : "."));

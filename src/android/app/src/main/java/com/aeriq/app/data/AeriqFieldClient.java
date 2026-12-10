@@ -240,7 +240,7 @@ public final class AeriqFieldClient implements AutoCloseable {
      */
     public void createNotice(long to, String subject, String text, String requestId, BiConsumer<String, String> done) {
         notices("notice-create", JsonHttp.object("to", to, "subject", subject, "message", text, "requestId", requestId),
-            data -> data.optString("message", "Aviso enviado."), null, done);
+            data -> data.optString("message", "Mensaje enviado."), null, done);
     }
 
     /**
@@ -258,7 +258,7 @@ public final class AeriqFieldClient implements AutoCloseable {
      */
     public void closeNotice(long id, BiConsumer<String, String> done) {
         notices("notice-close", JsonHttp.object("id", id),
-            data -> data.optString("message", "Aviso cerrado."), null, done);
+            data -> data.optString("message", "Conversación cerrada."), null, done);
     }
 
     /**

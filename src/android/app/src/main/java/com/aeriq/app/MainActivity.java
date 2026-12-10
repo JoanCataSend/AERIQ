@@ -300,7 +300,8 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         DesignScreens design = new DesignScreens(this, ui);
         switch (current) {
             case MAP:
-                title("Mapa de ozono", null);
+                title("Mapa de ozono", null, "Lista", "Ver mediciones del mapa en una lista accesible",
+                    () -> { if (mapScreen != null) mapScreen.showMeasurementsList(); });
                 scroll.setVisibility(View.GONE);
                 stage.setVisibility(View.VISIBLE);
                 mapScreen = new PublicMapScreen(this, ui, stage, maps);
@@ -351,15 +352,15 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
                 work.assign(body, ble, team, teamStatus);
                 break;
             case NOTICES:
-                title("Avisos", Screen.ACCOUNT);
+                title("Mensajería", Screen.ACCOUNT);
                 noticeScreens().inbox(body, noticeInbox, noticeStatus);
                 break;
             case NOTICE:
-                title("Aviso", Screen.NOTICES);
+                title("Mensaje", Screen.NOTICES);
                 noticeScreens().conversation(body, noticeConversation, noticeStatus);
                 break;
             case NOTICE_NEW:
-                title("Nuevo aviso", Screen.NOTICES);
+                title("Nuevo mensaje", Screen.NOTICES);
                 noticeScreens().compose(body, noticeInbox);
                 break;
             case PRIVACY:
@@ -447,6 +448,38 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
      * Descripción: Procesa title y devuelve el resultado correspondiente..
      */
     public void title(String title, Screen back, int rightIcon, Runnable rightAction) {
+        titleStart(title, back);
+        if (rightIcon != 0) {
+            ImageView right = ui.image(rightIcon, 28, 28);
+            right.setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10));
+            right.setColorFilter(Views.INK);
+            right.setOnClickListener(view -> rightAction.run());
+            header.addView(right, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
+        } else {
+            View right = new View(this);
+            header.addView(right, new LinearLayout.LayoutParams(ui.dp(12), ui.dp(48)));
+        }
+    }
+
+    /** Cabecera con una acción de texto a la derecha (sin fondo), como «Lista» en el mapa. */
+    public void title(String title, Screen back, String rightText, String description, Runnable rightAction) {
+        titleStart(title, back);
+        TextView right = ui.text(rightText, 16, true, Views.GREEN);
+        right.setGravity(Gravity.CENTER);
+        right.setMinWidth(ui.dp(48));
+        right.setMinHeight(ui.dp(48));
+        right.setPadding(ui.dp(12), 0, ui.dp(12), 0);
+        right.setContentDescription(description);
+        android.util.TypedValue ripple = new android.util.TypedValue();
+        if (getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, ripple, true))
+            right.setBackgroundResource(ripple.resourceId);
+        right.setClickable(true);
+        right.setFocusable(true);
+        right.setOnClickListener(view -> rightAction.run());
+        header.addView(right, new LinearLayout.LayoutParams(-2, ui.dp(48)));
+    }
+
+    private void titleStart(String title, Screen back) {
         ImageView left = ui.image(back == null ? R.drawable.aeriq_mark : R.drawable.ic_back, 28, 28);
         left.setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10));
         left.setBackground(ui.shape(Views.WHITE, 18, 0));
@@ -461,16 +494,6 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         ui.heading(label);
         label.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         ui.weighted(header, label);
-        if (rightIcon != 0) {
-            ImageView right = ui.image(rightIcon, 28, 28);
-            right.setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10));
-            right.setColorFilter(Views.INK);
-            right.setOnClickListener(view -> rightAction.run());
-            header.addView(right, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
-        } else {
-            View right = new View(this);
-            header.addView(right, new LinearLayout.LayoutParams(ui.dp(12), ui.dp(48)));
-        }
     }
 
     /**
@@ -487,11 +510,13 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
             ui.dp(16) + safe[2], systemBottom + ui.dp(12));
         navigation.setLayoutParams(navigationParams);
         navigation.setPadding(ui.dp(6), ui.dp(3), ui.dp(6), ui.dp(3));
-        // La segunda pestaña depende de los permisos: quien mide ve «Mi sensor»; quien gestiona, «Panel».
-        // Sin cuenta no hay segunda pestaña (T55): solo el mapa público, Aprende y Cuenta (para entrar).
+        // Orden: Aprende · Mapa · Mi sensor · Panel · Cuenta. Mi sensor y Panel dependen de los permisos:
+        // quien mide ve «Mi sensor»; quien gestiona, «Panel». Sin cuenta (T55): Aprende, el mapa público y Cuenta.
+        // La app sigue arrancando en el mapa aunque no sea la primera pestaña.
         java.util.List<Screen> destinations = new ArrayList<>();
         java.util.List<String> titles = new ArrayList<>();
         java.util.List<Integer> symbols = new ArrayList<>();
+        destinations.add(Screen.LEARN); titles.add("Aprende"); symbols.add(R.drawable.figma_nav_book);
         destinations.add(Screen.MAP); titles.add("Mapa"); symbols.add(R.drawable.figma_nav_map);
         if (auth.user != null && auth.user.collects()) {
             destinations.add(Screen.SENSOR); titles.add("Mi sensor"); symbols.add(R.drawable.figma_nav_chip);
@@ -499,7 +524,6 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         if (auth.user != null && auth.user.manages()) {
             destinations.add(Screen.PANEL); titles.add("Panel"); symbols.add(R.drawable.ic_sliders);
         }
-        destinations.add(Screen.LEARN); titles.add("Aprende"); symbols.add(R.drawable.figma_nav_book);
         destinations.add(Screen.ACCOUNT); titles.add("Cuenta"); symbols.add(R.drawable.figma_nav_user);
         Screen[] routes = destinations.toArray(new Screen[0]);
         String[] labels = titles.toArray(new String[0]);
@@ -558,7 +582,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
                 holder.addView(dot, dotParams);
                 tab.addView(holder, 0, new LinearLayout.LayoutParams(ui.dp(56), ui.dp(30)));
                 tab.setContentDescription(labels[index] + ", " + noticeInbox.unread
-                    + (noticeInbox.unread == 1 ? " aviso nuevo" : " avisos nuevos"));
+                    + (noticeInbox.unread == 1 ? " mensaje nuevo" : " mensajes nuevos"));
             }
             tab.setOnClickListener(view -> go(route));
             tab.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
@@ -748,7 +772,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
      */
     public void refreshNotices() {
         if (!noticesAvailable()) return;
-        if (current == Screen.NOTICES && noticeInbox.notices.isEmpty()) noticeStatus = "Consultando tus avisos…";
+        if (current == Screen.NOTICES && noticeInbox.notices.isEmpty()) noticeStatus = "Consultando tu mensajería…";
         field.notices((inbox, error) -> {
             int before = noticeInbox.unread;
             boolean hadContacts = !noticeInbox.contacts.isEmpty();
@@ -798,7 +822,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         final String operation = draftKey();
         if (!screenState.sending.add(operation)) return;
         setSendingButtons(true);
-        message("Enviando el aviso…", TONE_INFO);
+        message("Enviando el mensaje…", TONE_INFO);
         field.createNotice(to, subject, text, screenState.requestId(operation, to + "\n" + subject + "\n" + text), (result, error) -> {
             finishNoticeOperation(operation, error);
             if (isDestroyed()) return;
@@ -1840,16 +1864,16 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
                 + "estés lejos; los puntos de medición se activan aquí."));
         steps.add(new SpotlightTour.Step("tour:locate", "Tu ubicación",
             "Centra el mapa donde estás. La app te pedirá permiso de ubicación solo cuando toques este botón."));
+        steps.add(new SpotlightTour.Step("tour:tab:" + Screen.LEARN.name(), "Aprende",
+            "Qué es el ozono, cómo afecta a la salud y qué dice la normativa. Desde aquí puedes repetir este tutorial."));
         steps.add(new SpotlightTour.Step("tour:tab:" + Screen.SENSOR.name(), "Tu sensor",
             "Si mides con un sensor, enciéndelo y acércalo al móvil: la app lo busca por Bluetooth (y te pide ese permiso "
                 + "entonces). Con un solo sensor asignado lo elige sola; con varios, lo tocas en «Vincular». Aquí ves el ozono "
                 + "en directo." + (signedIn ? "" : " Los sensor los asigna tu organización.")));
         steps.add(new SpotlightTour.Step("tour:tab:" + Screen.PANEL.name(), "Tu panel",
             "Lo que gestionas desde la web y, si eres admin de campaña, «Asignar un sensor con el móvil»."));
-        steps.add(new SpotlightTour.Step("tour:tab:" + Screen.LEARN.name(), "Aprende",
-            "Qué es el ozono, cómo afecta a la salud y qué dice la normativa. Desde aquí puedes repetir este tutorial."));
         steps.add(new SpotlightTour.Step("tour:tab:" + Screen.ACCOUNT.name(), signedIn ? "Tu cuenta" : "Entra con tu cuenta",
-            signedIn ? "Tus datos, los avisos con tu admin o tu equipo, el acceso con huella o cara y la ayuda."
+            signedIn ? "Tus datos, la mensajería con tu admin o tu equipo, el acceso con huella o cara y la ayuda."
                 : "Las cuentas las da tu organización con los kits de AERIQ. Si te la han dado, entra aquí con tu correo. "
                 + "Sin cuenta puedes usar el mapa y Aprende."));
         return steps;
