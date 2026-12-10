@@ -192,16 +192,20 @@ public final class PublicMapScreen {
         searchBar.setTag("tour:search"); // elementos que ilumina el tour (HU33)
         LinearLayout topOverlay = ui.column();
         topOverlay.addView(searchBar, new LinearLayout.LayoutParams(-1, -2));
+        // Estado de los datos: una línea de texto sin caja para tapar lo mínimo del mapa.
+        // Un halo blanco la hace legible sobre cualquier tesela; la zona táctil sigue siendo de 48 dp.
         dataStatus = ui.text("Consultando mediciones…", 13, false, MUTED);
-        dataStatus.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8));
-        dataStatus.setBackground(ui.shape(WHITE, 18, LINE));
+        dataStatus.setPadding(ui.dp(12), 0, ui.dp(12), 0);
         dataStatus.setMinHeight(ui.dp(48));
-        dataStatus.setGravity(Gravity.CENTER_VERTICAL);
+        dataStatus.setGravity(Gravity.CENTER);
+        dataStatus.setMaxLines(2);
+        dataStatus.setShadowLayer(ui.dp(4), 0, 0, WHITE);
         dataStatus.setOnClickListener(view -> load());
-        dataStatus.setHint("Pulsa para actualizar los datos");
-        LinearLayout.LayoutParams dataParams = new LinearLayout.LayoutParams(-1, -2);
-        dataParams.topMargin = ui.dp(8);
-        topOverlay.addView(dataStatus, dataParams);
+        dataStatus.setContentDescription(null);
+        androidx.core.view.ViewCompat.replaceAccessibilityAction(dataStatus,
+            androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK,
+            "Actualizar los datos", null);
+        topOverlay.addView(dataStatus, new LinearLayout.LayoutParams(-1, -2));
         frame.addView(topOverlay, frameParams(-1, -2, Gravity.TOP, 12, 12, 12, 0));
 
         // Aviso según el ozono de la zona seleccionada (solo moderado o alto)
@@ -224,57 +228,57 @@ public final class PublicMapScreen {
         suggestions.setVisibility(View.GONE);
         frame.addView(suggestions, frameParams(-1, -2, Gravity.TOP, 12, 74, 12, 0));
 
-        // Controles: mi ubicación, capas, actualizar
+        // Controles: mi ubicación, capas, actualizar. Una sola tarjeta con separadores, como en el diseño.
         LinearLayout controls = ui.column();
+        controls.setBackground(ui.shape(WHITE, 18, 0));
+        controls.setElevation(ui.dp(4));
         View locateButton = control(R.drawable.ic_target, "Mostrar mi ubicación", () -> {
             if (location.allowed()) locate();
             else activity.locateMap();
         });
         locateButton.setTag("tour:locate");
         controls.addView(locateButton);
-        View layersButton = control(R.drawable.ic_layers, "Capas del mapa", this::showLayers);
-        layersButton.setTag("tour:layers");
         // T55: sin cuenta solo se ve el mapa con las mediciones reales; las capas son para quien tiene cuenta.
         // El aviso de vista vacía sigue llevando a las zonas con mediciones.
-        if (!activity.signedIn()) layersButton.setVisibility(View.GONE);
-        controls.addView(layersButton);
+        if (activity.signedIn()) {
+            View layersButton = control(R.drawable.ic_layers, "Capas del mapa", this::showLayers);
+            layersButton.setTag("tour:layers");
+            controls.addView(controlDivider());
+            controls.addView(layersButton);
+        }
+        controls.addView(controlDivider());
         controls.addView(control(R.drawable.ic_refresh, "Actualizar mediciones", this::load));
 
-        // Leyenda en la parte de abajo del mapa
+        // Leyenda: una línea dentro del panel inferior (no flota sobre el mapa).
         legend = ui.text("", 14, false, INK);
         legend.setText(legendText(false));
         legend.setGravity(Gravity.CENTER_VERTICAL);
-        legend.setBackground(ui.shape(WHITE, 22, 0));
-        legend.setElevation(ui.dp(3));
-        legend.setPadding(ui.dp(16), ui.dp(10), ui.dp(16), ui.dp(10));
+        legend.setPadding(0, ui.dp(2), 0, ui.dp(12));
         legend.setTag("tour:legend");
 
-        // Fila flotante encima del panel: leyenda a la izquierda y botones a la derecha.
+        // Fila flotante encima del panel: asistente a la izquierda y controles a la derecha.
         // Va dentro del mismo grupo que el panel para subir y bajar con él.
         LinearLayout floating = ui.row();
         floating.setGravity(Gravity.BOTTOM);
         floating.setPadding(ui.dp(12), 0, ui.dp(12), ui.dp(12));
-        LinearLayout legendBox = ui.column();
-        legendBox.setGravity(Gravity.BOTTOM);
-        legendBox.setPadding(0, 0, ui.dp(8), 0);
         LinearLayout assistant = ui.row();
         assistant.setGravity(Gravity.CENTER);
-        assistant.setBackground(ui.shape(GREEN, 24, 0));
+        assistant.setBackground(ui.shape(WHITE, 24, 0));
         assistant.setElevation(ui.dp(3));
         assistant.setMinimumHeight(ui.dp(48));
         assistant.setPadding(ui.dp(16), ui.dp(8), ui.dp(18), ui.dp(8));
         ImageView chat = ui.image(R.drawable.ic_chat, 20, 20);
-        chat.setColorFilter(WHITE);
+        chat.setColorFilter(GREEN);
         assistant.addView(chat, new LinearLayout.LayoutParams(ui.dp(20), ui.dp(20)));
-        TextView assistantLabel = ui.text("Pregunta al asistente", 15, true, WHITE);
+        TextView assistantLabel = ui.text("Pregunta al asistente", 15, true, GREEN);
         assistantLabel.setPadding(ui.dp(10), 0, 0, 0);
         assistant.addView(assistantLabel);
         assistant.setOnClickListener(view -> activity.go(Screen.ASSISTANT));
-        LinearLayout.LayoutParams assistantParams = new LinearLayout.LayoutParams(-2, -2);
-        assistantParams.bottomMargin = ui.dp(8);
-        legendBox.addView(assistant, assistantParams);
-        legendBox.addView(legend, new LinearLayout.LayoutParams(-2, -2));
-        floating.addView(legendBox, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout assistantBox = ui.column();
+        assistantBox.setGravity(Gravity.BOTTOM);
+        assistantBox.setPadding(0, 0, ui.dp(8), 0);
+        assistantBox.addView(assistant, new LinearLayout.LayoutParams(-2, -2));
+        floating.addView(assistantBox, new LinearLayout.LayoutParams(0, -2, 1));
         floating.addView(controls);
 
         // ---------- Capas ----------
@@ -356,6 +360,12 @@ public final class PublicMapScreen {
         handleParams.bottomMargin = ui.dp(14);
         grip.addView(handle, handleParams);
         grip.setContentDescription("Arrastra hacia arriba para ver la zona");
+        grip.addView(legend, new LinearLayout.LayoutParams(-1, -2));
+        View legendLine = new View(activity);
+        legendLine.setBackgroundColor(LINE);
+        LinearLayout.LayoutParams legendLineParams = new LinearLayout.LayoutParams(-1, ui.dp(1));
+        legendLineParams.bottomMargin = ui.dp(12);
+        grip.addView(legendLine, legendLineParams);
 
         LinearLayout top = ui.row();
         zoneDot = new View(activity);
@@ -478,7 +488,8 @@ public final class PublicMapScreen {
         bottomViewport.addView(bottom, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
         frame.addView(bottomViewport, new FrameLayout.LayoutParams(-1, -1));
         sheet.addOnLayoutChangeListener((view, l, t, r, b, ol, ot, or, ob) -> {
-            int offset = Math.max(0, sheetScroll.getHeight() - Math.min(grip.getBottom(), ui.dp(148)));
+            // Plegado enseña la rayita, la leyenda y la zona (la leyenda ya no flota sobre el mapa).
+            int offset = Math.max(0, sheetScroll.getHeight() - Math.min(grip.getBottom(), ui.dp(196)));
             if (offset == hiddenOffset) return;
             hiddenOffset = offset;
             bottom.setTranslationY(expanded ? 0 : hiddenOffset);
@@ -622,14 +633,23 @@ public final class PublicMapScreen {
         ImageView button = ui.image(icon, 52, 52);
         button.setPadding(ui.dp(14), ui.dp(14), ui.dp(14), ui.dp(14));
         button.setColorFilter(INK);
-        button.setBackground(ui.shape(WHITE, 18, 0));
-        button.setElevation(ui.dp(4));
+        android.util.TypedValue ripple = new android.util.TypedValue();
+        if (activity.getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, ripple, true))
+            button.setBackgroundResource(ripple.resourceId);
         button.setContentDescription(description);
         button.setOnClickListener(view -> click.run());
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ui.dp(52), ui.dp(52));
-        params.bottomMargin = ui.dp(10);
-        button.setLayoutParams(params);
+        button.setLayoutParams(new LinearLayout.LayoutParams(ui.dp(52), ui.dp(52)));
         return button;
+    }
+
+    /** Separador fino entre los botones de la tarjeta de controles. */
+    private View controlDivider() {
+        View line = new View(activity);
+        line.setBackgroundColor(LINE);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, ui.dp(1));
+        params.setMargins(ui.dp(10), 0, ui.dp(10), 0);
+        line.setLayoutParams(params);
+        return line;
     }
 
     /**
@@ -638,23 +658,19 @@ public final class PublicMapScreen {
      */
     private CharSequence legendText(boolean clipped) {
         SpannableStringBuilder text = new SpannableStringBuilder();
-        text.append("Leyenda");
+        text.append("Leyenda:");
         text.setSpan(new StyleSpan(Typeface.BOLD), 0, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        String[] labels = {"Bajo", "Moderado", "Alto"};
-        int[] colors = {Quality.LOW, Quality.MEDIUM, Quality.HIGH};
+        // Gris: hay mediciones cerca pero no bastan para dar un nivel. Sin color: sin datos
+        // (lo explican la ficha de la zona y el tour; aquí se deja en una línea para no cargar el panel).
+        String[] labels = {"Bajo", "Moderado", "Alto", "Pocos datos"};
+        int[] colors = {Quality.LOW, Quality.MEDIUM, Quality.HIGH, 0xff9aa3a0};
         for (int i = 0; i < labels.length; i++) {
-            text.append("   ");
+            text.append("  ");
             int start = text.length();
             text.append("●");
             text.setSpan(new ForegroundColorSpan(colors[i]), start, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            text.append(" ").append(labels[i]);
+            text.append(" ").append(labels[i].replace(' ', ' '));
         }
-        // Gris: hay mediciones cerca pero no bastan. Sin color: sin datos.
-        text.append("\n");
-        int grey = text.length();
-        text.append("●");
-        text.setSpan(new ForegroundColorSpan(0xff9aa3a0), grey, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        text.append(" Datos insuficientes · sin color: sin datos");
         // El tope de rendimiento se avisa: una zona recortada no debe confundirse con una zona sin datos.
         if (clipped) text.append("\nZonas incompletas: hay demasiadas mediciones para pintarlas todas.");
         return text;
@@ -812,7 +828,7 @@ public final class PublicMapScreen {
      * Descripción: Carga los datos requeridos por el componente..
      */
     private void load() {
-        dataStatus.setText("Actualizando… Puedes seguir consultando los datos disponibles.");
+        dataStatus.setText("Actualizando…");
         int generation = ++request;
         worker.execute(() -> {
             try {
@@ -822,7 +838,7 @@ public final class PublicMapScreen {
                     readings = result.rows;
                     dataResult = result;
                     dataStatus.setText((result.fromCache ? "Sin conexión · copia de " : "Actualizado ") + Quality.when(result.fetchedAt)
-                        + (result.truncated ? " · muestra parcial" : "") + ". Toca para actualizar.");
+                        + (result.truncated ? " · muestra parcial" : "") + " · Tocar para actualizar");
                     loaded = true;
                     GeoPoint pending = queried;
                     Map<String, List<Reading>> byKey = new LinkedHashMap<>();
@@ -847,7 +863,8 @@ public final class PublicMapScreen {
             } catch (Exception error) {
                 activity.runOnUiThread(() -> {
                     if (closed || generation != request) return;
-                    dataStatus.setText("No se pudo actualizar. Toca para reintentar. " + (dataResult == null ? "Sin copia local." : "Se conserva la consulta anterior."));
+                    dataStatus.setText("No se pudo actualizar · " + (dataResult == null ? "Sin copia local" : "Datos anteriores")
+                        + " · Tocar para reintentar");
                     zoneTitle.setText("Sin conexión");
                     zoneSubtitle.setText("No se pudieron cargar las mediciones: " + error.getMessage());
                 });
