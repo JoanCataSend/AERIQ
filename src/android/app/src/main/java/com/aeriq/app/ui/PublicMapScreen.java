@@ -263,14 +263,14 @@ public final class PublicMapScreen {
         floating.setPadding(ui.dp(12), 0, ui.dp(12), ui.dp(12));
         LinearLayout assistant = ui.row();
         assistant.setGravity(Gravity.CENTER);
-        assistant.setBackground(ui.shape(WHITE, 24, 0));
+        assistant.setBackground(ui.shape(GREEN, 24, 0));
         assistant.setElevation(ui.dp(3));
         assistant.setMinimumHeight(ui.dp(48));
         assistant.setPadding(ui.dp(16), ui.dp(8), ui.dp(18), ui.dp(8));
         ImageView chat = ui.image(R.drawable.ic_chat, 20, 20);
-        chat.setColorFilter(GREEN);
+        chat.setColorFilter(WHITE);
         assistant.addView(chat, new LinearLayout.LayoutParams(ui.dp(20), ui.dp(20)));
-        TextView assistantLabel = ui.text("Pregunta al asistente", 15, true, GREEN);
+        TextView assistantLabel = ui.text("Pregunta al asistente", 15, true, WHITE);
         assistantLabel.setPadding(ui.dp(10), 0, 0, 0);
         assistant.addView(assistantLabel);
         assistant.setOnClickListener(view -> activity.go(Screen.ASSISTANT));
@@ -456,7 +456,8 @@ public final class PublicMapScreen {
         // T53: aviso cuando la vista no tiene mediciones (o el periodo no tiene ninguna), con la acción para verlas.
         coverageHint = ui.text("", 14, true, WHITE);
         coverageHint.setGravity(Gravity.CENTER);
-        coverageHint.setBackground(ui.shape(DARK, 22, 0));
+        // Fondo oscuro al 80 % para que deje entrever el mapa; el texto blanco sigue bien contrastado.
+        coverageHint.setBackground(ui.shape((0xcc << 24) | (DARK & 0x00ffffff), 22, 0));
         coverageHint.setElevation(ui.dp(4));
         coverageHint.setPadding(ui.dp(18), ui.dp(11), ui.dp(18), ui.dp(11));
         coverageHint.setMinHeight(ui.dp(44));
@@ -488,8 +489,9 @@ public final class PublicMapScreen {
         bottomViewport.addView(bottom, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
         frame.addView(bottomViewport, new FrameLayout.LayoutParams(-1, -1));
         sheet.addOnLayoutChangeListener((view, l, t, r, b, ol, ot, or, ob) -> {
-            // Plegado enseña la rayita, la leyenda y la zona (la leyenda ya no flota sobre el mapa).
-            int offset = Math.max(0, sheetScroll.getHeight() - Math.min(grip.getBottom(), ui.dp(196)));
+            // Plegado solo enseña la rayita y la leyenda; los datos de la zona se ven al desplegarlo.
+            int visible = grip.getTop() + legend.getBottom();
+            int offset = Math.max(0, sheetScroll.getHeight() - visible);
             if (offset == hiddenOffset) return;
             hiddenOffset = offset;
             bottom.setTranslationY(expanded ? 0 : hiddenOffset);
