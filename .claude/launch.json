@@ -9,17 +9,6 @@
       ],
       "port": 8766,
       "url": "http://127.0.0.1:8766"
-    },
-    {
-      "name": "aeriq-local-copia",
-      "runtimeExecutable": "python",
-      "runtimeArgs": [
-        "-X",
-        "utf8",
-        "C:/Users/jcata/AppData/Local/Temp/claude/cd46334ef5efe0b2/99113268-b151-4ed6-a8ae-c7429e6df304/scratchpad/servir-copia.py"
-      ],
-      "port": 8771,
-      "url": "http://127.0.0.1:8771"
     }
   ]
 }
