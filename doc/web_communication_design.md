@@ -40,6 +40,6 @@ Las rutas eligen el contrato y método HTTP; `portal.php` delega autorización a
 - Las rutas solo deben encargarse de transporte, validación del protocolo y serialización; las reglas se delegan a servicios de negocio.
 - Los parámetros SQL se enlazan; no interpolar datos de usuario en consultas.
 - Los errores no deben exponer credenciales, tokens, rutas del servidor ni consultas SQL.
-- **Function/Method Headers:** cada función o método debe tener antes un comentario con su propósito y diseño lógico `entradas → función → salida`; conservar el bloque delimitado por líneas `--------------------` para contratos formales.
+- **Function/Method Headers:** cada función o método empieza con un comentario en caja con su firma lógica en la notación de la guía (línea `# effects:` si tiene efectos, forma multilínea con `+`/`-` y flecha interna para métodos) y, cuando aporta, una frase de descripción. Los grupos de funciones de un mismo tema se abren con un comentario `BLOQUE · …`. Formato y ejemplos en `doc/convenciones-codigo.md`.
 - **Code Readability:** nombres y flujo claros; evitar comentarios que repitan el código.
 - **Automated Testing:** generar pruebas unitarias/de integración para rutas críticas, autenticación, autorización, errores y contratos.

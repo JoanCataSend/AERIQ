@@ -1,6 +1,6 @@
 // Fichero: build.gradle.kts
 // Autor: Codigo Norte
-// Descripción: Archivo fuente de src/android.
+// Descripción: Configuración de compilación común del proyecto Android.
 // Fecha: 2026-09-25
 // Copyright (c) 2026 Codigo Norte
 // Top-level build file where you can add configuration options common to all sub-projects/modules.

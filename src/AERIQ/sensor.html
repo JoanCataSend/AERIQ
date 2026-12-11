@@ -1,0 +1,102 @@
+<!--
+ * Fichero: sensor.html
+ * Autor: Codigo Norte
+ * Descripción: Página del sensor: visor 3D, vista explosionada y especificaciones.
+ * Fecha: 2026-09-25
+ * Copyright (c) 2026 Codigo Norte
+-->
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<meta name="description" content="El sensor portátil de AERIQ mide ozono y temperatura: cabe en un llavero y envía sus lecturas a la app Android por Bluetooth.">
+<title>Sensor · AERIQ</title>
+<link rel="icon" href="assets/aeriq_mark.png">
+<link rel="stylesheet" href="aeriq.css">
+<link rel="preload" href="assets/aeriq_sensor_3d.glb?v=malla-corregida" as="fetch" crossorigin="anonymous">
+<link rel="modulepreload" href="model-viewer-3.5.0.min.js">
+<script type="module" src="model-viewer-3.5.0.min.js"></script>
+<script src="auth-client.js"></script>
+</head>
+<body data-page="sensor">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+</svg>
+<header class="site-header">
+  <div class="container header-inner">
+    <a href="index.html" class="brand" aria-label="AERIQ, inicio"><img src="assets/aeriq_logo.png" alt="AERIQ" width="926" height="288"></a>
+    <nav class="main-nav" id="primary-navigation" aria-label="Principal"><a href="mapa.html">Mapa</a><a href="sensor.html">El sensor</a><a href="nosotros.html">Nosotros</a><a class="nav-cta" href="solicitar.html">Contáctanos</a></nav>
+    <div class="header-actions">
+      <a href="login.html" class="link-login" id="account-link">Iniciar sesión</a>
+      <a href="solicitar.html" class="btn btn-primary btn-sm">Contáctanos</a>
+    </div>
+    <button class="mobile-toggle" type="button" data-menu-toggle aria-controls="primary-navigation" aria-expanded="false" aria-label="Abrir menú"><svg aria-hidden="true"><use href="#i-menu"/></svg></button>
+  </div>
+</header>
+<main>
+  <section class="section" style="padding:clamp(32px,4vw,56px) 0 clamp(8px,1.5vw,16px)">
+    <div class="container product-hero">
+      <h1>Sensor</h1>
+      <p class="tagline">El sensor de ozono y temperatura de AERIQ. Cabe en un llavero y mide allá donde vas.</p>
+      <div class="product-stage product-stage-3d">
+        <div class="sensor-3d-shell">
+                    <model-viewer class="sensor-model-viewer" loading="eager" reveal="auto" src="assets/aeriq_sensor_3d.glb?v=malla-corregida" alt="Modelo 3D del sensor que se puede girar en todas las direcciones" camera-controls disable-zoom disable-pan camera-orbit="24deg 86deg 150%" min-camera-orbit="-Infinity 0deg 150%" max-camera-orbit="Infinity 180deg 150%" interaction-prompt="none" touch-action="none" environment-image="assets/estudio-aeriq.hdr" tone-mapping="neutral" exposure="1.15" shadow-intensity="0"></model-viewer>          <span class="mv-loading" role="status">Cargando modelo 3D…</span>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="section" style="padding-top:0">
+    <div class="container">
+      <div class="offer">
+        <h2>Kits para organizaciones.</h2>
+        <p>Cuéntanos qué quieres medir y Código Norte te propone cuántos sensores necesitas y el presupuesto.</p>
+        <div class="purchase-actions">
+          <a class="btn btn-primary" href="solicitar.html?interes=kits">Solicitar presupuesto</a>
+        </div>
+        <p class="fine">Te recomendamos cuántos sensores necesitas según tu campaña. Cada sensor se asigna a un trabajador y a una campaña, y necesita un teléfono Android compatible.</p>
+      </div>
+    </div>
+  </section>
+  <section class="section dark" aria-labelledby="specs-title">
+    <div class="container">
+      <h2 id="specs-title" class="display-2 center">Especificaciones.</h2>
+      <p class="sub center">Componentes, conexión y capacidad de medida del sensor.</p>
+      <dl class="tech-specs">
+        <div><dt>Mide</dt><dd>Ozono (O₃) en partes por mil millones (ppb) y temperatura en °C</dd></div>
+        <div><dt>Sensor</dt><dd>SPEC Sensors ULPSM-O3, electroquímico y de muy bajo consumo</dd></div>
+        <div><dt>Placa</dt><dd>SparkFun Pro nRF52840 Mini</dd></div>
+        <div><dt>Conexión</dt><dd>Bluetooth Low Energy con la app Android (iOS sin confirmar)</dd></div>
+        <div><dt>Batería</dt><dd>LiPo 3,7 V · 500 mAh, recargable por USB-C</dd></div>
+      </dl>
+    </div>
+  </section>
+  <section class="section" aria-labelledby="antes-title">
+    <div class="container">
+      <h2 id="antes-title" class="display-2 center">Antes de pedirlo.</h2>
+      <div class="three-col">
+        <div><h3>Qué es.</h3><p>Un nodo portátil que registra el ozono y la temperatura del aire. Se comunica por Bluetooth con un teléfono Android, que añade la hora y, si lo autorizas, la ubicación antes de enviar la lectura.</p></div>
+        <div><h3>Qué incluye.</h3><p>Los sensores montados con su carcasa y batería recargable, y una cuenta de la app para cada persona del equipo, con acceso al panel web. El contenido definitivo del kit se confirmará antes del lanzamiento.</p></div>
+        <div><h3>Qué falta por validar.</h3><p>La carcasa, la autonomía y la precisión siguen en validación. Sus mediciones complementan a las oficiales y no sirven como diagnóstico de exposición personal.</p></div>
+      </div>
+      <div class="hero-actions center" style="margin-top:48px"><a class="btn btn-primary" href="solicitar.html">Solicitar presupuesto</a></div>
+    </div>
+  </section>
+</main>
+<footer class="footer">
+  <div class="container">
+    <div class="footer-top">
+      <a href="index.html" class="footer-brand"><img src="assets/codigo-norte-logo.svg?v=2" alt="Código Norte" width="220" height="41"><span>Medir para comprender.</span></a>
+      <nav aria-label="Pie de página"><a href="mapa.html">Mapa</a><a href="sensor.html">El sensor</a><a href="nosotros.html">Nosotros</a><a href="solicitar.html">Solicitar presupuesto</a></nav>
+    </div>
+    <div class="footer-bottom"><span>© 2026 AERIQ · Código Norte</span></div>
+  </div>
+</footer>
+<div class="toast" role="status" aria-live="polite" id="toast"></div>
+<script src="app.js" defer></script>
+</body>
+</html>

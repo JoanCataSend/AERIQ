@@ -2,7 +2,7 @@ package com.aeriq.app.data;
 /*
  * Fichero: PasswordRules.java
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/android/app/src/main/java/com/aeriq/app/data.
+ * Descripción: Reglas de seguridad de las contraseñas (mismas que en el servidor).
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -20,16 +20,27 @@ public final class PasswordRules {
         DIGIT = "un número", SYMBOL = "un símbolo (por ejemplo ! ? # @ . -)";
     public static final List<String> ALL = Collections.unmodifiableList(java.util.Arrays.asList(LENGTH, UPPER, LOWER, DIGIT, SYMBOL));
 
-    /**
-     * Diseño lógico: PasswordRules()
-     * Descripción: Evita crear instancias de esta clase, que solo contiene funciones de validación estáticas.
-     */
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         PasswordRules() -->
+    //
+    // Evita crear instancias de esta clase, que solo contiene funciones de validación estáticas.
+    //
+    // ----------------------------------------------------------------
     private PasswordRules() {}
 
-    /**
-     * Diseño lógico: password: Text --> missing() --> Text
-     * Descripción: Devuelve los requisitos de seguridad que aún no cumple la contraseña.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + password: Text
+    //     -->
+    //         missing() --x
+    //     <--
+    // [ Text ]
+    //
+    // Devuelve los requisitos de seguridad que aún no cumple la contraseña.
+    //
+    // ----------------------------------------------------------------
     public static List<String> missing(String password) {
         String value = password == null ? "" : password;
         boolean upper = false, lower = false, digit = false, symbol = false;
@@ -51,10 +62,17 @@ public final class PasswordRules {
         return out;
     }
 
-    /**
-     * Diseño lógico: password: Text --> problem() --> Text
-     * Descripción: Devuelve un mensaje con los requisitos de contraseña que faltan.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + password: Text
+    //     -->
+    //         problem() --x
+    //     <--
+    // Text
+    //
+    // Devuelve un mensaje con los requisitos de contraseña que faltan.
+    //
+    // ----------------------------------------------------------------
     public static String problem(String password) {
         List<String> missing = missing(password);
         if (missing.isEmpty()) return "";

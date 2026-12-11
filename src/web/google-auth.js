@@ -1,7 +1,7 @@
 /*
  * Fichero: google-auth.js
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/web.
+ * Descripción: Acceso con Google en la web (Firebase) y envío del token al servidor.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -13,10 +13,12 @@ const googleButton = document.getElementById('google-signin');
 let firebaseConfigPromise = null;
 let firebaseSdkPromise = null;
 
-/**
- * Diseño lógico: message: Text --> googleToast() --> Text
- * Descripción: Describe la operación realizada y su resultado.
- */
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// message: Text --> googleToast() --> Datos
+//
+// ----------------------------------------------------------------
 function googleToast(message) {
   if (typeof toast === 'function') return toast(message, 'error');
   const notice = document.getElementById('toast');
@@ -29,10 +31,12 @@ function googleToast(message) {
   }
 }
 
-/**
- * Diseño lógico: user: Text --> googleDestination() --> Text
- * Descripción: Procesa google destination y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: accede a la red
+// user: Usuario --> googleDestination() --> Text
+//
+// ----------------------------------------------------------------
 function googleDestination(user) {
   if (typeof window.authDestination === 'function') return window.authDestination(user);
   if (!user) return 'login.html';
@@ -40,10 +44,11 @@ function googleDestination(user) {
   return AeriqAuth.home(user);
 }
 
-/**
- * Diseño lógico: error: Text --> googleErrorMessage() --> Text
- * Descripción: Procesa google error message y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// error: Datos --> googleErrorMessage() --> Text | B
+//
+// ----------------------------------------------------------------
 function googleErrorMessage(error) {
   const code = String(error?.code || '');
   if (code === 'auth/unauthorized-domain') {
@@ -67,10 +72,12 @@ function googleErrorMessage(error) {
   return error instanceof Error ? error.message : 'No se ha podido iniciar sesión con Google.';
 }
 
-/**
- * Diseño lógico: loadFirebaseConfig() --> Text
- * Descripción: Procesa load firebase config y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: accede a la red
+// loadFirebaseConfig() --> Datos | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 async function loadFirebaseConfig() {
   if (!firebaseConfigPromise) {
     firebaseConfigPromise = fetch('auth.php?action=firebase-config', {
@@ -92,10 +99,11 @@ async function loadFirebaseConfig() {
   return firebaseConfigPromise;
 }
 
-/**
- * Diseño lógico: loadFirebaseSdk() --> Text
- * Descripción: Procesa load firebase sdk y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// loadFirebaseSdk() --> Datos
+//
+// ----------------------------------------------------------------
 async function loadFirebaseSdk() {
   if (!firebaseSdkPromise) {
     firebaseSdkPromise = Promise.all([
@@ -109,10 +117,12 @@ async function loadFirebaseSdk() {
   return firebaseSdkPromise;
 }
 
-/**
- * Diseño lógico: signInWithGoogle() --> Text
- * Descripción: Procesa sign in with google y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: accede a la red
+// signInWithGoogle() --> Datos | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 async function signInWithGoogle() {
   const config = await loadFirebaseConfig();
   if (!config.configured) {

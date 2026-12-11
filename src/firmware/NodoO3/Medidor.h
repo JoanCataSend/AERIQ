@@ -1,7 +1,7 @@
 /*
  * Fichero: Medidor.h
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/firmware/NodoO3.
+ * Descripción: Muestreo y promediado de las lecturas de ozono y temperatura.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -21,23 +21,34 @@ class Medidor {
   bool activo = false, descartar = true, saturado = false, ultimoSaturado = false;
   Calibracion calibracion;
  public:
-  /**
-   * Diseño lógico: canalAdc: N --> voltaje() --> R
-   * Descripción: Describe la operación realizada y su resultado.
-   */
+  // ----------------------------------------------------------------
+  //
+  // + canalAdc: N
+  //     -->
+  //         voltaje() <--
+  //     <--
+  // R
+  //
+  // ----------------------------------------------------------------
   float voltaje(uint8_t canalAdc) const {
     return canalAdc < 3 ? ultimoCiclo[canalAdc] : 0.f;
   }
-  /**
-   * Diseño lógico: saturadoUltimoCiclo() --> B
-   * Descripción: Procesa saturado ultimo ciclo y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // +
+  //         saturadoUltimoCiclo() <--
+  //     <--
+  // B
+  //
+  // ----------------------------------------------------------------
   bool saturadoUltimoCiclo() const { return ultimoSaturado; }
   Calibracion &calibrado() { return calibracion; }
-  /**
-   * Diseño lógico: begin()
-   * Descripción: Inicializa el componente y los recursos que necesita..
-   */
+  // ----------------------------------------------------------------
+  //
+  // +
+  //         begin() -->
+  //
+  // ----------------------------------------------------------------
   void begin() {
     for (uint8_t pin : pines) pinMode(pin, INPUT);
     analogReference(AR_DEFAULT); // 0.6 V interna x ganancia inversa 6 = 3.6 V
@@ -46,18 +57,27 @@ class Medidor {
     analogOversampling(16);
     analogCalibrateOffset();
   }
-  /**
-   * Diseño lógico: iniciar()
-   * Descripción: Procesa iniciar y devuelve el resultado correspondiente..
-   */
+  // ----------------------------------------------------------------
+  //
+  // +
+  //         iniciar() -->
+  //
+  // ----------------------------------------------------------------
   void iniciar() {
     canal = muestras = 0; suma = 0;
     activo = descartar = true; saturado = false;
   }
-  /**
-   * Diseño lógico: resultado: Text --> actualizar() --> B
-   * Descripción: Actualiza las medidas de batería cuando corresponde y conserva el último estado válido.
-   */
+  // ----------------------------------------------------------------
+  //
+  // + resultado: Text
+  //     -->
+  //         actualizar() -->
+  //     <--
+  // B
+  //
+  // Actualiza las medidas de batería cuando corresponde y conserva el último estado válido.
+  //
+  // ----------------------------------------------------------------
   bool actualizar(Medida &resultado) {
     if (!activo) return false;
     if (descartar) {

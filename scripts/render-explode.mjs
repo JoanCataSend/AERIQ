@@ -65,6 +65,12 @@ if(arg('--el',null)!==null)VIEW.elevation=Number(arg('--el'));
 if(args.includes('--fast'))VIEW.canvas=VIEW.canvas.map(v=>v/2); // solo para ajustar: sin supersampling
 if(!fs.existsSync(THREE)||!fs.existsSync(BVH))fail('Faltan herramientas: npm install --prefix .local-backups/test-tools three three-mesh-bvh --no-audit --no-fund');
 if(!CHROME)fail('No se encuentra Chrome; indica su ruta en la variable CHROME.');
+// ----------------------------------------------------------------
+//
+// # effects: escribe en la consola
+// msg: Text --> fail()
+//
+// ----------------------------------------------------------------
 function fail(msg){console.error(msg);process.exit(1);}
 
 /* Página de render: three.js por import map, sin nada que instalar en la web. */
@@ -83,6 +89,12 @@ renderer.setPixelRatio(1);renderer.setSize(V.canvas[0],V.canvas[1],false);render
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;
 renderer.toneMapping=THREE.NeutralToneMapping;renderer.toneMappingExposure=V.exposure;renderer.outputColorSpace=THREE.SRGBColorSpace;
 const scene=new THREE.Scene();
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// studio() --> Datos
+//
+// ----------------------------------------------------------------
 // Estudio fotográfico como entorno (lo que reflejan las superficies): fondo negro, un softbox grande con degradado y
 // tiras estrechas muy brillantes. Con el plástico satinado, el softbox da el degradado de las caras planas y las tiras
 // dibujan los filos de luz finos en cantos y redondeos, como en una foto de producto.
@@ -93,6 +105,12 @@ function studio(){
     for(let i=0;i<p.count;i++){const y=p.getY(i)/20;const v=y>0?S.horizon*Math.pow(1-y,6):S.floorLow+(S.horizon-S.floorLow)*Math.pow(1+y,3);c.push(v,v,v);}
     g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));
     env.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide}))); }
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // w: R, h: R, dir: Datos, top: Datos, bottom: Datos, fade: Datos --> panel()
+  //
+  // ----------------------------------------------------------------
   // Panel con degradado vertical (más luz arriba que abajo); con fade, también se apaga suavemente hacia los lados,
   // para que no haya un filo duro que las normales con ruido del CAD conviertan en motas.
   const panel=(w,h,dir,top,bottom,fade=0)=>{
@@ -134,9 +152,20 @@ const BUMP=['#include <normal_fragment_maps>',
   '{ float hh=grain(vObjPos)*'+V.grain.bump.toFixed(8)+';vec3 dpdx=dFdx(-vViewPosition),dpdy=dFdy(-vViewPosition);',
   '  vec3 r1=cross(dpdy,normal),r2=cross(normal,dpdx);float det=dot(dpdx,r1);',
   '  vec3 g=sign(det)*(dFdx(hh)*r1+dFdy(hh)*r2);normal=normalize(abs(det)*normal-g); }'].join(NL);
+// ----------------------------------------------------------------
+//
+// z: Datos --> AO() --> [ Datos ]
+//
+// ----------------------------------------------------------------
 const AO=z=>['#include <aomap_fragment>',
   '{ float ao=pow(clamp(vAO,0.,1.),'+V.ao.power.toFixed(2)+')*mix('+V.ao.base.toFixed(2)+',1.,smoothstep('+z[0].toFixed(5)+','+z[1].toFixed(5)+',vObjPos.z));',
   '  reflectedLight.indirectDiffuse*=ao;reflectedLight.indirectSpecular*=mix(1.,ao,.85);reflectedLight.directDiffuse*=mix(1.,ao,.35); }'].join(NL);
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// mesh: Datos --> bakeAO() --> Datos
+//
+// ----------------------------------------------------------------
 // (base: luz que queda al pie de cada pieza; sube hasta 1 a tres cuartos de su altura, como la luz cenital de las fotos)
 // Oclusión ambiental por vértice: rayos en el hemisferio de la normal contra la propia pieza (BVH). Cuanto más cerca
 // choca un rayo, más oscurece. Muestras estratificadas con un giro distinto por vértice para que no haya bandas.
@@ -170,6 +199,11 @@ function bakeAO(mesh){
   g.setAttribute('aoV',new THREE.BufferAttribute(ao,1));
   return cache.size;
 }
+// ----------------------------------------------------------------
+//
+// mesh: Datos --> plastic()
+//
+// ----------------------------------------------------------------
 function plastic(mesh){
   window.__baked=(window.__baked||0)+bakeAO(mesh);
   mesh.geometry.computeBoundingBox();const bb=mesh.geometry.boundingBox,zr=[bb.min.z,bb.min.z+(bb.max.z-bb.min.z)*.75]; // degradado hacia la base
@@ -208,12 +242,22 @@ cam.position.set(center.x+dist*Math.cos(el)*Math.sin(az),center.y+dist*Math.sin(
 cam.lookAt(center);
 // Caja de los píxeles visibles (alfa > 8) del último render.
 const gl=renderer.getContext();
+// ----------------------------------------------------------------
+//
+// bbox() --> Datos
+//
+// ----------------------------------------------------------------
 function bbox(){
   const [w,h]=V.canvas,px=new Uint8Array(w*h*4);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,px);
   let l=w,t=h,r=-1,b=-1;
   for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(px[(y*w+x)*4+3]>8){const yy=h-1-y;if(x<l)l=x;if(x>r)r=x;if(yy<t)t=yy;if(yy>b)b=yy;}
   return r<0?null:{x:l,y:t,w:r-l+1,h:b-t+1};
 }
+// ----------------------------------------------------------------
+//
+// name: Text --> pass()
+//
+// ----------------------------------------------------------------
 function pass(name){
   // «tapa-montada»: la carcasa solo escribe profundidad (invisible), así se ocultan las pestañas que quedan dentro.
   const occlude=name==='tapa-montada';
@@ -229,6 +273,12 @@ pass('cerrado');let bb=bbox();
 cam.zoom=Math.min(V.fill*V.canvas[0]/bb.w,V.fill*V.canvas[1]/bb.h);
 cam.setViewOffset(V.canvas[0],V.canvas[1],(bb.x+bb.w/2-V.canvas[0]/2)*cam.zoom,(bb.y+bb.h/2-V.canvas[1]/2)*cam.zoom,V.canvas[0],V.canvas[1]);
 cam.updateProjectionMatrix();
+// ----------------------------------------------------------------
+//
+// # effects: redibuja el mapa
+// b: Datos, width: R --> crop() --> Datos
+//
+// ----------------------------------------------------------------
 async function crop(b,width){
   const src=await createImageBitmap(canvas,b.x,b.y,b.w,b.h,{resizeWidth:width,resizeHeight:Math.round(b.h*width/b.w),resizeQuality:'high'});
   const c=new OffscreenCanvas(src.width,src.height);c.getContext('2d').drawImage(src,0,0);
@@ -273,11 +323,21 @@ let id=0;const pend=new Map();
 browser.onmessage=e=>{const m=JSON.parse(e.data);if(m.id&&pend.has(m.id)){pend.get(m.id)(m);pend.delete(m.id);}
   if(m.method==='Runtime.consoleAPICalled')console.log('[página]',m.params.args.map(a=>a.value??a.description).join(' '));
   if(m.method==='Runtime.exceptionThrown')console.error('Error en la página:',m.params.exceptionDetails.exception?.description);};
+// ----------------------------------------------------------------
+//
+// method: Datos, params: Opciones, session_id: N --> send() --> Datos
+//
+// ----------------------------------------------------------------
 const send=(method,params={},sessionId)=>new Promise(r=>{const i=++id;pend.set(i,r);browser.send(JSON.stringify({id:i,method,params,sessionId}));});
 const {result:{targetId}}=await send('Target.createTarget',{url:'about:blank'});
 const {result:{sessionId}}=await send('Target.attachToTarget',{targetId,flatten:true});
 await send('Runtime.enable',{},sessionId);
 await send('Page.navigate',{url:`http://127.0.0.1:${port}/`},sessionId);
+// ----------------------------------------------------------------
+//
+// x: R --> ev() --> Datos | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 const ev=async x=>{const r=await send('Runtime.evaluate',{expression:x,awaitPromise:true,returnByValue:true},sessionId);if(r.result?.exceptionDetails)throw new Error(r.result.exceptionDetails.exception?.description||'error');return r.result?.result?.value;};
 for(let i=0;!(await ev('window.ready===true'));i++){if(i>120)fail('La página de render no terminó de cargar.');await new Promise(r=>setTimeout(r,250));}
 

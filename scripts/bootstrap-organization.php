@@ -2,7 +2,7 @@
 /*
  * Fichero: bootstrap-organization.php
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de scripts.
+ * Descripción: Herramienta de consola: crea una organización y da la función indicada a una cuenta ya verificada.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */

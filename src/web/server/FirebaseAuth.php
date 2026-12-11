@@ -2,7 +2,7 @@
 /*
  * Fichero: FirebaseAuth.php
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/web/server.
+ * Descripción: Verifica los ID tokens de Google con los certificados públicos y vincula cuentas existentes.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -25,10 +25,12 @@ if (isset($_SERVER['SCRIPT_FILENAME']) && realpath((string)$_SERVER['SCRIPT_FILE
  * por ese UID estable.
  */
 
-/**
- * Diseño lógico: firebase_config() --> Text
- * Descripción: Describe la operación realizada y su resultado.
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// firebase_config() --> Datos
+//
+// ----------------------------------------------------------------
 function firebase_config(): array {
     static $config = null;
     if (is_array($config)) return $config;
@@ -64,18 +66,20 @@ function firebase_config(): array {
     return $config;
 }
 
-/**
- * Diseño lógico: value: Text --> firebase_placeholder() --> B
- * Descripción: Procesa firebase placeholder y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// value: Text --> firebase_placeholder() --> B
+//
+// ----------------------------------------------------------------
 function firebase_placeholder(string $value): bool {
     return $value === '' || str_starts_with($value, 'PEGA_AQUI');
 }
 
-/**
- * Diseño lógico: firebase_public_config() --> Text
- * Descripción: Procesa firebase public config y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// firebase_public_config() --> Datos
+//
+// ----------------------------------------------------------------
 function firebase_public_config(): array {
     $c = firebase_config();
     return [
@@ -88,19 +92,21 @@ function firebase_public_config(): array {
     ];
 }
 
-/**
- * Diseño lógico: firebase_web_configured() --> B
- * Descripción: Procesa firebase web configured y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// firebase_web_configured() --> B
+//
+// ----------------------------------------------------------------
 function firebase_web_configured(): bool {
     $c = firebase_public_config();
     return $c['projectId'] !== '' && $c['authDomain'] !== '' && $c['apiKey'] !== '' && $c['appId'] !== '';
 }
 
-/**
- * Diseño lógico: firebase_project_id() --> Text
- * Descripción: Procesa firebase project id y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// firebase_project_id() --> Text | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function firebase_project_id(): string {
     $project = (string)firebase_config()['project_id'];
     if (!preg_match('/^[a-z0-9][a-z0-9-]{2,62}$/D', $project)) {
@@ -109,10 +115,11 @@ function firebase_project_id(): string {
     return $project;
 }
 
-/**
- * Diseño lógico: value: Text --> firebase_b64url() --> Text
- * Descripción: Procesa firebase b64url y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// value: Text --> firebase_b64url() --> Text | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function firebase_b64url(string $value): string {
     $value = strtr($value, '-_', '+/');
     $padding = strlen($value) % 4;
@@ -122,10 +129,12 @@ function firebase_b64url(string $value): string {
     return $decoded;
 }
 
-/**
- * Diseño lógico: url: Text --> firebase_http_get() --> Text
- * Descripción: Procesa firebase http get y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: accede a la red
+// url: Text --> firebase_http_get() --> Text | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function firebase_http_get(string $url): string {
     $context = stream_context_create([
         'http' => [
@@ -162,10 +171,12 @@ function firebase_http_get(string $url): string {
     throw new AeriqError('No se ha podido comprobar la sesión con Google. Inténtalo de nuevo.','unavailable');
 }
 
-/**
- * Diseño lógico: refresh: B --> firebase_certificates() --> Text
- * Descripción: Procesa firebase certificates y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: escribe archivos
+// refresh: B --> firebase_certificates() --> Datos | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function firebase_certificates(bool $refresh = false): array {
     $project = firebase_project_id();
     $cache = __DIR__ . '/.firebase-certs-' . substr(hash('sha256', $project), 0, 16) . '.json';
@@ -194,10 +205,11 @@ function firebase_certificates(bool $refresh = false): array {
  * Verifica localmente el ID token de Firebase con la clave pública de Google.
  * Comprueba firma RS256, emisor, proyecto, caducidad y que el proveedor sea Google.
  */
-/**
- * Diseño lógico: token: Text --> firebase_verify_id_token() --> Text
- * Descripción: Procesa firebase verify id token y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// token: Text --> firebase_verify_id_token() --> Datos | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function firebase_verify_id_token(string $token): array {
     if ($token === '' || strlen($token) > 12000) {
         throw new AeriqError('No se ha recibido un token de Google válido.','unauthenticated');
@@ -234,10 +246,11 @@ function firebase_verify_id_token(string $token): array {
  * Valida las claims de un token ya firmado. Se separa de la verificación de
  * firma para poder probar caducidad, emisor, audiencia y proveedor sin red.
  */
-/**
- * Diseño lógico: payload: Text, now: Z --> firebase_validate_payload() --> Text
- * Descripción: Procesa firebase validate payload y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// payload: Datos, now: Z --> firebase_validate_payload() --> Datos | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function firebase_validate_payload(array $payload, int $now = 0): array {
     $project = firebase_project_id();
     if ($now <= 0) $now = time();
@@ -283,10 +296,11 @@ function firebase_validate_payload(array $payload, int $now = 0): array {
  * Une la identidad de Google con la cuenta que ya creó el admin.
  * No registra correos nuevos: sin invitación previa se rechaza el acceso.
  */
-/**
- * Diseño lógico: claims: Text --> firebase_link_account() --> Text
- * Descripción: Procesa firebase link account y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// claims: [ Datos ] --> firebase_link_account() --> Datos | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function firebase_link_account(array $claims): array {
     $email = auth_email($claims['email'] ?? '');
     $uid = (string)($claims['uid'] ?? '');
@@ -364,10 +378,11 @@ function firebase_link_account(array $claims): array {
  * pueda reutilizar durante la hora de validez del token. La clave es un hash
  * SHA-256; el token original nunca se guarda en la base de datos.
  */
-/**
- * Diseño lógico: token: Text, expires: Z --> firebase_replay_claim() --> Text
- * Descripción: Procesa firebase replay claim y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// token: Text, expires: Z --> firebase_replay_claim() --> Text | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function firebase_replay_claim(string $token, int $expires): string {
     $key = hash('sha256', 'google-id-token|' . $token);
     $expiresAt = gmdate('Y-m-d H:i:s', max(time() + 60, $expires));
@@ -382,10 +397,11 @@ function firebase_replay_claim(string $token, int $expires): string {
     return $key;
 }
 
-/**
- * Diseño lógico: key: Text --> firebase_replay_release()
- * Descripción: Procesa firebase replay release y devuelve el resultado correspondiente..
- */
+// ----------------------------------------------------------------
+//
+// key: Text --> firebase_replay_release()
+//
+// ----------------------------------------------------------------
 function firebase_replay_release(string $key): void {
     if ($key === '') return;
     aeriq_auth_release_provider_token($key);

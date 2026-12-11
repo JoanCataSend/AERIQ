@@ -33,10 +33,18 @@ public final class AssistantScreen {
     private final ScrollView scroll;
     private final Button send;
 
-    /**
-     * Diseño lógico: activity: MainActivity, ui: Views, stage: FrameLayout, chat: AssistantChat, token: Text --> AssistantScreen()
-     * Descripción: Monta la conversación, con el campo de texto siempre abajo.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // + activity: MainActivity, ui: Views, stage: Vista, chat: AssistantChat
+    //     -->
+    //         AssistantScreen() -->
+    //     <--
+    // Text
+    //
+    // Monta la conversación, con el campo de texto siempre abajo.
+    //
+    // ----------------------------------------------------------------
     public AssistantScreen(MainActivity activity, Views ui, FrameLayout stage, AssistantChat chat, Supplier<String> token) {
         this.activity = activity;
         this.ui = ui;
@@ -94,10 +102,15 @@ public final class AssistantScreen {
         show();
     }
 
-    /**
-     * Diseño lógico: show()
-     * Descripción: Pinta la conversación, la espera y el error con «Reintentar».
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // -
+    //         show() -->
+    //
+    // Pinta la conversación, la espera y el error con «Reintentar».
+    //
+    // ----------------------------------------------------------------
     private void show() {
         list.removeAllViews();
         send.setEnabled(!chat.busy);
@@ -114,10 +127,15 @@ public final class AssistantScreen {
         toEnd();
     }
 
-    /**
-     * Diseño lógico: intro()
-     * Descripción: Saludo con preguntas de ejemplo, mientras no hay mensajes.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // -
+    //         intro() -->
+    //
+    // Saludo con preguntas de ejemplo, mientras no hay mensajes.
+    //
+    // ----------------------------------------------------------------
     private void intro() {
         TextView title = ui.text("¿Qué aire quieres consultar?", 26, true, INK);
         ui.heading(title);
@@ -139,10 +157,18 @@ public final class AssistantScreen {
         }
     }
 
-    /**
-     * Diseño lógico: value: Text, mine: B, background: Z, color: Z --> bubble() --> TextView
-     * Descripción: Añade un mensaje: los de la persona a la derecha y los del asistente a la izquierda.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - value: Text, mine: B, background: Z, color: Z
+    //     -->
+    //         bubble() -->
+    //     <--
+    // Vista
+    //
+    // Añade un mensaje: los de la persona a la derecha y los del asistente a la izquierda.
+    //
+    // ----------------------------------------------------------------
     private TextView bubble(String value, boolean mine, int background, int color) {
         TextView text = ui.text(value, 16, false, color);
         text.setBackground(ui.shape(background, 22, 0));
@@ -154,10 +180,14 @@ public final class AssistantScreen {
         return text;
     }
 
-    /**
-     * Diseño lógico: toEnd()
-     * Descripción: Baja hasta el último mensaje.
-     */
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         toEnd() <--
+    //
+    // Baja hasta el último mensaje.
+    //
+    // ----------------------------------------------------------------
     private void toEnd() {
         if (!chat.messages.isEmpty()) scroll.post(() -> scroll.scrollTo(0, list.getHeight()));
     }

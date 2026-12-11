@@ -6,6 +6,14 @@ import static com.aeriq.app.ui.Views.*;
 
 /** Factual data-flow information, available before authentication. */
 public final class PrivacyScreen {
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa el Bluetooth
+    // + activity: MainActivity, ui: Views, body: Vista
+    //     -->
+    //         show() --x
+    //
+    // ----------------------------------------------------------------
     public static void show(MainActivity activity, Views ui, LinearLayout body) {
         section(ui, body, "Tus datos y tu control",
             "Puedes consultar el mapa público sin cuenta y sin dar acceso a Bluetooth ni ubicación.");
@@ -35,6 +43,13 @@ public final class PrivacyScreen {
         }
         ui.note(body, "Los archivos que exportas se guardan en el destino que eliges. Su protección y eliminación se gestionan desde ese destino.");
     }
+    // ----------------------------------------------------------------
+    //
+    // - ui: Views, parent: Vista, title: Text, text: Text
+    //     -->
+    //         section() --x
+    //
+    // ----------------------------------------------------------------
     private static void section(Views ui, LinearLayout parent, String title, String text) {
         LinearLayout card = ui.card(parent);
         android.widget.TextView heading = ui.text(title, 19, true, INK); ui.heading(heading); ui.add(card, heading);

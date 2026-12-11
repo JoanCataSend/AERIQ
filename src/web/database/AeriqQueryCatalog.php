@@ -2,7 +2,7 @@
 /*
  * Fichero: AeriqQueryCatalog.php
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/web/database.
+ * Descripción: Catálogo de consultas SQL del dominio, separadas de la lógica.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -69,6 +69,12 @@ final class AeriqQueryCatalog {
     public const Q_AERIQ_WORKER_STATUS_2 = 'UPDATE usuarios SET activo=0,debe_cambiar_clave=0,invitacion_expira_en=NULL WHERE id=?';
     public const Q_AERIQ_WORKER_STATUS_3 = 'DELETE FROM sesiones_moviles WHERE usuario_id=?';
     public const Q_AERIQ_WORKER_STATUS_4 = 'UPDATE asignaciones SET finalizada_en=UTC_TIMESTAMP(3) WHERE trabajador_id=? AND finalizada_en IS NULL';
+    // Borrar una cuenta: si ya tiene asignaciones o avisos, se anonimiza para que sus lecturas y mensajes sigan siendo válidos.
+    public const Q_AERIQ_WORKER_DELETE_1 = 'SELECT (SELECT COUNT(*) FROM asignaciones WHERE trabajador_id=?)+(SELECT COUNT(*) FROM avisos WHERE creado_por=? OR destinatario_id=?)+(SELECT COUNT(*) FROM aviso_mensajes WHERE autor_id=?) AS historial';
+    public const Q_AERIQ_WORKER_DELETE_2 = 'DELETE FROM usuarios WHERE id=?';
+    public const Q_AERIQ_WORKER_DELETE_3 = "UPDATE usuarios SET rol_id=(SELECT id FROM roles WHERE codigo='visitante'),campana_id=NULL,nombre='Cuenta',apellidos='eliminada',email=CONCAT('eliminada-',id,'@cuentas.aeriq.invalid'),telefono='',password_hash='!',activo=0,debe_cambiar_clave=0,invitacion_expira_en=NULL WHERE id=?";
+    public const Q_AERIQ_WORKER_DELETE_4 = 'DELETE FROM identidades_externas WHERE usuario_id=?';
+    public const Q_AERIQ_WORKER_DELETE_5 = 'DELETE FROM codigos_email WHERE usuario_id=?';
     public const Q_AERIQ_CAMPAIGN_SAVE_1 = 'UPDATE campanas SET nombre=?,zona_id=?,inicio=?,fin=?,activa=1 WHERE id=? AND organizacion_id=?';
     public const Q_AERIQ_CAMPAIGN_SAVE_2 = 'INSERT INTO campanas(nombre,zona_id,inicio,fin,activa,publicar,radio_m,organizacion_id) VALUES(?,?,?,?,1,0,30,?)';
     public const Q_AERIQ_MY_CAMPAIGN_1 = 'SELECT c.id,c.nombre,z.nombre AS zona,c.inicio,c.fin,c.activa,c.publicar,c.radio_m,';
@@ -94,6 +100,13 @@ final class AeriqQueryCatalog {
     public const Q_AERIQ_DEVICE_SAVE_9 = 'UPDATE asignaciones SET finalizada_en=UTC_TIMESTAMP(3) WHERE dispositivo_id=? AND finalizada_en IS NULL';
     public const Q_AERIQ_DEVICE_SAVE_10 = 'UPDATE asignaciones SET finalizada_en=UTC_TIMESTAMP(3) WHERE trabajador_id=? AND finalizada_en IS NULL';
     public const Q_AERIQ_DEVICE_SAVE_11 = 'INSERT INTO asignaciones(organizacion_id,dispositivo_id,trabajador_id,campana_id) VALUES(?,?,?,?)';
+    // Borrar un sensor: con mediciones reales solo se da de baja; sin ellas se borra con sus lecturas simuladas.
+    public const Q_AERIQ_DEVICE_DELETE_1 = 'SELECT COALESCE(SUM(m.simulado=0),0) AS reales,COUNT(m.id) AS total FROM asignaciones a LEFT JOIN mediciones m ON m.asignacion_id=a.id WHERE a.dispositivo_id=?';
+    public const Q_AERIQ_DEVICE_DELETE_2 = 'DELETE m FROM mediciones m JOIN asignaciones a ON a.id=m.asignacion_id WHERE a.dispositivo_id=?';
+    public const Q_AERIQ_DEVICE_DELETE_3 = 'DELETE FROM asignaciones WHERE dispositivo_id=?';
+    public const Q_AERIQ_DEVICE_DELETE_4 = 'DELETE FROM lecturas_bateria WHERE dispositivo_id=?';
+    public const Q_AERIQ_DEVICE_DELETE_5 = 'DELETE FROM dispositivos WHERE id=? AND organizacion_id=?';
+    public const Q_AERIQ_DEVICE_DELETE_6 = 'UPDATE dispositivos SET activo=0 WHERE id=?';
     public const Q_AERIQ_ASSIGNMENTS_1 = 'SELECT d.id,d.nombre,d.direccion_ble,a.id AS asignacion_id,a.campana_id,c.nombre AS campana,z.nombre AS zona,c.publicar,';
     public const Q_AERIQ_ASSIGNMENTS_2 = ',mo.valor_minimo AS o3_minimo,mo.valor_maximo AS o3_maximo,(SELECT valor_minimo FROM magnitudes WHERE id=12) AS temperatura_minima,(SELECT valor_maximo FROM magnitudes WHERE id=12) AS temperatura_maxima,d.simulado,';
     public const Q_AERIQ_ASSIGNMENTS_3 = ' FROM asignaciones a JOIN dispositivos d ON d.id=a.dispositivo_id JOIN campanas c ON c.id=a.campana_id JOIN zonas z ON z.id=c.zona_id ';

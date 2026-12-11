@@ -9,10 +9,14 @@
 declare(strict_types=1);
 require_once __DIR__.'/server/AeriqHttp.php';
 require_once __DIR__.'/server/Asistente.php';
-/**
- * Diseño lógico: aeriq_assistant_access() --> acceso?: Acceso
- * Descripción: Identidad de quien pregunta: token móvil, sesión web (con CSRF) o null si es un visitante.
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// aeriq_assistant_access() --> None | Acceso
+//
+// Identidad de quien pregunta: token móvil, sesión web (con CSRF) o null si es un visitante.
+//
+// ----------------------------------------------------------------
 function aeriq_assistant_access(): ?array {
     // Un token presente pero caducado es un 401, no una consulta pública: la app debe saber que perdió la sesión.
     if (isset($_SERVER['HTTP_X_AERIQ_TOKEN'])) return aeriq_ready(aeriq_mobile_user());

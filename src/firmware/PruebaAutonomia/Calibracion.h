@@ -1,7 +1,7 @@
 /*
  * Fichero: Calibracion.h
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/firmware/NodoO3.
+ * Descripción: Prueba de autonomía: conversión de la tensión del sensor a ppb.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -50,63 +50,102 @@ class Calibracion {
   float factor = 1.f;            // ajuste de span por comparacion con estacion oficial
   float pendiente = PENDIENTE;   // V/ppm
 
-  /**
-   * Diseño lógico: t: R, fuera: B --> limitarTemperatura() --> R
-   * Descripción: Procesa limitar temperatura y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // - t: R, fuera: B
+  //     -->
+  //         limitarTemperatura() --x
+  //     <--
+  // R
+  //
+  // ----------------------------------------------------------------
   static float limitarTemperatura(float t, bool &fuera) {
     if (t < -20.f) { fuera = true; return -20.f; }
     if (t > 50.f) { fuera = true; return 50.f; }
     return t;
   }
   // Deriva tipica del cero del O3 (ficha ULPSM-O3): 0 hasta 30 C, 0.0066 ppm/C despues.
-  /**
-   * Diseño lógico: tc: R --> ceroTermico() --> R
-   * Descripción: Procesa cero termico y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // - tc: R
+  //     -->
+  //         ceroTermico() --x
+  //     <--
+  // R
+  //
+  // ----------------------------------------------------------------
   static float ceroTermico(float tc) { return tc <= 30.f ? 0.f : .0066f * (tc - 30.f); }
 
  public:
-  /**
-   * Diseño lógico: reiniciarFiltro()
-   * Descripción: Procesa reiniciar filtro y devuelve el resultado correspondiente..
-   */
+  // ----------------------------------------------------------------
+  //
+  // +
+  //         reiniciarFiltro() -->
+  //
+  // ----------------------------------------------------------------
   void reiniciarFiltro() { cantidad = posicion = 0; }
-  /**
-   * Diseño lógico: cero() --> R
-   * Descripción: Procesa cero y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // +
+  //         cero() <--
+  //     <--
+  // R
+  //
+  // ----------------------------------------------------------------
   float cero() const { return offset; }
-  /**
-   * Diseño lógico: span() --> R
-   * Descripción: Procesa span y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // +
+  //         span() <--
+  //     <--
+  // R
+  //
+  // ----------------------------------------------------------------
   float span() const { return factor; }
-  /**
-   * Diseño lógico: sensibilidad() --> R
-   * Descripción: Procesa sensibilidad y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // +
+  //         sensibilidad() <--
+  //     <--
+  // R
+  //
+  // ----------------------------------------------------------------
   float sensibilidad() const { return pendiente / (GANANCIA_TIA * 1.e-6f); }
-  /**
-   * Diseño lógico: voltios: R --> fijarCero() --> B
-   * Descripción: Procesa fijar cero y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // + voltios: R
+  //     -->
+  //         fijarCero() -->
+  //     <--
+  // B
+  //
+  // ----------------------------------------------------------------
   bool fijarCero(float voltios) {
     if (!isfinite(voltios) || fabsf(voltios) > OFFSET_MAX_V) return false;
     offset = voltios; reiniciarFiltro(); return true;
   }
-  /**
-   * Diseño lógico: valor: R --> fijarSpan() --> B
-   * Descripción: Procesa fijar span y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // + valor: R
+  //     -->
+  //         fijarSpan() -->
+  //     <--
+  // B
+  //
+  // ----------------------------------------------------------------
   bool fijarSpan(float valor) {
     if (!isfinite(valor) || valor < .3f || valor > 3.f) return false;
     factor = valor; reiniciarFiltro(); return true;
   }
-  /**
-   * Diseño lógico: nAppm: R --> fijarSensibilidad() --> B
-   * Descripción: Procesa fijar sensibilidad y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // + nAppm: R
+  //     -->
+  //         fijarSensibilidad() -->
+  //     <--
+  // B
+  //
+  // ----------------------------------------------------------------
   bool fijarSensibilidad(float nAppm) {
     if (!isfinite(nAppm) || fabsf(nAppm) < 5.f || fabsf(nAppm) > 300.f) return false;
     pendiente = nAppm * GANANCIA_TIA * 1.e-6f; reiniciarFiltro(); return true;
@@ -114,10 +153,15 @@ class Calibracion {
 
   // Tension de cero de una muestra tomada en aire sin ozono (filtro de carbon activo):
   // VGAS - VREF menos la deriva termica esperada. false si la referencia no es valida.
-  /**
-   * Diseño lógico: gas: R, ref: R, term: R, voltios: R --> muestraCero() --> B
-   * Descripción: Procesa muestra cero y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // + gas: R, ref: R, term: R, voltios: R
+  //     -->
+  //         muestraCero() <--
+  //     <--
+  // B
+  //
+  // ----------------------------------------------------------------
   bool muestraCero(float gas, float ref, float term, float &voltios) const {
     const float alimentacion = 2.f * ref;
     if (!isfinite(gas) || !isfinite(alimentacion) || alimentacion < VPLUS_MIN || alimentacion > VPLUS_MAX)
@@ -128,10 +172,15 @@ class Calibracion {
     return isfinite(voltios);
   }
 
-  /**
-   * Diseño lógico: gas: R, ref: R, term: R, saturado: B --> convertir() --> Text
-   * Descripción: Procesa convertir y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // + gas: R, ref: R, term: R, saturado: B
+  //     -->
+  //         convertir() -->
+  //     <--
+  // Text
+  //
+  // ----------------------------------------------------------------
   Medida convertir(float gas, float ref, float term, bool saturado) {
     Medida m;
     if (saturado) m.estado |= ADC_SATURADO;

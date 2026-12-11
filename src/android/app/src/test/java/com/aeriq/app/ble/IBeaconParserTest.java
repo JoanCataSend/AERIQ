@@ -2,7 +2,7 @@ package com.aeriq.app.ble;
 /*
  * Fichero: IBeaconParserTest.java
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/android/app/src/test/java/com/aeriq/app/ble.
+ * Descripción: Pruebas unitarias del intérprete de anuncios iBeacon del sensor (tipos, valores y batería).
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -11,10 +11,15 @@ import static org.junit.Assert.*;
 import java.nio.charset.StandardCharsets;
 
 public final class IBeaconParserTest {
-    /**
-     * Diseño lógico: type: Z, count: Z, minor: Z --> packet() --> N
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - type: Z, count: N, minor: Z
+    //     -->
+    //         packet() --x
+    //     <--
+    // [ N ]
+    //
+    // ----------------------------------------------------------------
     private byte[] packet(int type, int count, int minor) {
         byte[] packet = {2, 21, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
             (byte) type, (byte) count, (byte) (minor >>> 8), (byte) minor, -53};
@@ -22,10 +27,12 @@ public final class IBeaconParserTest {
         return packet;
     }
 
-    /**
-     * Diseño lógico: ozonePpb()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         ozonePpb() <--
+    //
+    // ----------------------------------------------------------------
     @Test public void ozonePpb() {
         BeaconReading data = IBeaconParser.parse(packet(14, 7, 123));
         assertEquals(14, data.typeId);
@@ -34,20 +41,24 @@ public final class IBeaconParserTest {
         assertEquals("ppb", data.unit());
     }
 
-    /**
-     * Diseño lógico: negativeTemperature()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         negativeTemperature() <--
+    //
+    // ----------------------------------------------------------------
     @Test public void negativeTemperature() {
         BeaconReading data = IBeaconParser.parse(packet(12, 8, 0xfff4));
         assertEquals(-12, data.value);
         assertEquals("°C", data.unit());
     }
 
-    /**
-     * Diseño lógico: batteryIsNotAMeasurement()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         batteryIsNotAMeasurement() <--
+    //
+    // ----------------------------------------------------------------
     @Test public void batteryIsNotAMeasurement() {
         assertNull(IBeaconParser.parse(packet(16, 3, 57)));
         assertNull(IBeaconParser.parseStatus(packet(16, 3, 57)));
@@ -66,29 +77,35 @@ public final class IBeaconParserTest {
         assertNull(IBeaconParser.parseBattery(packet(14, 3, 57)));
     }
 
-    /**
-     * Diseño lógico: rejectsWrongUuid()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         rejectsWrongUuid() <--
+    //
+    // ----------------------------------------------------------------
     @Test public void rejectsWrongUuid() {
         byte[] data = packet(14, 2, 20);
         data[2] = 'X';
         assertNull(IBeaconParser.parse(data));
     }
 
-    /**
-     * Diseño lógico: rejectsTruncatedOrWrongType()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         rejectsTruncatedOrWrongType() <--
+    //
+    // ----------------------------------------------------------------
     @Test public void rejectsTruncatedOrWrongType() {
         assertNull(IBeaconParser.parse(new byte[]{2, 21}));
         assertNull(IBeaconParser.parse(packet(99, 2, 20)));
     }
 
-    /**
-     * Diseño lógico: discoversStatusWithoutTreatingItAsMeasurement()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         discoversStatusWithoutTreatingItAsMeasurement() <--
+    //
+    // ----------------------------------------------------------------
     @Test public void discoversStatusWithoutTreatingItAsMeasurement() {
         byte[] data = packet(15, 255, 0x8018);
         assertNull(IBeaconParser.parse(data));
@@ -99,10 +116,12 @@ public final class IBeaconParserTest {
         assertEquals(0x8018, status.value);
     }
 
-    /**
-     * Diseño lógico: statusRequiresValidProjectAndCompleteFrame()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         statusRequiresValidProjectAndCompleteFrame() <--
+    //
+    // ----------------------------------------------------------------
     @Test public void statusRequiresValidProjectAndCompleteFrame() {
         assertNull(IBeaconParser.parseStatus(null));
         assertNull(IBeaconParser.parseStatus(new byte[]{2, 21}));
@@ -112,10 +131,12 @@ public final class IBeaconParserTest {
         assertNull(IBeaconParser.parseStatus(data));
     }
 
-    /**
-     * Diseño lógico: diagnosticRequiresMatchingCycleAndVersion()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         diagnosticRequiresMatchingCycleAndVersion() <--
+    //
+    // ----------------------------------------------------------------
     @Test public void diagnosticRequiresMatchingCycleAndVersion() {
         byte[] state = {1,7,1,2,3,4,5,6,7,8,0,3};
         assertEquals(3, IBeaconParser.parseDiagnostic(state,7));

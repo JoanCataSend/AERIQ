@@ -2,7 +2,7 @@ package com.aeriq.app.data;
 /*
  * Fichero: AeriqTokenStore.java
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/android/app/src/main/java/com/aeriq/app/data.
+ * Descripción: Guarda el token de sesión móvil cifrado en el dispositivo.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -20,18 +20,27 @@ public final class AeriqTokenStore {
     private static final String ALIAS = "aeriq_mobile_token_aes_gcm_v1";
     private final SharedPreferences prefs;
 
-  /**
-   * Diseño lógico: context: Text --> AeriqTokenStore() --> Text
-   * Descripción: Procesa aeriq token store y devuelve el resultado correspondiente.
-   */
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee o escribe las preferencias guardadas
+    // + context: Contexto
+    //     -->
+    //         AeriqTokenStore() -->
+    //
+    // ----------------------------------------------------------------
     AeriqTokenStore(Context context) {
         prefs = context.getSharedPreferences("aeriq_mobile_auth_private", Context.MODE_PRIVATE);
     }
 
-    /**
-     * Diseño lógico: key() --> Text
-     * Descripción: Procesa key y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee o escribe las preferencias guardadas
+    // -
+    //         key() -->
+    //     <--
+    // SecretKey | Exception
+    //
+    // ----------------------------------------------------------------
     private SecretKey key() throws Exception {
         KeyStore store = KeyStore.getInstance("AndroidKeyStore");
         store.load(null);
@@ -45,10 +54,18 @@ public final class AeriqTokenStore {
         return generator.generateKey();
     }
 
-    /**
-     * Diseño lógico: token: Text, userId: Z --> write()
-     * Descripción: Escribe el contenido recibido en el archivo y normaliza sus finales de línea.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee o escribe las preferencias guardadas
+    // + token: Text, user_id: N
+    //     -->
+    //         write() -->
+    //     <--
+    // 0 | Exception
+    //
+    // Escribe el contenido recibido en el archivo y normaliza sus finales de línea.
+    //
+    // ----------------------------------------------------------------
     synchronized void write(String token, long userId) throws Exception {
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
         cipher.init(Cipher.ENCRYPT_MODE, key());
@@ -58,26 +75,38 @@ public final class AeriqTokenStore {
             .putLong("session_user_id", userId).apply();
     }
 
-    /**
-     * Diseño lógico: userId: Z --> associateOwner()
-     * Descripción: Procesa associate owner y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee o escribe las preferencias guardadas
+    // + user_id: N
+    //     -->
+    //         associateOwner() -->
+    //
+    // ----------------------------------------------------------------
     synchronized void associateOwner(long userId) {
         if (userId > 0 && prefs.getString("session", null) != null) {
             prefs.edit().putLong("session_user_id", userId).apply();
         }
     }
 
-    /**
-     * Diseño lógico: ownerUserId() --> Z
-     * Descripción: Procesa owner user id y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         ownerUserId() <--
+    //     <--
+    // N
+    //
+    // ----------------------------------------------------------------
     public synchronized long ownerUserId() { return prefs.getLong("session_user_id", 0L); }
 
-    /**
-     * Diseño lógico: read() --> Text
-     * Descripción: Procesa read y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         read() <--
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     public synchronized String read() {
         String saved = prefs.getString("session", null);
         if (saved == null) return null;
@@ -92,28 +121,39 @@ public final class AeriqTokenStore {
         }
     }
 
-    /**
-     * Diseño lógico: email: Text --> saveLastEmail()
-     * Descripción: Procesa save last email y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee o escribe las preferencias guardadas
+    // + email: Text
+    //     -->
+    //         saveLastEmail() -->
+    //
+    // ----------------------------------------------------------------
     public synchronized void saveLastEmail(String email) {
         if (email != null && !email.trim().isEmpty()) {
             prefs.edit().putString("last_email", email.trim()).apply();
         }
     }
 
-    /**
-     * Diseño lógico: getLastEmail() --> Text
-     * Descripción: Procesa get last email y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         getLastEmail() <--
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     public synchronized String getLastEmail() {
         return prefs.getString("last_email", "");
     }
 
-    /**
-     * Diseño lógico: clear()
-     * Descripción: Procesa clear y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee o escribe las preferencias guardadas
+    // +
+    //         clear() -->
+    //
+    // ----------------------------------------------------------------
     public synchronized void clear() {
         prefs.edit().remove("session").remove("session_user_id").apply();
     }

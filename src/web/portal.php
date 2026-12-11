@@ -2,7 +2,7 @@
 /*
  * Fichero: portal.php
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/web.
+ * Descripción: Endpoint del panel de la organización: resumen, informes, flota y solicitudes (sesión + rol + CSRF).
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -43,10 +43,12 @@ try {
         }
         if ($action==='campaign') auth_responder(200,aeriq_campaign_save($a,$d));
         if ($action==='device') auth_responder(200,aeriq_device_save($a,$d));
+        if ($action==='device-delete') auth_responder(200,aeriq_device_delete($a,$d));
         // Gestión de cuentas: el admin principal, sus admins de campaña; el admin de campaña, sus operadores.
         if ($action==='worker-edit') auth_responder(200,aeriq_worker_edit($a,$d));
         if ($action==='worker-status') auth_responder(200,aeriq_worker_status($a,$d));
         if ($action==='worker-invite') auth_responder(200,aeriq_worker_invite($a,$d));
+        if ($action==='worker-delete') auth_responder(200,aeriq_worker_delete($a,$d));
         if ($action==='campaign-settings') auth_responder(200,aeriq_campaign_settings($a,$d));
     }
     throw new AeriqError('Operación o método no disponible.','method_not_allowed');

@@ -1,7 +1,7 @@
 /*
  * Fichero: solicitudes.js
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/web.
+ * Descripción: Formulario de solicitud de presupuesto y su validación.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -13,10 +13,6 @@
 (()=>{
   const form=document.querySelector('#service-form');
   if(!form)return;
-  /**
-   * Diseño lógico: (selector) → $() → resultado de la operación; según doc/frontend_business_logic_design.md.
-   * Descripción: Describe la operación realizada y su resultado.
-   */
   const $=selector=>document.querySelector(selector);
   const summary=$('#form-summary'),feedback=$('#service-feedback'),submit=$('#submit-request');
   const DRAFT_KEY='aeriq-solicitud-borrador';
@@ -45,41 +41,52 @@
   let studyServices=new Set(),catalogs=null;
 
   const store={
-    /**
-     * Diseño lógico: get() --> Text
-     * Descripción: Procesa get y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee o escribe el almacenamiento del navegador
+    // get() --> None
+    //
+    // ----------------------------------------------------------------
     get(){try{return JSON.parse(sessionStorage.getItem(DRAFT_KEY)||'null');}catch{return null;}},
-    /**
-     * Diseño lógico: value: Text --> set() --> Text
-     * Descripción: Procesa set y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee o escribe el almacenamiento del navegador
+    // value: R --> set()
+    //
+    // ----------------------------------------------------------------
     set(value){try{sessionStorage.setItem(DRAFT_KEY,JSON.stringify(value));}catch{/* Sin almacenamiento: no se guarda el borrador. */}},
-    /**
-     * Diseño lógico: clear() --> Text
-     * Descripción: Procesa clear y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee o escribe el almacenamiento del navegador
+    // clear()
+    //
+    // ----------------------------------------------------------------
     clear(){try{sessionStorage.removeItem(DRAFT_KEY);}catch{/* Nada que borrar. */}}
   };
-  /**
-   * Diseño lógico: tag: Text, props: Text, children: Text --> el() --> Text
-   * Descripción: Procesa el y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // tag: Text, props: [ Datos ], children: Datos --> el() --> Elemento
+  //
+  // ----------------------------------------------------------------
   const el=(tag,props={},children=[])=>{const node=Object.assign(document.createElement(tag),props);node.append(...children);return node;};
-  /**
-   * Diseño lógico: thisMonth() --> Text
-   * Descripción: Procesa this month y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // thisMonth() --> Text
+  //
+  // ----------------------------------------------------------------
   const thisMonth=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;};
-  /**
-   * Diseño lógico: chosenInterest() --> Text
-   * Descripción: Procesa chosen interest y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // chosenInterest() --> Datos
+  //
+  // ----------------------------------------------------------------
   const chosenInterest=()=>form.querySelector('[name=interest]:checked')?.value||'';
-  /**
-   * Diseño lógico: isStudy() --> B
-   * Descripción: Procesa is study y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // isStudy() --> B
+  //
+  // ----------------------------------------------------------------
   const isStudy=()=>studyServices.has(chosenInterest());
 
   // ------------------------------------------------------------ Preselección desde la URL
@@ -92,18 +99,22 @@
   if(!wantedInterest&&['administracion','empresa'].includes(legacy)){wantedInterest='kits';wantedOrg=wantedOrg||legacy;}
 
   // ------------------------------------------------------------ Catálogos
-  /**
-   * Diseño lógico: select: Text, items: Text, value: Text, label: Text --> fillSelect() --> Text
-   * Descripción: Procesa fill select y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // select: Elemento, items: [ Fila ], value: R, label: Text --> fillSelect()
+  //
+  // ----------------------------------------------------------------
   function fillSelect(select,items,value,label){
     const placeholder=select.options[0];
     select.replaceChildren(placeholder,...items.map(item=>new Option(label(item),value(item))));
   }
-  /**
-   * Diseño lógico: data: Text --> renderCatalogs() --> Text
-   * Descripción: Procesa render catalogs y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // data: [ Fila ] --> renderCatalogs()
+  //
+  // ----------------------------------------------------------------
   function renderCatalogs(data){
     catalogs=data;
     studyServices=new Set(data.services.filter(s=>s.mide_superficie).map(s=>s.codigo));
@@ -123,10 +134,13 @@
   }
 
   // ------------------------------------------------------------ Validación
-  /**
-   * Diseño lógico: name: Text --> check() --> Text
-   * Descripción: Registra un fallo con su mensaje cuando la condición evaluada es falsa.
-   */
+  // ----------------------------------------------------------------
+  //
+  // name: Text --> check() --> Text
+  //
+  // Registra un fallo con su mensaje cuando la condición evaluada es falsa.
+  //
+  // ----------------------------------------------------------------
   function check(name){
     if(name==='interest')return chosenInterest()?'':MESSAGES.interest;
     if(name==='objectives')return form.querySelector('[name=objectives]:checked')?'':MESSAGES.objectives;
@@ -144,10 +158,12 @@
     if(field.required&&value==='')return MESSAGES[name];
     return '';
   }
-  /**
-   * Diseño lógico: name: Text, message: Text --> show() --> Text
-   * Descripción: Procesa show y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // name: Text, message: Text --> show()
+  //
+  // ----------------------------------------------------------------
   function show(name,message){
     const error=document.getElementById(`${name}-error`);
     if(error)error.textContent=message;
@@ -155,23 +171,27 @@
     if(!target)return;
     if(message)target.setAttribute('aria-invalid','true');else target.removeAttribute('aria-invalid');
   }
-  /**
-   * Diseño lógico: name: Text --> validate() --> B
-   * Descripción: Procesa validate y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // name: Text --> validate() --> Datos
+  //
+  // ----------------------------------------------------------------
   function validate(name){const message=check(name);show(name,message);return message;}
-  /**
-   * Diseño lógico: name: Text --> focusField() --> Text
-   * Descripción: Procesa focus field y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // name: Text --> focusField()
+  //
+  // ----------------------------------------------------------------
   function focusField(name){
     const target=GROUPS.has(name)?form.querySelector(`[name=${name}]`):form.elements.namedItem(name);
     target?.focus();
   }
-  /**
-   * Diseño lógico: target: Text --> fieldName() --> Text
-   * Descripción: Procesa field name y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // target: Elemento --> fieldName() --> Datos
+  //
+  // ----------------------------------------------------------------
   function fieldName(target){return target?.name&&FIELDS.includes(target.name)?target.name:'';}
 
   form.addEventListener('focusout',e=>{
@@ -199,10 +219,12 @@
   const phone=form.elements.phone,phoneHelp=$('#phone-help'),phoneHelpText=phoneHelp.textContent;
   let phoneTimer;
   phoneHelp.setAttribute('aria-live','polite');
-  /**
-   * Diseño lógico: phoneWarning() --> Text
-   * Descripción: Procesa phone warning y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // phoneWarning()
+  //
+  // ----------------------------------------------------------------
   function phoneWarning(){
     phoneHelp.textContent='Solo se admiten números.';phoneHelp.classList.add('is-warning');
     clearTimeout(phoneTimer);
@@ -229,10 +251,12 @@
   });
 
   // ------------------------------------------------------------ Correo: aviso de errores de tecleo
-  /**
-   * Diseño lógico: suggestEmail() --> Text
-   * Descripción: Procesa suggest email y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // suggestEmail()
+  //
+  // ----------------------------------------------------------------
   function suggestEmail(){
     const hint=$('#email-hint'),value=form.elements.email.value.trim().toLowerCase();
     const [user,domain]=value.split('@');const fix=domain&&EMAIL_TYPOS[domain];
@@ -244,20 +268,24 @@
   }
 
   // ------------------------------------------------------------ Campos de estudio y contador
-  /**
-   * Diseño lógico: syncStudy() --> Text
-   * Descripción: Procesa sync study y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // syncStudy()
+  //
+  // ----------------------------------------------------------------
   function syncStudy(){
     const study=isStudy(),box=form.querySelector('[data-study]');
     box.hidden=!study;
     for(const field of box.querySelectorAll('input,select'))field.disabled=!study;
     if(!study)for(const name of ['surface','duration','startMonth']){show(name,'');touched.delete(name);}
   }
-  /**
-   * Diseño lógico: updateCount() --> Text
-   * Descripción: Procesa update count y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // updateCount()
+  //
+  // ----------------------------------------------------------------
   function updateCount(){
     const needs=form.elements.needs,count=$('#needs-count'),max=Number(needs.maxLength)||6000;
     count.textContent=`${needs.value.length} / ${max}`;
@@ -266,10 +294,11 @@
 
   // ------------------------------------------------------------ Borrador (sessionStorage)
   let draftTimer;
-  /**
-   * Diseño lógico: snapshot() --> Text
-   * Descripción: Procesa snapshot y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // snapshot() --> Datos
+  //
+  // ----------------------------------------------------------------
   function snapshot(){
     const data={};
     for(const name of ['orgType','entity','contact','email','phone','municipality','province','zone','surface','duration','startMonth','needs'])data[name]=form.elements.namedItem(name).value;
@@ -277,25 +306,32 @@
     data.objectives=[...form.querySelectorAll('[name=objectives]:checked')].map(i=>i.value);
     return data;
   }
-  /**
-   * Diseño lógico: saveDraft() --> Text
-   * Descripción: Procesa save draft y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // saveDraft()
+  //
+  // ----------------------------------------------------------------
   function saveDraft(){clearTimeout(draftTimer);draftTimer=setTimeout(()=>store.set(snapshot()),300);}
-  /**
-   * Diseño lógico: code: Text --> setInterest() --> Text
-   * Descripción: Procesa set interest y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // code: Text --> setInterest()
+  //
+  // ----------------------------------------------------------------
   function setInterest(code){const radio=[...form.querySelectorAll('[name=interest]')].find(r=>r.value===code);if(radio)radio.checked=true;}
-  /**
-   * Diseño lógico: select: Text, value: Text --> setSelect() --> Text
-   * Descripción: Procesa set select y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // select: Elemento, value: R --> setSelect()
+  //
+  // ----------------------------------------------------------------
   function setSelect(select,value){if(value&&[...select.options].some(o=>o.value===value))select.value=value;}
-  /**
-   * Diseño lógico: restore() --> Text
-   * Descripción: Procesa restore y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // restore()
+  //
+  // ----------------------------------------------------------------
   function restore(){
     const draft=store.get();
     if(draft&&typeof draft==='object'){
@@ -310,15 +346,17 @@
   }
 
   // ------------------------------------------------------------ Envío
-  /**
-   * Diseño lógico: collect() --> Text
-   * Descripción: Procesa collect y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // collect() --> Datos
+  //
+  // ----------------------------------------------------------------
   function collect(){
-    /**
-     * Diseño lógico: (name) → value() → resultado de la operación; según doc/frontend_business_logic_design.md.
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // name: Text --> value() --> Text
+    //
+    // ----------------------------------------------------------------
     const value=name=>form.elements.namedItem(name).value.trim();
     const data={interest:chosenInterest(),orgType:value('orgType'),entity:value('entity'),contact:value('contact'),
       email:value('email'),phone:value('phone'),municipality:value('municipality'),province:value('province'),zone:value('zone'),
@@ -327,41 +365,35 @@
     if(isStudy())Object.assign(data,{surface:value('surface'),duration:value('duration'),startMonth:value('startMonth')});
     return data;
   }
-  /**
-   * Diseño lógico: count: Text --> showSummary() --> Text
-   * Descripción: Procesa show summary y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // count: N --> showSummary()
+  //
+  // ----------------------------------------------------------------
   function showSummary(count){
     summary.textContent=count===1?'Revisa el campo marcado antes de enviar.':`Revisa los ${count} campos marcados antes de enviar.`;
     summary.hidden=false;
   }
-  /**
-   * Diseño lógico: busy: Text --> setBusy() --> Text
-   * Descripción: Procesa set busy y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // busy: B --> setBusy()
+  //
+  // ----------------------------------------------------------------
   function setBusy(busy){
     submit.disabled=busy;submit.setAttribute('aria-busy',String(busy));
     submit.textContent=busy?'Enviando…':'Enviar solicitud';
   }
-  /**
-   * Diseño lógico: result: Text, data: Text --> showSuccess() --> Text
-   * Descripción: Procesa show success y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // result: Datos, data: [ Fila ] --> showSuccess()
+  //
+  // ----------------------------------------------------------------
   function showSuccess(result,data){
-    /**
-     * Diseño lógico: (s=>s.codigo===data.interest) → service() → resultado de la operación; según doc/frontend_business_logic_design.md.
-     * Descripción: Describe la operación realizada y su resultado.
-     */
     const service=catalogs?.services.find(s=>s.codigo===data.interest)?.nombre||data.interest;
-    /**
-     * Diseño lógico: (o=>o.codigo===data.orgType) → org() → resultado de la operación; según doc/frontend_business_logic_design.md.
-     * Descripción: Describe la operación realizada y su resultado.
-     */
     const org=catalogs?.orgTypes.find(o=>o.codigo===data.orgType)?.nombre||'';
-    /**
-     * Diseño lógico: (catalogs?.objectives||[]) → goals() → resultado de la operación; según doc/frontend_business_logic_design.md.
-     * Descripción: Describe la operación realizada y su resultado.
-     */
     const goals=(catalogs?.objectives||[]).filter(o=>data.objectives.includes(o.codigo)).map(o=>o.nombre).join(', ');
     $('#success-title').textContent=result.id?`Solicitud n.º ${result.id} recibida`:'Solicitud recibida';
     $('#success-text').textContent=`Gracias, ${data.contact}. Hemos recibido tu solicitud. Código Norte revisará las necesidades del estudio y te enviará el presupuesto definitivo a ${data.email}; enviar la solicitud no te compromete a nada. `+(result.mailed===false?'No hemos podido enviarte el correo de confirmación: guarda el número de referencia.':'Guarda el número de referencia por si necesitas consultarla.');
@@ -375,10 +407,6 @@
     e.preventDefault();
     if(submit.disabled)return;
     aeriqStatus(feedback,'');
-    /**
-     * Diseño lógico: (name=>{touched.add(name);return validate(name);}) → invalid() → resultado de la operación; según doc/frontend_business_logic_design.md.
-     * Descripción: Describe la operación realizada y su resultado.
-     */
     const invalid=FIELDS.filter(name=>{touched.add(name);return validate(name);});
     if(invalid.length){showSummary(invalid.length);focusField(invalid[0]);return;}
     summary.hidden=true;setBusy(true);

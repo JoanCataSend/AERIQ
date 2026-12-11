@@ -1,7 +1,7 @@
 /*
  * Fichero: Consola.h
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/firmware/NodoO3.
+ * Descripción: Consola serie de diagnóstico y calibración.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -51,10 +51,14 @@ class Consola {
   double suma = 0, sumaCuadrados = 0;
   BateriaEstimada *estimada = nullptr;
 
-  /**
-   * Diseño lógico: mostrarBateria()
-   * Descripción: Imprime el % estimado, las horas que quedan y si se esta cargando.
-   */
+  // ----------------------------------------------------------------
+  //
+  // +
+  //         mostrarBateria() -->
+  //
+  // Imprime el % estimado, las horas que quedan y si se esta cargando.
+  //
+  // ----------------------------------------------------------------
   void mostrarBateria() {
     if (!Serial || !estimada) return;
     const uint32_t s = estimada->restanteS();
@@ -65,10 +69,15 @@ class Consola {
     if (!estimada->guardada()) Serial.println(F("AVISO: sin flash, el contador se pierde al reiniciar."));
   }
 
-  /**
-   * Diseño lógico: g: Text --> control() --> N
-   * Descripción: Procesa control y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // + g: Text
+  //     -->
+  //         control() --x
+  //     <--
+  // N
+  //
+  // ----------------------------------------------------------------
   static uint32_t control(const Guardado &g) {
     const uint8_t *p = reinterpret_cast<const uint8_t*>(&g);
     uint32_t h = 2166136261u; // FNV-1a
@@ -76,16 +85,22 @@ class Consola {
     return h;
   }
 
-  /**
-   * Diseño lógico: texto: Z --> imprimir()
-   * Descripción: Procesa imprimir y devuelve el resultado correspondiente..
-   */
+  // ----------------------------------------------------------------
+  //
+  // + texto: Z
+  //     -->
+  //         imprimir() -->
+  //
+  // ----------------------------------------------------------------
   void imprimir(const char *texto) { if (Serial) Serial.println(texto); }
 
-  /**
-   * Diseño lógico: c: Text --> mostrar()
-   * Descripción: Procesa mostrar y devuelve el resultado correspondiente..
-   */
+  // ----------------------------------------------------------------
+  //
+  // + c: Text
+  //     -->
+  //         mostrar() -->
+  //
+  // ----------------------------------------------------------------
   void mostrar(Calibracion &c) {
     if (!Serial) return;
     Serial.print(F("CAL cero=")); Serial.print(c.cero() * 1000.f, 3);
@@ -96,18 +111,24 @@ class Consola {
     Serial.println(F(" mV/ppm"));
   }
 
-  /**
-   * Diseño lógico: c: Text --> guardar() --> B
-   * Descripción: Procesa guardar y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // + c: Text
+  //     -->
+  //         guardar() -->
+  //     <--
+  // B
+  //
+  // ----------------------------------------------------------------
   bool guardar(Calibracion &c) {
     Guardado g{MAGIA, c.cero(), c.span(), c.sensibilidad(), 0};
     g.control = control(g);
     InternalFS.remove(ruta());
-    /**
-     * Diseño lógico: (InternalFS) → f() → resultado de la operación; según doc/firmware_design.md.
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // (InternalFS) → f() → resultado de la operación; según doc/firmware_design.md.
+    //
+    // ----------------------------------------------------------------
     Adafruit_LittleFS_Namespace::File f(InternalFS);
     if (!f.open(ruta(), Adafruit_LittleFS_Namespace::FILE_O_WRITE)) return false;
     const bool ok = f.write(reinterpret_cast<const uint8_t*>(&g), sizeof(g)) == sizeof(g);
@@ -115,10 +136,13 @@ class Consola {
     return ok;
   }
 
-  /**
-   * Diseño lógico: c: Text --> ejecutar()
-   * Descripción: Procesa ejecutar y devuelve el resultado correspondiente..
-   */
+  // ----------------------------------------------------------------
+  //
+  // + c: Text
+  //     -->
+  //         ejecutar() -->
+  //
+  // ----------------------------------------------------------------
   void ejecutar(Calibracion &c) {
     for (uint8_t i = 0; i < largo; ++i) linea[i] = toupper(static_cast<unsigned char>(linea[i]));
     const char *valor = strchr(linea, '=');
@@ -159,28 +183,41 @@ class Consola {
   }
 
  public:
-  /**
-   * Diseño lógico: midiendoCero() --> B
-   * Descripción: Procesa midiendo cero y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // +
+  //         midiendoCero() <--
+  //     <--
+  // B
+  //
+  // ----------------------------------------------------------------
   bool midiendoCero() const { return midiendo; }
 
-  /**
-   * Diseño lógico: b: BateriaEstimada --> usarBateria()
-   * Descripción: Enlaza la bateria estimada para los comandos BAT y BAT100.
-   */
+  // ----------------------------------------------------------------
+  //
+  // + b: BateriaEstimada
+  //     -->
+  //         usarBateria() -->
+  //
+  // Enlaza la bateria estimada para los comandos BAT y BAT100.
+  //
+  // ----------------------------------------------------------------
   void usarBateria(BateriaEstimada &b) { estimada = &b; }
 
-  /**
-   * Diseño lógico: c: Text --> begin()
-   * Descripción: Inicializa el componente y los recursos que necesita..
-   */
+  // ----------------------------------------------------------------
+  //
+  // + c: Text
+  //     -->
+  //         begin() -->
+  //
+  // ----------------------------------------------------------------
   void begin(Calibracion &c) {
     if (!InternalFS.begin()) return;
-    /**
-     * Diseño lógico: (InternalFS) → f() → resultado de la operación; según doc/firmware_design.md.
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // (InternalFS) → f() → resultado de la operación; según doc/firmware_design.md.
+    //
+    // ----------------------------------------------------------------
     Adafruit_LittleFS_Namespace::File f(InternalFS);
     if (!f.open(ruta(), Adafruit_LittleFS_Namespace::FILE_O_READ)) return;
     Guardado g{};
@@ -193,10 +230,13 @@ class Consola {
   }
 
   // Lee caracteres sin bloquear; ejecuta al recibir fin de linea.
-  /**
-   * Diseño lógico: c: Text --> atender()
-   * Descripción: Procesa atender y devuelve el resultado correspondiente..
-   */
+  // ----------------------------------------------------------------
+  //
+  // + c: Text
+  //     -->
+  //         atender() -->
+  //
+  // ----------------------------------------------------------------
   void atender(Calibracion &c) {
     while (Serial && Serial.available() > 0) {
       const int ch = Serial.read();
@@ -211,10 +251,13 @@ class Consola {
   }
 
   // Llamar con las tensiones de cada ciclo completo mientras se mide el cero.
-  /**
-   * Diseño lógico: c: Text, gas: R, ref: R, term: R, saturado: B --> ciclo()
-   * Descripción: Procesa ciclo y devuelve el resultado correspondiente..
-   */
+  // ----------------------------------------------------------------
+  //
+  // + c: Text, gas: R, ref: R, term: R, saturado: B
+  //     -->
+  //         ciclo() -->
+  //
+  // ----------------------------------------------------------------
   void ciclo(Calibracion &c, float gas, float ref, float term, bool saturado) {
     if (!midiendo) return;
     float v;

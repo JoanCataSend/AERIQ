@@ -2,7 +2,7 @@
 /*
  * Fichero: mobile-team.php
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/web.
+ * Descripción: Endpoint del administrador de campaña en Android: operadores y sensores.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */

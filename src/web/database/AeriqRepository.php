@@ -2,7 +2,7 @@
 /*
  * Fichero: AeriqRepository.php
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/web/database.
+ * Descripción: Repositorio del dominio: ejecuta las consultas del catálogo y devuelve filas.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -10,90 +10,165 @@ declare(strict_types=1);
 
 require_once __DIR__.'/SqlGateway.php';
 
-/**
- * Diseño lógico: query: Text, params: Text --> execute() --> Text
- * Descripción: Describe la operación realizada y su resultado.
- */
 final class AeriqRepository {
+
+    // ================================================================
+    // BLOQUE · Acceso genérico a la base de datos
+    // Este bloque: ejecución de consultas parametrizadas y transacciones, delegadas en SqlGateway.
+    // ================================================================
+    // ----------------------------------------------------------------
+    //
+    // # effects: escribe en la base de datos
+    // + query: Text, params: [ Datos ]
+    //     -->
+    //         execute() --x
+    //     <--
+    // mysqli_stmt
+    //
+    // ----------------------------------------------------------------
     public static function execute(string $query,array $params=[]): mysqli_stmt { return aeriq_sql($query,$params); }
-    /**
-     * Diseño lógico: query: Text, params: Text --> rows() --> Text
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee la base de datos
+    // + query: Text, params: [ Datos ]
+    //     -->
+    //         rows() --x
+    //     <--
+    // [ Fila ]
+    //
+    // ----------------------------------------------------------------
     public static function rows(string $query,array $params=[]): array { return aeriq_rows($query,$params); }
-    /**
-     * Diseño lógico: query: Text, params: Text --> one() --> Text
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee la base de datos
+    // + query: Text, params: [ Datos ]
+    //     -->
+    //         one() --x
+    //     <--
+    // None | Fila
+    //
+    // ----------------------------------------------------------------
     public static function one(string $query,array $params=[]): ?array { return aeriq_one($query,$params); }
-    /**
-     * Diseño lógico: lastInsertId() --> Z
-     * Descripción: Procesa last insert id y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         lastInsertId() --x
+    //     <--
+    // N
+    //
+    // ----------------------------------------------------------------
     public static function lastInsertId(): int { return aeriq_last_insert_id(); }
-    /**
-     * Diseño lógico: begin()
-     * Descripción: Inicializa el componente y los recursos que necesita..
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         begin() --x
+    //
+    // ----------------------------------------------------------------
     public static function begin(): void { aeriq_transaction_begin(); }
-    /**
-     * Diseño lógico: commit()
-     * Descripción: Procesa commit y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         commit() --x
+    //
+    // ----------------------------------------------------------------
     public static function commit(): void { aeriq_transaction_commit(); }
-    /**
-     * Diseño lógico: rollback()
-     * Descripción: Procesa rollback y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         rollback() --x
+    //
+    // ----------------------------------------------------------------
     public static function rollback(): void { aeriq_transaction_rollback(); }
 
-    /**
-     * Diseño lógico: table: Text, id: Z, organizationId: Z --> ownedResource() --> Text
-     * Descripción: Procesa owned resource y devuelve el resultado correspondiente.
-     */
+    // ================================================================
+    // BLOQUE · Consultas del dominio
+    // Este bloque: cada método ejecuta una consulta del catálogo (AeriqQueryCatalog) y devuelve filas;
+    // aquí no hay reglas de negocio.
+    // ================================================================
+    // ----------------------------------------------------------------
+    //
+    // + table: Text, id: N, organization_id: N
+    //     -->
+    //         ownedResource() --x
+    //     <--
+    // None | Datos | Error{ msg: Text }
+    //
+    // ----------------------------------------------------------------
     public static function ownedResource(string $table,int $id,int $organizationId): ?array {
         if (!in_array($table,['dispositivos','campanas'],true)) throw new LogicException('Tabla no permitida');
         return self::one(sprintf(AeriqQueryCatalog::OWNED_RESOURCE,$table),[$id,$organizationId]);
     }
 
-    /**
-     * Diseño lógico: ids: Text --> requestHistory() --> Text
-     * Descripción: Procesa request history y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + ids: [ N ]
+    //     -->
+    //         requestReplies() --x
+    //     <--
+    // Datos
+    //
+    // ----------------------------------------------------------------
     public static function requestReplies(array $ids): array {
         if (!$ids) return [];
         return self::rows(sprintf(AeriqQueryCatalog::REQUEST_REPLIES,implode(',',array_fill(0,count($ids),'?'))),$ids);
     }
+    // ----------------------------------------------------------------
+    //
+    // + ids: [ N ]
+    //     -->
+    //         requestHistory() --x
+    //     <--
+    // [ Fila ]
+    //
+    // ----------------------------------------------------------------
     public static function requestHistory(array $ids): array {
         if (!$ids) return [];
         $query=sprintf(AeriqQueryCatalog::REQUEST_HISTORY,implode(',',array_fill(0,count($ids),'?')));
         return self::rows($query,$ids);
     }
 
-    /**
-     * Diseño lógico: ids: Text --> requestObjectives() --> Text
-     * Descripción: Procesa request objectives y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + ids: [ N ]
+    //     -->
+    //         requestObjectives() --x
+    //     <--
+    // Datos
+    //
+    // ----------------------------------------------------------------
     public static function requestObjectives(array $ids): array {
         if (!$ids) return [];
         $query=sprintf(AeriqQueryCatalog::REQUEST_OBJECTIVES,implode(',',array_fill(0,count($ids),'?')));
         return self::rows($query,$ids);
     }
 
-    /**
-     * Diseño lógico: ids: [Z] --> requestResults() --> [ResultadoSolicitud]
-     * Descripción: Devuelve los resultados o informes pedidos en cada una de las solicitudes indicadas.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + ids: [ N ]
+    //     -->
+    //         requestResults() --x
+    //     <--
+    // Datos
+    //
+    // Devuelve los resultados o informes pedidos en cada una de las solicitudes indicadas.
+    //
+    // ----------------------------------------------------------------
     public static function requestResults(array $ids): array {
         if (!$ids) return [];
         $query=sprintf(AeriqQueryCatalog::REQUEST_RESULTS,implode(',',array_fill(0,count($ids),'?')));
         return self::rows($query,$ids);
     }
 
-    /**
-     * Diseño lógico: campaignId: Z, organizationId: Z, workerId: Z --> myCampaign() --> Text
-     * Descripción: Procesa my campaign y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee la base de datos
+    // + campaign_id: N, organization_id: N, worker_id: N
+    //     -->
+    //         myCampaign() --x
+    //     <--
+    // Datos
+    //
+    // ----------------------------------------------------------------
     public static function myCampaign(int $campaignId,int $organizationId,int $workerId): array {
         return [
             'campaign'=>self::one(AeriqQueryCatalog::Q_AERIQ_MY_CAMPAIGN_1.AeriqQueryCatalog::UMBRALES_O3.AeriqQueryCatalog::Q_AERIQ_MY_CAMPAIGN_2.AeriqQueryCatalog::ESTADO_CAMPANA.AeriqQueryCatalog::Q_AERIQ_MY_CAMPAIGN_3.AeriqQueryCatalog::JOIN_UMBRALES_O3.AeriqQueryCatalog::Q_AERIQ_MY_CAMPAIGN_4,[$campaignId,$organizationId]),
@@ -103,26 +178,44 @@ final class AeriqRepository {
         ];
     }
 
-    /**
-     * Diseño lógico: organizationId: Z, workerId: Z --> assignments() --> Text
-     * Descripción: Procesa assignments y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee la base de datos
+    // + organization_id: N, worker_id: N
+    //     -->
+    //         assignments() --x
+    //     <--
+    // Datos
+    //
+    // ----------------------------------------------------------------
     public static function assignments(int $organizationId,int $workerId): array {
         return self::rows(AeriqQueryCatalog::Q_AERIQ_ASSIGNMENTS_1.AeriqQueryCatalog::UMBRALES_O3.AeriqQueryCatalog::Q_AERIQ_ASSIGNMENTS_2.AeriqQueryCatalog::BATERIA.AeriqQueryCatalog::Q_AERIQ_ASSIGNMENTS_3.AeriqQueryCatalog::JOIN_UMBRALES_O3.AeriqQueryCatalog::Q_AERIQ_ASSIGNMENTS_4,[$organizationId,$workerId]);
     }
 
-    /**
-     * Diseño lógico: organizationId: Z, workerId: Z --> workerHistory() --> Text
-     * Descripción: Procesa worker history y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee la base de datos
+    // + organization_id: N, worker_id: N
+    //     -->
+    //         workerHistory() --x
+    //     <--
+    // [ Fila ]
+    //
+    // ----------------------------------------------------------------
     public static function workerHistory(int $organizationId,int $workerId): array {
         return self::rows(AeriqQueryCatalog::Q_AERIQ_WORKER_HISTORY_1.AeriqQueryCatalog::UMBRALES_LECTURA.AeriqQueryCatalog::Q_AERIQ_WORKER_HISTORY_2,[$organizationId,$workerId]);
     }
 
-    /**
-     * Diseño lógico: organizationId: Z, campaignScope: Z --> dashboard() --> Text
-     * Descripción: Procesa dashboard y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee la base de datos
+    // + organization_id: N, campaign_scope: None | Z
+    //     -->
+    //         dashboard() --x
+    //     <--
+    // Datos
+    //
+    // ----------------------------------------------------------------
     public static function dashboard(int $organizationId,?int $campaignScope): array {
         $only=static fn(string $column)=>$campaignScope? ' AND '.$column.'='.$campaignScope:'';
         $ref=self::one(AeriqQueryCatalog::Q_AERIQ_DASHBOARD_1);
@@ -136,10 +229,16 @@ final class AeriqRepository {
         ];
     }
 
-    /**
-     * Diseño lógico: where: Text, params: Text, discarded: B --> reportRows() --> Text
-     * Descripción: Procesa report rows y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee la base de datos
+    // + where: Datos, params: [ Datos ], discarded: B
+    //     -->
+    //         reportRows() --x
+    //     <--
+    // [ Fila ]
+    //
+    // ----------------------------------------------------------------
     public static function reportRows(array $where,array $params,bool $discarded=false): array {
         array_unshift($where,$discarded?AeriqQueryCatalog::REPORT_INVALID_FILTER:AeriqQueryCatalog::REPORT_VALID_FILTER);
         if ($discarded) {
@@ -148,10 +247,16 @@ final class AeriqRepository {
         return self::rows(AeriqQueryCatalog::Q_AERIQ_READINGS_1.AeriqQueryCatalog::UMBRALES_LECTURA.AeriqQueryCatalog::Q_AERIQ_READINGS_2.implode(AeriqQueryCatalog::Q_AERIQ_READINGS_3,$where).AeriqQueryCatalog::Q_AERIQ_READINGS_4,$params);
     }
 
-    /**
-     * Diseño lógico: mode: Text, hours: Z, authorization: Text, private: B, limit: Z --> mapMeasurements() --> Text
-     * Descripción: Procesa map measurements y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee la base de datos
+    // + mode: Text, hours: N, authorization: Autorizacion, private: B, limit: N
+    //     -->
+    //         mapMeasurements() --x
+    //     <--
+    // Datos
+    //
+    // ----------------------------------------------------------------
     public static function mapMeasurements(string $mode,int $hours,array $authorization,bool $private,int $limit): array {
         $where=[AeriqQueryCatalog::MAP_VALID_FILTER,AeriqQueryCatalog::MAP_OZONE_FILTER,AeriqQueryCatalog::MAP_LATITUDE_FILTER,AeriqQueryCatalog::MAP_LONGITUDE_FILTER,AeriqQueryCatalog::MAP_SOURCE_FILTER];
         $params=[$mode==='simulated'?1:0];
@@ -167,10 +272,19 @@ final class AeriqRepository {
         return self::rows($query,$params);
     }
 
-    /**
-     * Diseño lógico: simulated: B, from?: Text, to?: Text, authorization: Text, box?: [R] --> assistantCells() --> [Text]
-     * Descripción: Ozono válido agrupado por punto: lo publicado y, si hay autorización, lo de su organización (campaña y operador).
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee la base de datos
+    // + simulated: B, from: None | Text, to: None | Text, authorization: Autorizacion, box: None | [ R ]_4
+    //     -->
+    //         assistantCells() --x
+    //     <--
+    // [ Fila ]
+    //
+    // Ozono válido agrupado por punto: lo publicado y, si hay autorización, lo de su organización (campaña
+    // y operador).
+    //
+    // ----------------------------------------------------------------
     public static function assistantCells(bool $simulated,?string $from,?string $to,array $authorization,?array $box=null): array {
         $where=[AeriqQueryCatalog::MAP_VALID_FILTER,AeriqQueryCatalog::MAP_OZONE_FILTER,AeriqQueryCatalog::MAP_SOURCE_FILTER];$params=[$simulated?1:0];
         $visible=AeriqQueryCatalog::ASSISTANT_PUBLIC;
@@ -188,10 +302,15 @@ final class AeriqRepository {
         return self::rows(AeriqQueryCatalog::ASSISTANT_SELECT.AeriqQueryCatalog::UMBRALES_O3.AeriqQueryCatalog::Q_AERIQ_MAP_DATA_2.AeriqQueryCatalog::JOIN_UMBRALES_O3.AeriqQueryCatalog::Q_AERIQ_MAP_DATA_3.implode(AeriqQueryCatalog::Q_AERIQ_MAP_DATA_4,$where).AeriqQueryCatalog::ASSISTANT_GROUP,$params);
     }
 
-    /**
-     * Diseño lógico: criteria: Text --> readingFilters() --> Text
-     * Descripción: Procesa reading filters y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + criteria: Datos
+    //     -->
+    //         readingFilters() --x
+    //     <--
+    // Datos
+    //
+    // ----------------------------------------------------------------
     public static function readingFilters(array $criteria): array {
         $where=[AeriqQueryCatalog::REPORT_ORG_FILTER,AeriqQueryCatalog::REPORT_MAGNITUDE_FILTER];
         $params=[(int)$criteria['organizationId']];
@@ -214,38 +333,63 @@ final class AeriqRepository {
         return [$where,$params];
     }
 
-    /**
-     * Diseño lógico: codes: Text --> objectivesByCode() --> Text
-     * Descripción: Procesa objectives by code y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee la base de datos
+    // + codes: [ Text ]
+    //     -->
+    //         objectivesByCode() --x
+    //     <--
+    // Datos
+    //
+    // ----------------------------------------------------------------
     public static function objectivesByCode(array $codes): array {
         if (!$codes) return [];
         $query=AeriqQueryCatalog::Q_AERIQ_REQUEST_3.implode(AeriqQueryCatalog::Q_AERIQ_REQUEST_4,array_fill(0,count($codes),AeriqQueryCatalog::Q_AERIQ_REQUEST_5)).AeriqQueryCatalog::Q_AERIQ_REQUEST_6;
         return self::rows($query,$codes);
     }
 
-    /**
-     * Diseño lógico: codes: [Text] --> resultsByCode() --> [ResultadoSolicitud]
-     * Descripción: Devuelve los resultados activos del catálogo cuyos códigos se indican.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + codes: [ Text ]
+    //     -->
+    //         resultsByCode() --x
+    //     <--
+    // Datos
+    //
+    // Devuelve los resultados activos del catálogo cuyos códigos se indican.
+    //
+    // ----------------------------------------------------------------
     public static function resultsByCode(array $codes): array {
         if (!$codes) return [];
         return self::rows(sprintf(AeriqQueryCatalog::RESULTS_BY_CODE,implode(',',array_fill(0,count($codes),'?'))),$codes);
     }
 
-    /**
-     * Diseño lógico: deviceId: Z, organizationId: Z, campaignId: Z --> deviceBelongsToCampaign() --> B
-     * Descripción: Procesa device belongs to campaign y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee la base de datos
+    // + device_id: N, organization_id: N, campaign_id: None | N
+    //     -->
+    //         deviceBelongsToCampaign() --x
+    //     <--
+    // B
+    //
+    // ----------------------------------------------------------------
     public static function deviceBelongsToCampaign(int $deviceId,int $organizationId,?int $campaignId): bool {
         $query=AeriqQueryCatalog::Q_AERIQ_DEVICE_SAVE_1.AeriqQueryCatalog::CAMPANA_ORB.AeriqQueryCatalog::Q_AERIQ_DEVICE_SAVE_2;
         return self::one($query,[$deviceId,$organizationId,$campaignId])!==null;
     }
 
-    /**
-     * Diseño lógico: workerId: Z, organizationId: Z, campaignId: Z --> workerEligibleForCampaign() --> B
-     * Descripción: Procesa worker eligible for campaign y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee la base de datos
+    // + worker_id: N, organization_id: N, campaign_id: N
+    //     -->
+    //         workerEligibleForCampaign() --x
+    //     <--
+    // B
+    //
+    // ----------------------------------------------------------------
     public static function workerEligibleForCampaign(int $workerId,int $organizationId,int $campaignId): bool {
         $query=AeriqQueryCatalog::Q_AERIQ_DEVICE_SAVE_3.AeriqQueryCatalog::PUEDE_MEDIR.AeriqQueryCatalog::Q_AERIQ_DEVICE_SAVE_4;
         return self::one($query,[$workerId,$organizationId,$campaignId])!==null;

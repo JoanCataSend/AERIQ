@@ -2,7 +2,7 @@ package com.aeriq.app.data;
 /*
  * Fichero: PlaceSearch.java
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/android/app/src/main/java/com/aeriq/app/data.
+ * Descripción: Búsqueda de lugares para el mapa (Photon y, sin conexión, el geocodificador del sistema).
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -27,12 +27,15 @@ public final class PlaceSearch {
     public static final class Place {
         public final String name, detail;
         public final double latitude, longitude;
-        /**
-         * Diseño lógico: name: Text, detail: Text, latitude: R, longitude: R, box: R, kind: Text --> Place() --> Text
-         * Descripción: Procesa place y devuelve el resultado correspondiente.
-         */
         public final double[] box;
         public final String kind;
+        // ----------------------------------------------------------------
+        //
+        // + name: Text, detail: Text, latitude: R, longitude: R, box: [ R ], kind: Text
+        //     -->
+        //         Place() -->
+        //
+        // ----------------------------------------------------------------
         Place(String name, String detail, double latitude, double longitude, double[] box, String kind) {
             this.name = name;
             this.detail = detail;
@@ -42,10 +45,14 @@ public final class PlaceSearch {
             this.kind = kind == null ? "" : kind;
         }
 
-        /**
-         * Diseño lógico: zoom() --> R
-         * Descripción: Procesa zoom y devuelve el resultado correspondiente.
-         */
+        // ----------------------------------------------------------------
+        //
+        // +
+        //         zoom() <--
+        //     <--
+        // R
+        //
+        // ----------------------------------------------------------------
         public double zoom() {
             switch (kind) {
                 case "country": return 6;
@@ -60,35 +67,52 @@ public final class PlaceSearch {
         }
     }
 
-    /**
-     * Diseño lógico: PlaceSearch() --> Text
-     * Descripción: Procesa place search y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         PlaceSearch() -->
+    //
+    // ----------------------------------------------------------------
     private PlaceSearch() {}
 
-    /**
-     * Diseño lógico: latitude: R, longitude: R --> cityKey() --> Text
-     * Descripción: Procesa city key y devuelve el resultado correspondiente.
-     */
     private static final Map<String, String> CITIES = new java.util.concurrent.ConcurrentHashMap<>();
+    // ----------------------------------------------------------------
+    //
+    // - latitude: R, longitude: R
+    //     -->
+    //         cityKey() --x
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     private static String cityKey(double latitude, double longitude) {
         return String.format(Locale.ROOT, "%.3f,%.3f", latitude, longitude);
     }
 
-    /**
-     * Diseño lógico: latitude: R, longitude: R --> cachedCity() --> Text
-     * Descripción: Procesa cached city y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + latitude: R, longitude: R
+    //     -->
+    //         cachedCity() --x
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     public static String cachedCity(double latitude, double longitude) { return CITIES.get(cityKey(latitude, longitude)); }
 
     /**
      * Ciudad o pueblo de unas coordenadas (sin calle). Primero el geocodificador del sistema y, si no responde,
      * Photon. Devuelve null si ninguno lo sabe. Hace red: llamar fuera del hilo principal.
      */
-    /**
-     * Diseño lógico: context: Text, latitude: R, longitude: R --> city() --> Text
-     * Descripción: Procesa city y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + context: Contexto, latitude: R, longitude: R
+    //     -->
+    //         city() --x
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     public static String city(Context context, double latitude, double longitude) {
         String key = cityKey(latitude, longitude);
         String known = CITIES.get(key);
@@ -100,15 +124,16 @@ public final class PlaceSearch {
         return name;
     }
 
-    /**
-     * Diseño lógico: (Context context, double latitude, double longitude) → androidCity() → String; según doc/android_design.md.
-     * Descripción: Describe la operación realizada y su resultado.
-     */
     @SuppressWarnings("deprecation")
-    /**
-     * Diseño lógico: context: Text, latitude: R, longitude: R --> androidCity() --> Text
-     * Descripción: Procesa android city y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - context: Contexto, latitude: R, longitude: R
+    //     -->
+    //         androidCity() --x
+    //     <--
+    // Text | IOException
+    //
+    // ----------------------------------------------------------------
     private static String androidCity(Context context, double latitude, double longitude) throws IOException {
         if (!Geocoder.isPresent()) return null;
         List<Address> found = new Geocoder(context, Locale.getDefault()).getFromLocation(latitude, longitude, 1);
@@ -120,10 +145,15 @@ public final class PlaceSearch {
         return null;
     }
 
-    /**
-     * Diseño lógico: latitude: R, longitude: R --> photonCity() --> Text
-     * Descripción: Procesa photon city y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - latitude: R, longitude: R
+    //     -->
+    //         photonCity() --x
+    //     <--
+    // Text | Exception
+    //
+    // ----------------------------------------------------------------
     private static String photonCity(double latitude, double longitude) throws Exception {
         JSONArray features = new JSONObject(get(new URL(String.format(Locale.ROOT,
             "https://photon.komoot.io/reverse?limit=1&lat=%.5f&lon=%.5f", latitude, longitude)))).getJSONArray("features");
@@ -141,10 +171,15 @@ public final class PlaceSearch {
         return null;
     }
 
-    /**
-     * Diseño lógico: context: Text, query: Text, limit: Z --> search() --> [ Text ]
-     * Descripción: Procesa search y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + context: Contexto, query: Text, limit: N
+    //     -->
+    //         search() --x
+    //     <--
+    // [ Place ] | IOException
+    //
+    // ----------------------------------------------------------------
     public static List<Place> search(Context context, String query, int limit) throws IOException {
         String term = query.trim();
         if (term.isEmpty()) return Collections.emptyList();
@@ -157,10 +192,16 @@ public final class PlaceSearch {
         return android(context, term, limit);
     }
 
-    /**
-     * Diseño lógico: url: Text --> get() --> Text
-     * Descripción: Procesa get y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: accede a la red
+    // - url: URL
+    //     -->
+    //         get() --x
+    //     <--
+    // Text | IOException
+    //
+    // ----------------------------------------------------------------
     private static String get(URL url) throws IOException {
         HttpURLConnection connection = (HttpURLConnection) url.openConnection();
         try {
@@ -171,10 +212,6 @@ public final class PlaceSearch {
             if (connection.getResponseCode() != 200) throw new IOException("HTTP " + connection.getResponseCode());
             StringBuilder content = new StringBuilder();
 
-          /**
-           * Diseño lógico: reader: Text, StandardCharsets.UTF_8): Text --> try() --> Text
-           * Descripción: Procesa try y devuelve el resultado correspondiente.
-           */
             try (Reader reader = new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8)) {
                 char[] buffer = new char[4096];
                 int count;
@@ -189,10 +226,15 @@ public final class PlaceSearch {
         }
     }
 
-    /**
-     * Diseño lógico: term: Text, limit: Z --> photon() --> [ Text ]
-     * Descripción: Procesa photon y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - term: Text, limit: N
+    //     -->
+    //         photon() --x
+    //     <--
+    // [ Place ] | Exception
+    //
+    // ----------------------------------------------------------------
     private static List<Place> photon(String term, int limit) throws Exception {
         URL url = new URL("https://photon.komoot.io/api/?limit=" + limit + "&q="
             + URLEncoder.encode(term, "UTF-8"));
@@ -224,15 +266,16 @@ public final class PlaceSearch {
         return places;
     }
 
-    /**
-     * Diseño lógico: (Context context, String term, int limit) → android() → List<Place>; según doc/android_design.md.
-     * Descripción: Describe la operación realizada y su resultado.
-     */
     @SuppressWarnings("deprecation")
-    /**
-     * Diseño lógico: context: Text, term: Text, limit: Z --> android() --> [ Text ]
-     * Descripción: Procesa android y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - context: Contexto, term: Text, limit: N
+    //     -->
+    //         android() --x
+    //     <--
+    // [ Place ] | IOException
+    //
+    // ----------------------------------------------------------------
     private static List<Place> android(Context context, String term, int limit) throws IOException {
         if (!Geocoder.isPresent()) throw new IOException("No hay servicio de búsqueda disponible");
         List<Address> addresses = new Geocoder(context, Locale.getDefault()).getFromLocationName(term, limit);

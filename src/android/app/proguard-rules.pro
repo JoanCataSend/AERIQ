@@ -1,14 +1,6 @@
 # Fichero: proguard-rules.pro
 # Autor: Codigo Norte
-# Descripción: Archivo fuente de src/android/app.
-# Fecha: 2026-09-25
-# Copyright (c) 2026 Codigo Norte
-# Autor: Codigo Norte
-# Descripción: Archivo fuente de src/android/app.
-# Fecha: 2026-09-25
-# Copyright (c) 2026 Codigo Norte
-# Autor: Codigo Norte
-# Descripción: Archivo fuente de src/android/app.
+# Descripción: Reglas de ofuscación y reducción de código para la versión de publicación.
 # Fecha: 2026-09-25
 # Copyright (c) 2026 Codigo Norte
 # Add project specific ProGuard rules here.

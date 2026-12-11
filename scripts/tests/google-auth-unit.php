@@ -2,7 +2,7 @@
 /*
  * Fichero: google-auth-unit.php
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de scripts/tests.
+ * Descripción: Pruebas unitarias de la verificación de tokens de Google (FirebaseAuth) con certificados de prueba.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -26,10 +26,14 @@ require_once $root . '/src/web/server/FirebaseAuth.php';
 $passed = 0;
 $failed = 0;
 
-/**
- * Diseño lógico: condition: B, label: Text --> check()
- * Descripción: Registra un fallo con su mensaje cuando la condición evaluada es falsa.
- */
+// ----------------------------------------------------------------
+//
+// # effects: escribe la respuesta HTTP
+// condition: B, label: Text --> check()
+//
+// Registra un fallo con su mensaje cuando la condición evaluada es falsa.
+//
+// ----------------------------------------------------------------
 function check(bool $condition, string $label): void {
     global $passed, $failed;
     if ($condition) {
@@ -41,10 +45,11 @@ function check(bool $condition, string $label): void {
     echo "FALLO {$label}\n";
 }
 
-/**
- * Diseño lógico: fn: Text, status: Z, label: Text --> expect_auth_error()
- * Descripción: Procesa expect auth error y devuelve el resultado correspondiente..
- */
+// ----------------------------------------------------------------
+//
+// fn: Funcion, status: N, label: Text --> expect_auth_error()
+//
+// ----------------------------------------------------------------
 function expect_auth_error(callable $fn, int $status, string $label): void {
     $category=match ($status) {
         401=>'unauthenticated', 403=>'forbidden', 404=>'not_found', 409=>'conflict',

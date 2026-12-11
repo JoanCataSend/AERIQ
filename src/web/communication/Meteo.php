@@ -14,11 +14,15 @@ const METEO_CIELO=[0=>'despejado',1=>'casi despejado',2=>'parcialmente nublado',
     66=>'lluvia helada',67=>'lluvia helada fuerte',71=>'nieve débil',73=>'nieve',75=>'nieve fuerte',77=>'granizo fino',80=>'chubascos débiles',81=>'chubascos',
     82=>'chubascos fuertes',85=>'chubascos de nieve',86=>'chubascos de nieve fuertes',95=>'tormenta',96=>'tormenta con granizo',99=>'tormenta con granizo fuerte'];
 
-/**
- * Diseño lógico: lat: R, lon: R, url: Text, timeout: Z --> meteo_consultar() --> tiempo?: Text
- * Descripción: Tiempo ahora y de los próximos 3 días (hora de España). Null si Open-Meteo no responde o la respuesta no es válida.
- * Solo se envían las coordenadas del lugar preguntado (un lugar público, nunca la posición de un sensor).
- */
+// ----------------------------------------------------------------
+//
+// # effects: accede a la red, escribe en el registro de errores
+// lat: R, lon: R, url: Text, timeout: Z --> meteo_consultar() --> None | Datos
+//
+// Tiempo ahora y de los próximos 3 días (hora de España). Null si Open-Meteo no responde o la
+// respuesta no es válida.
+//
+// ----------------------------------------------------------------
 function meteo_consultar(float $lat,float $lon,string $url,int $timeout=6): ?array {
     $query=http_build_query(['latitude'=>round($lat,3),'longitude'=>round($lon,3),'timezone'=>'Europe/Madrid','forecast_days'=>3,'wind_speed_unit'=>'kmh',
         'current'=>'temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m',

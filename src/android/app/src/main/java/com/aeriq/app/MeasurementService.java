@@ -48,17 +48,31 @@ public final class MeasurementService extends Service {
     // Con la pantalla apagada el procesador duerme y los reintentos de envío (cada 30 s) no llegarían a
     // ejecutarse. Se renueva cada media hora mientras el servicio vive y se suelta al parar.
     private final Runnable renewWakeLock = new Runnable() {
+        // ----------------------------------------------------------------
+        //
+        // # effects: usa otros hilos o temporizadores
+        // +
+        //         run() <--
+        //
+        // ----------------------------------------------------------------
         @Override public void run() {
             if (wakeLock != null) wakeLock.acquire(WAKE_LOCK_MS);
             main.postDelayed(this, WAKE_LOCK_MS / 2);
         }
     };
 
-    /**
-     * Diseño lógico: context: Text, sensor: Text --> start()
-     * Descripción: Arranca o actualiza el servicio. Solo se puede llamar con la app delante: Android no deja
-     * iniciar un servicio en primer plano desde segundo plano.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: muestra notificaciones
+    // + context: Contexto, sensor: Text
+    //     -->
+    //         start() --x
+    //     <--
+    // B
+    //
+    // Arranca o actualiza el servicio. Solo se puede llamar con la app delante: Android no deja.
+    //
+    // ----------------------------------------------------------------
     static boolean start(Context context, String sensor) {
         Intent intent = new Intent(context, MeasurementService.class).setAction(ACTION_START)
             .putExtra(EXTRA_SENSOR, sensor == null ? "" : sensor);
@@ -72,24 +86,43 @@ public final class MeasurementService extends Service {
         }
     }
 
-    /**
-     * Diseño lógico: context: Text --> stop()
-     * Descripción: Detiene el servicio si estaba en marcha.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + context: Contexto
+    //     -->
+    //         stop() --x
+    //
+    // Detiene el servicio si estaba en marcha.
+    //
+    // ----------------------------------------------------------------
     static void stop(Context context) {
         context.stopService(new Intent(context, MeasurementService.class));
     }
 
-    /**
-     * Diseño lógico: isRunning() --> B
-     * Descripción: Indica si el servicio está activo.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         isRunning() --x
+    //     <--
+    // B
+    //
+    // Indica si el servicio está activo.
+    //
+    // ----------------------------------------------------------------
     static boolean isRunning() { return running; }
 
-    /**
-     * Diseño lógico: (Intent intent, int flags, int id) --> onStartCommand() --> Z
-     * Descripción: Muestra la notificación fija o atiende «Parar de medir».
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: muestra notificaciones
+    // + intent: Intencion, flags: Z, id: N
+    //     -->
+    //         onStartCommand() -->
+    //     <--
+    // Z
+    //
+    // Muestra la notificación fija o atiende «Parar de medir».
+    //
+    // ----------------------------------------------------------------
     @Override public int onStartCommand(Intent intent, int flags, int id) {
         if (intent != null && ACTION_STOP.equals(intent.getAction())) {
             CaptureRuntime.get(this).stop();
@@ -122,6 +155,14 @@ public final class MeasurementService extends Service {
         return START_STICKY;
     }
 
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         types() <--
+    //     <--
+    // Z
+    //
+    // ----------------------------------------------------------------
     /**
      * Tipos del servicio según los permisos concedidos: Android 14+ cierra la app si se declara un tipo sin su
      * permiso. Sin ubicación la medición sigue (la lectura se guarda sin posición, como con la app abierta).
@@ -138,14 +179,31 @@ public final class MeasurementService extends Service {
         return types == 0 ? ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE : types;
     }
 
+    // ----------------------------------------------------------------
+    //
+    // - permission: Text
+    //     -->
+    //         granted() <--
+    //     <--
+    // B
+    //
+    // ----------------------------------------------------------------
     private boolean granted(String permission) {
         return checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED;
     }
 
-    /**
-     * Diseño lógico: sensor: Text --> notification() --> Text
-     * Descripción: Notificación fija: tocarla abre la app; el botón para la medición.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz, muestra notificaciones
+    // - sensor: Text
+    //     -->
+    //         notification() -->
+    //     <--
+    // Notification
+    //
+    // Notificación fija: tocarla abre la app; el botón para la medición.
+    //
+    // ----------------------------------------------------------------
     private Notification notification(String sensor) {
         int immutable = PendingIntent.FLAG_IMMUTABLE;
         PendingIntent open = PendingIntent.getActivity(this, 0,
@@ -183,10 +241,14 @@ public final class MeasurementService extends Service {
         return builder.build();
     }
 
-    /**
-     * Diseño lógico: onDestroy()
-     * Descripción: Suelta el bloqueo de suspensión y quita la notificación.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         onDestroy() -->
+    //
+    // Suelta el bloqueo de suspensión y quita la notificación.
+    //
+    // ----------------------------------------------------------------
     @Override public void onDestroy() {
         running = false;
         CaptureRuntime.get(this).serviceDestroyed();
@@ -196,9 +258,16 @@ public final class MeasurementService extends Service {
         super.onDestroy();
     }
 
-    /**
-     * Diseño lógico: (Intent intent) --> onBind() --> Text
-     * Descripción: No admite enlace: se controla con start() y stop().
-     */
+    // ----------------------------------------------------------------
+    //
+    // + intent: Intencion
+    //     -->
+    //         onBind() --x
+    //     <--
+    // IBinder
+    //
+    // No admite enlace: se controla con start() y stop().
+    //
+    // ----------------------------------------------------------------
     @Override public IBinder onBind(Intent intent) { return null; }
 }

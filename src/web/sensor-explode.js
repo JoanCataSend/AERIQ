@@ -65,17 +65,52 @@
   };
 
   const A=typeof anime!=='undefined'&&anime&&typeof anime.animate==='function'&&typeof anime.onScroll==='function'?anime:null;
+  // ----------------------------------------------------------------
+  //
+  // s: Text --> q() --> Datos
+  //
+  // ----------------------------------------------------------------
   const q=s=>root.querySelector(s),qa=s=>[...root.querySelectorAll(s)];
   const stage=q('[data-xv-stage]'),scene=q('[data-xv-scene]'),body=q('[data-xv-body]');
   const svg=q('[data-xv-lines]'),list=q('[data-xv-callouts]');
   const legend=q('[data-xv-legend]'),dots=qa('[data-xv-dot]');
   if(!stage||!scene||!body)return;
   const SVGNS='http://www.w3.org/2000/svg';
+  // ----------------------------------------------------------------
+  //
+  // a: Datos, b: Datos, v: R --> clamp() --> R
+  //
+  // ----------------------------------------------------------------
   const clamp=(a,b,v)=>Math.min(b,Math.max(a,v)),clamp01=v=>clamp(0,1,v);
+  // ----------------------------------------------------------------
+  //
+  // p: Punto --> easeInOut() --> Datos
+  //
+  // ----------------------------------------------------------------
   const easeInOut=p=>p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;
+  // ----------------------------------------------------------------
+  //
+  // s: Text --> media() --> None
+  //
+  // ----------------------------------------------------------------
   const media=s=>{try{return window.matchMedia?window.matchMedia(s):null;}catch{return null;}};
+  // ----------------------------------------------------------------
+  //
+  // s: Text --> mq() --> B
+  //
+  // ----------------------------------------------------------------
   const mq=s=>Boolean(media(s)?.matches);
+  // ----------------------------------------------------------------
+  //
+  // s: Text, n: N --> nums() --> Text
+  //
+  // ----------------------------------------------------------------
   const nums=(s,n)=>(s||'').trim().split(/\s+/).map(Number).slice(0,n);
+  // ----------------------------------------------------------------
+  //
+  // v: R --> pad() --> Text
+  //
+  // ----------------------------------------------------------------
   const pad=v=>String(v).padStart(2,'0');
 
   // Piezas en orden de montaje, de arriba abajo: tapa, SparkFun, batería, sensor de ozono, carcasa.
@@ -99,18 +134,39 @@
 
   // Separación de cada pieza al aislar otra: claves l0…l4 para que anime.js las anime como propiedades del objeto.
   const lifts={};layers.forEach((L,i)=>{lifts['l'+i]=0;});
+  // ----------------------------------------------------------------
+  //
+  // i: N --> lift() --> Datos
+  //
+  // ----------------------------------------------------------------
   const lift=i=>lifts['l'+i];
   const st={progress:0,extra:0,wobble:0,reveals:layers.map(()=>0)};
   let geo=null,mode='static',touch=false,hoverIdx=-1,focusIdx=-1,pinnedIdx=-1,activeIdx=-1,isOpen=false,hoverSuppressed=false;
   let settleTimer=0,frame=0,legendIdx=-2,resizeObs=null,teardown=null,scrollObs=null,lastY=0,lastT=0,vel=0;
   const off=[];
+  // ----------------------------------------------------------------
+  //
+  // target: Elemento, type: Text, opts: Opciones --> on()
+  //
+  // ----------------------------------------------------------------
   const on=(target,type,fn,opts)=>{if(!target)return;target.addEventListener(type,fn,opts);off.push(()=>target.removeEventListener(type,fn,opts));};
+  // ----------------------------------------------------------------
+  //
+  // target: Elemento, vars: [ Datos ], instant: Datos --> tween() --> None
+  //
+  // ----------------------------------------------------------------
   // Anima con anime.js; sin él (o con instant) aplica los valores finales al momento.
   const tween=(target,vars,instant)=>{
     if(A&&!instant)return A.animate(target,vars);
     Object.keys(vars).forEach(k=>{if(k in target&&typeof vars[k]==='number')target[k]=vars[k];});vars.onUpdate?.();return null;
   };
 
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // measure()
+  //
+  // ----------------------------------------------------------------
   /* Medidas: unidad u (ancho de referencia de las carcasas), posiciones abiertas y cerradas de cada pieza. */
   function measure(){
     const W=stage.clientWidth,H=stage.clientHeight;
@@ -136,6 +192,12 @@
     layers.forEach(L=>{L.ch=L.callout?.offsetHeight||0;});
     if(svg){const r=body.getBoundingClientRect();svg.setAttribute('viewBox',`0 0 ${Math.round(r.width)} ${Math.round(r.height)}`);}
   }
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // u: Usuario --> place()
+  //
+  // ----------------------------------------------------------------
   // Fija la unidad u y calcula la posición abierta (pila centrada) y la cerrada (dentro de la carcasa) de cada pieza.
   function place(u){
     geo.u=u;stage.style.setProperty('--u',u+'px');
@@ -148,6 +210,11 @@
       else{L.cx=0;L.cy=0;L.cs=1;}
     });
   }
+  // ----------------------------------------------------------------
+  //
+  // openBox() --> Datos
+  //
+  // ----------------------------------------------------------------
   // Caja en pantalla de la pila abierta del todo (sin desplazamiento ni efectos), y centro del escenario.
   function openBox(){
     const saved=[st.progress,st.extra,st.wobble,geo.ox,geo.oy],savedLifts=Object.assign({},lifts);
@@ -160,6 +227,12 @@
     return {w:r-l,h:b-t,cx:(l+r)/2,cy:(t+b)/2,sx:sr.left+sr.width/2,sy:sr.top+sr.height/2};
   }
 
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // probe: Datos --> render() --> Datos
+  //
+  // ----------------------------------------------------------------
   /* Un fotograma: escena, piezas, pared frontal, sensor cerrado, etiquetas y leyenda. */
   function render(probe){
     if(!probe)frame=0;
@@ -194,8 +267,19 @@
     if(nowOpen!==isOpen){isOpen=nowOpen;applyActive();}
     if(geo.mobile)drawLegend();else drawCallouts();
   }
+  // ----------------------------------------------------------------
+  //
+  // schedule()
+  //
+  // ----------------------------------------------------------------
   const schedule=()=>{if(!frame)frame=requestAnimationFrame(()=>render());}; // rAF pasa un tiempo: no es «probe»
 
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // l: Datos, shown: Datos --> countUp()
+  //
+  // ----------------------------------------------------------------
   /* Número de la etiqueta: cuenta de 00 a su posición al aparecer (solo con animación); al ocultarse vuelve a su valor. */
   function countUp(L,shown){
     if(!L.num)return;
@@ -207,6 +291,12 @@
       onUpdate:()=>{L.num.textContent=pad(Math.round(box.v));},onComplete:()=>{L.num.textContent=final;L.counter=null;}});
   }
 
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // drawCallouts() --> Datos
+  //
+  // ----------------------------------------------------------------
   /* Etiquetas: cada una se alinea con su pieza; si dos chocan, la de abajo baja y, si no caben, suben desde el final. */
   function drawCallouts(){
     if(!list||!svg)return;
@@ -240,6 +330,12 @@
     });
   }
 
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // drawLegend()
+  //
+  // ----------------------------------------------------------------
   /* Leyenda contextual (móvil): la pieza aislada o, si no hay, la última que se ha abierto. */
   function drawLegend(){
     if(!legend)return;
@@ -253,17 +349,34 @@
     dots.forEach((d,i)=>{d.classList.toggle('is-on',i===idx);d.setAttribute('aria-pressed',String(i===pinnedIdx));});
   }
 
+  // ----------------------------------------------------------------
+  //
+  // updateActive()
+  //
+  // ----------------------------------------------------------------
   /* Aislamiento: fijada (clic/toque) > enfocada (teclado) > bajo el cursor. */
   function updateActive(){
     const idx=pinnedIdx>=0?pinnedIdx:focusIdx>=0?focusIdx:hoverIdx;
     if(idx===activeIdx){syncPressed();return;}
     activeIdx=idx;applyActive();
   }
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // syncPressed()
+  //
+  // ----------------------------------------------------------------
   // aria-pressed refleja solo la pieza fijada (clic, toque o Intro), aunque el foco ya la aislara.
   function syncPressed(){
     layers.forEach((L,i)=>L.el.setAttribute('aria-pressed',String(i===pinnedIdx)));
     dots.forEach((d,i)=>d.setAttribute('aria-pressed',String(i===pinnedIdx)));
   }
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // applyActive()
+  //
+  // ----------------------------------------------------------------
   function applyActive(){
     const idx=isOpen?activeIdx:-1;
     root.classList.toggle('is-isolating',idx>=0);
@@ -296,6 +409,11 @@
   on(stage,'click',e=>{if(!e.target.closest('[data-xv-layer]')&&pinnedIdx>=0){pinnedIdx=-1;updateActive();}});
   on(root,'keydown',e=>{if(e.key==='Escape'&&pinnedIdx>=0){pinnedIdx=-1;updateActive();}});
 
+  // ----------------------------------------------------------------
+  //
+  // onScrollMove()
+  //
+  // ----------------------------------------------------------------
   /* Velocidad del scroll (px/s, con signo y suavizada): separación y giro extra, que vuelven con un muelle al parar. */
   function onScrollMove(){
     if(mode!=='pinned')return;
@@ -315,11 +433,23 @@
     settleTimer=setTimeout(()=>{vel=0;tween(st,{extra:0,wobble:0,duration:CONFIG.settle.duration,ease:CONFIG.settle.ease,onUpdate:schedule});},140);
   }
 
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // setStatic()
+  //
+  // ----------------------------------------------------------------
   function setStatic(){
     mode='static';root.classList.add('is-static');root.classList.remove('is-pinned');root.style.removeProperty('--xv-runway');
     st.progress=1;st.extra=0;st.wobble=0;measure();render();
   }
 
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // is_touch: B --> setPinned()
+  //
+  // ----------------------------------------------------------------
   /* Modo fijado: la sección se alarga, el contenido queda sticky y el scroll mueve st.progress de 0 a 1. */
   function setPinned(isTouch){
     mode='pinned';touch=isTouch;
@@ -338,6 +468,11 @@
 
   /* Elige el modo según el puntero y la preferencia de movimiento; se repite si cambian. */
   const queries={fine:media('(pointer: fine)'),coarse:media('(pointer: coarse)'),reduce:media('(prefers-reduced-motion: reduce)')};
+  // ----------------------------------------------------------------
+  //
+  // setup()
+  //
+  // ----------------------------------------------------------------
   function setup(){
     teardown?.();teardown=null;
     const fine=queries.fine?.matches,coarse=queries.coarse?.matches,reduce=queries.reduce?.matches;
@@ -345,6 +480,11 @@
     teardown=setPinned(Boolean(coarse));
   }
 
+  // ----------------------------------------------------------------
+  //
+  // refresh()
+  //
+  // ----------------------------------------------------------------
   function refresh(){measure();render();scrollObs?.refresh();}
   root.classList.add('xv-ready');
   if(typeof ResizeObserver!=='undefined'){resizeObs=new ResizeObserver(()=>{measure();render();});resizeObs.observe(stage);}
@@ -354,6 +494,12 @@
   Object.values(queries).forEach(m=>{if(m?.addEventListener)on(m,'change',setup);});
   setup();
 
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // destroy()
+  //
+  // ----------------------------------------------------------------
   /* Limpieza: listeners, observador, animaciones y estilos en línea (al salir de la página sin caché). */
   function destroy(){
     off.splice(0).forEach(f=>f());

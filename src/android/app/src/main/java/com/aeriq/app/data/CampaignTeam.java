@@ -2,7 +2,7 @@ package com.aeriq.app.data;
 /*
  * Fichero: CampaignTeam.java
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/android/app/src/main/java/com/aeriq/app/data.
+ * Descripción: Cliente de mobile-team.php: operadores y sensores de la campaña para su administrador.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -13,15 +13,20 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/**
- * Diseño lógico: data: Text --> Operator() --> Text
- * Descripción: Describe la operación realizada y su resultado.
- */
 public final class CampaignTeam {
     public static final class Operator {
         public final long id;
         public final String name, sensor;
         public final boolean active, pending;
+        // ----------------------------------------------------------------
+        //
+        // + data: Datos
+        //     -->
+        //         Operator() -->
+        //     <--
+        // 0 | JSONException
+        //
+        // ----------------------------------------------------------------
         Operator(JSONObject data) throws JSONException {
             id = data.getLong("id");
             name = data.optString("nombre");
@@ -37,10 +42,15 @@ public final class CampaignTeam {
         public final String name, address, worker, lastReading;
         public final boolean active, simulated;
 
-      /**
-       * Diseño lógico: data: Text --> Device() --> Text
-       * Descripción: Procesa device y devuelve el resultado correspondiente.
-       */
+        // ----------------------------------------------------------------
+        //
+        // + data: Datos
+        //     -->
+        //         Device() -->
+        //     <--
+        // 0 | JSONException
+        //
+        // ----------------------------------------------------------------
         Device(JSONObject data) throws JSONException {
             id = data.getLong("id");
             name = data.optString("nombre");
@@ -57,10 +67,15 @@ public final class CampaignTeam {
     public final List<Operator> operators;
     public final List<Device> devices;
 
-  /**
-   * Diseño lógico: data: Text --> CampaignTeam() --> Text
-   * Descripción: Procesa campaign team y devuelve el resultado correspondiente.
-   */
+    // ----------------------------------------------------------------
+    //
+    // + data: Datos
+    //     -->
+    //         CampaignTeam() -->
+    //     <--
+    // 0 | JSONException
+    //
+    // ----------------------------------------------------------------
     CampaignTeam(JSONObject data) throws JSONException {
         JSONObject c = data.optJSONObject("campaign");
         campaign = c == null ? "" : c.optString("nombre");
@@ -74,28 +89,42 @@ public final class CampaignTeam {
         devices = Collections.unmodifiableList(orbs);
     }
 
-    /**
-     * Diseño lógico: empty() --> Text
-     * Descripción: Procesa empty y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         empty() --x
+    //     <--
+    // CampaignTeam | IllegalStateException
+    //
+    // ----------------------------------------------------------------
     public static CampaignTeam empty() {
         try { return new CampaignTeam(new JSONObject("{\"operators\":[],\"devices\":[]}")); }
         catch (JSONException impossible) { throw new IllegalStateException(impossible); }
     }
 
-    /**
-     * Diseño lógico: address: Text --> byAddress() --> Text
-     * Descripción: Procesa by address y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + address: Text
+    //     -->
+    //         byAddress() <--
+    //     <--
+    // Device
+    //
+    // ----------------------------------------------------------------
     public Device byAddress(String address) {
         for (Device device : devices) if (device.address.equalsIgnoreCase(address)) return device;
         return null;
     }
 
-    /**
-     * Diseño lógico: device: Text --> holder() --> Text
-     * Descripción: Procesa holder y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + device: Device
+    //     -->
+    //         holder() <--
+    //     <--
+    // Operator
+    //
+    // ----------------------------------------------------------------
     public Operator holder(Device device) {
         if (device == null || device.workerId == null) return null;
         for (Operator operator : operators) if (operator.id == device.workerId) return operator;

@@ -1,6 +1,6 @@
 # Fichero: build-plesk-package.py
 # Autor: Codigo Norte
-# Descripción: Archivo fuente de scripts.
+# Descripción: Empaqueta src/web para Plesk en .dist/ sin credenciales privadas ni dependencias instaladas.
 # Fecha: 2026-09-25
 # Copyright (c) 2026 Codigo Norte
 
@@ -13,8 +13,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "src" / "web"
 
-# Diseño lógico: deploy_files() --> Text
-
+# ----------------------------------------------------------------
+#
+# deploy_files() --> Text
+#
+# ----------------------------------------------------------------
 def deploy_files():
     """Lista explícita de código y recursos; no recorre configuración privada."""
     for path in sorted(WEB.iterdir()):
@@ -45,9 +48,13 @@ def deploy_files():
         yield firebase_config
     yield WEB / "vendor" / ".htaccess"
 
-# Diseño lógico: main() --> Text
-# Descripción: Coordina la ejecución del programa y devuelve su código de salida.
-
+# ----------------------------------------------------------------
+#
+# main() --> Text
+#
+# Coordina la ejecución del programa y devuelve su código de salida.
+#
+# ----------------------------------------------------------------
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", default=".dist/plesk/web")

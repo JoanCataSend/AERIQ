@@ -2,7 +2,7 @@ package com.aeriq.app.ui;
 /*
  * Fichero: SensorWidgets.java
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/android/app/src/main/java/com/aeriq/app/ui.
+ * Descripción: Piezas de la pantalla Mi sensor: estado, batería y lectura en directo.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -11,27 +11,28 @@ import android.graphics.*;
 import android.view.View;
 import java.util.*;
 
-/**
- * Diseño lógico: SensorWidgets() --> Text
- * Descripción: Describe la operación realizada y su resultado.
- */
 public final class SensorWidgets {
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         SensorWidgets() -->
+    //
+    // ----------------------------------------------------------------
     private SensorWidgets() {}
 
-    /**
-     * Diseño lógico: time: Z, value: R --> Point() --> Text
-     * Descripción: Describe la operación realizada y su resultado.
-     */
     public static final class Point {
         public final long time;
         public final double value;
+        // ----------------------------------------------------------------
+        //
+        // + time: Z, value: R
+        //     -->
+        //         Point() -->
+        //
+        // ----------------------------------------------------------------
         public Point(long time, double value) { this.time = time; this.value = value; }
     }
 
-    /**
-     * Diseño lógico: context: Text --> DayAreaChart() --> Text
-     * Descripción: Procesa day area chart y devuelve el resultado correspondiente.
-     */
     public static final class DayAreaChart extends View {
         private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -39,6 +40,13 @@ public final class SensorWidgets {
         private final Path stroke = new Path(), area = new Path();
         private List<Point> points = new ArrayList<>();
         private final float density;
+        // ----------------------------------------------------------------
+        //
+        // + context: Contexto
+        //     -->
+        //         DayAreaChart() -->
+        //
+        // ----------------------------------------------------------------
         public DayAreaChart(Context context) {
             super(context);
             density = context.getResources().getDisplayMetrics().density;
@@ -54,10 +62,13 @@ public final class SensorWidgets {
             setContentDescription("Gráfica de ozono de hoy");
         }
 
-        /**
-         * Diseño lógico: values: [ Text ] --> setPoints()
-         * Descripción: Procesa set points y devuelve el resultado correspondiente..
-         */
+        // ----------------------------------------------------------------
+        //
+        // + values: [ Point ]
+        //     -->
+        //         setPoints() -->
+        //
+        // ----------------------------------------------------------------
         public void setPoints(List<Point> values) {
             points = new ArrayList<>(values);
             points.sort(Comparator.comparingLong(point -> point.time));
@@ -67,10 +78,13 @@ public final class SensorWidgets {
             invalidate();
         }
 
-        /**
-         * Diseño lógico: (Canvas canvas) --> onDraw()
-         * Descripción: Describe la operación realizada y su resultado.
-         */
+        // ----------------------------------------------------------------
+        //
+        // + canvas: Lienzo
+        //     -->
+        //         onDraw() -->
+        //
+        // ----------------------------------------------------------------
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
             float width = getWidth(), height = getHeight();
@@ -126,15 +140,18 @@ public final class SensorWidgets {
         }
     }
 
-    /**
-     * Diseño lógico: context: Text --> QualityStrip() --> Text
-     * Descripción: Procesa quality strip y devuelve el resultado correspondiente.
-     */
     public static final class QualityStrip extends View {
         private static final int SEGMENTS = 13;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final int[] colors = new int[SEGMENTS];
         private final float density;
+        // ----------------------------------------------------------------
+        //
+        // + context: Contexto
+        //     -->
+        //         QualityStrip() -->
+        //
+        // ----------------------------------------------------------------
         public QualityStrip(Context context) {
             super(context);
             density = context.getResources().getDisplayMetrics().density;
@@ -142,10 +159,13 @@ public final class SensorWidgets {
             setContentDescription("Calidad del aire respirado hoy por tramos");
         }
 
-        /**
-         * Diseño lógico: points: [ Text ], medium: R, high: R --> setPoints()
-         * Descripción: Procesa set points y devuelve el resultado correspondiente..
-         */
+        // ----------------------------------------------------------------
+        //
+        // + points: [ Point ], medium: R, high: R
+        //     -->
+        //         setPoints() <--
+        //
+        // ----------------------------------------------------------------
         public void setPoints(List<Point> points, double medium, double high) {
             long start = Quality.startOfToday();
             long span = Math.max(1, System.currentTimeMillis() - start);
@@ -163,10 +183,13 @@ public final class SensorWidgets {
             invalidate();
         }
 
-        /**
-         * Diseño lógico: (Canvas canvas) --> onDraw()
-         * Descripción: Describe la operación realizada y su resultado.
-         */
+        // ----------------------------------------------------------------
+        //
+        // + canvas: Lienzo
+        //     -->
+        //         onDraw() -->
+        //
+        // ----------------------------------------------------------------
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
             float gap = 3 * density, height = getHeight();
@@ -185,10 +208,6 @@ public final class SensorWidgets {
         }
     }
 
-    /**
-     * Diseño lógico: context: Text --> HistoryBars() --> Text
-     * Descripción: Procesa history bars y devuelve el resultado correspondiente.
-     */
     public static final class HistoryBars extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -197,6 +216,13 @@ public final class SensorWidgets {
         private String[] labels = new String[0];
         private double medium = 60, high = 100;
         private final float density;
+        // ----------------------------------------------------------------
+        //
+        // + context: Contexto
+        //     -->
+        //         HistoryBars() -->
+        //
+        // ----------------------------------------------------------------
         public HistoryBars(Context context) {
             super(context);
             density = context.getResources().getDisplayMetrics().density;
@@ -206,10 +232,13 @@ public final class SensorWidgets {
             setContentDescription("Gráfica de barras de ozono");
         }
 
-        /**
-         * Diseño lógico: values: [ Text ], future: B, labels: Text, medium: R, high: R --> set()
-         * Descripción: Procesa set y devuelve el resultado correspondiente..
-         */
+        // ----------------------------------------------------------------
+        //
+        // + values: [ R ], future: [ B ], labels: [ Text ], medium: R, high: R
+        //     -->
+        //         set() -->
+        //
+        // ----------------------------------------------------------------
         public void set(Double[] values, boolean[] future, String[] labels, double medium, double high) {
             this.values = values;
             this.future = future;
@@ -222,10 +251,13 @@ public final class SensorWidgets {
             invalidate();
         }
 
-        /**
-         * Diseño lógico: (Canvas canvas) --> onDraw()
-         * Descripción: Describe la operación realizada y su resultado.
-         */
+        // ----------------------------------------------------------------
+        //
+        // + canvas: Lienzo
+        //     -->
+        //         onDraw() -->
+        //
+        // ----------------------------------------------------------------
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
             float width = getWidth(), labelArea = Math.max(26 * density, text.getTextSize() * 1.8f), chart = getHeight() - labelArea;
@@ -266,10 +298,6 @@ public final class SensorWidgets {
         }
     }
 
-    /**
-     * Diseño lógico: context: Text --> CompareChart() --> Text
-     * Descripción: Procesa compare chart y devuelve el resultado correspondiente.
-     */
     public static final class CompareChart extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -277,6 +305,13 @@ public final class SensorWidgets {
         private final List<Integer> colors = new ArrayList<>();
         private String[] labels = new String[0];
         private final float density;
+        // ----------------------------------------------------------------
+        //
+        // + context: Contexto
+        //     -->
+        //         CompareChart() -->
+        //
+        // ----------------------------------------------------------------
         public CompareChart(Context context) {
             super(context);
             density = context.getResources().getDisplayMetrics().density;
@@ -286,10 +321,13 @@ public final class SensorWidgets {
             setContentDescription("Comparación de zonas");
         }
 
-        /**
-         * Diseño lógico: values: [ Text ], lineColors: [ Text ], labels: Text --> set()
-         * Descripción: Procesa set y devuelve el resultado correspondiente..
-         */
+        // ----------------------------------------------------------------
+        //
+        // + values: [ [ R ] ], line_colors: [ Z ], labels: [ Text ]
+        //     -->
+        //         set() -->
+        //
+        // ----------------------------------------------------------------
         public void set(List<Double[]> values, List<Integer> lineColors, String[] labels) {
             series.clear();
             series.addAll(values);
@@ -299,10 +337,13 @@ public final class SensorWidgets {
             invalidate();
         }
 
-        /**
-         * Diseño lógico: (Canvas canvas) --> onDraw()
-         * Descripción: Describe la operación realizada y su resultado.
-         */
+        // ----------------------------------------------------------------
+        //
+        // + canvas: Lienzo
+        //     -->
+        //         onDraw() -->
+        //
+        // ----------------------------------------------------------------
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
             float width = getWidth(), labelArea = 28 * density, chart = getHeight() - labelArea;

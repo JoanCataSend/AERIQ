@@ -2,7 +2,7 @@
 /*
  * Fichero: auth.php
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/web.
+ * Descripción: Endpoint de cuentas web: sesión, inicio de sesión, Google, perfil y recuperación (cookie + CSRF).
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */

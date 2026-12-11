@@ -2,16 +2,17 @@
 /*
  * Fichero: SensorLink.php
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/web/server.
+ * Descripción: Campaña personal del operador, vínculo con su sensor y opción «Compartir con la red».
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
 declare(strict_types=1);
 
-/**
- * Diseño lógico: user: Z --> aeriq_personal_campaign() --> Text
- * Descripción: Describe la operación realizada y su resultado.
- */
+// ----------------------------------------------------------------
+//
+// user: Z --> aeriq_personal_campaign() --> Text
+//
+// ----------------------------------------------------------------
 function aeriq_personal_campaign(int $user): string { return 'Mis mediciones · '.$user; }
 
 /**
@@ -19,10 +20,12 @@ function aeriq_personal_campaign(int $user): string { return 'Mis mediciones · 
  * mediciones del mapa público. Una campaña creada por la organización no cambia: su publicación la
  * decide quien la administra. Devuelve si la campaña queda publicada y si es la personal.
  */
-/**
- * Diseño lógico: a: Text, data: Text --> aeriq_share() --> Text
- * Descripción: Describe la operación realizada y su resultado.
- */
+// ----------------------------------------------------------------
+//
+// # effects: escribe en la base de datos
+// a: Acceso, data: Datos --> aeriq_share() --> Datos | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function aeriq_share(array $a, array $data): array {
     $device = aeriq_int($data['deviceId'] ?? null);
     $share = aeriq_bool($data['share'] ?? null);
@@ -45,10 +48,12 @@ function aeriq_share(array $a, array $data): array {
             : ($published ? 'Esta campaña de tu organización ya es pública.' : 'Tus lecturas llegan a tu organización; ella decide si se publican.')];
 }
 
-/**
- * Diseño lógico: a: Text, data: Text --> aeriq_link_sensor() --> Text
- * Descripción: Procesa aeriq link sensor y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: escribe en la base de datos
+// a: Acceso, data: Datos --> aeriq_link_sensor() --> Datos | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function aeriq_link_sensor(array $a, array $data): array {
     $org = aeriq_org($a);
     $user = (int)$a['usuario_id'];

@@ -2,7 +2,7 @@ package com.aeriq.app.data;
 /*
  * Fichero: AeriqFieldClient.java
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/android/app/src/main/java/com/aeriq/app/data.
+ * Descripción: Cliente de field.php: asignación del sensor, historial y envío idempotente de lecturas.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -33,20 +33,33 @@ public final class AeriqFieldClient implements AutoCloseable {
     public volatile long historyFetchedAt;
     private volatile boolean closed;
 
-    /**
-     * Diseño lógico: context: Text, token: Text, owner: Text --> AeriqFieldClient() --> Text
-     * Descripción: Procesa aeriq field client y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + context: Contexto
+    //     -->
+    //         AeriqFieldClient() -->
+    //     <--
+    // Text | Z
+    //
+    // ----------------------------------------------------------------
     public AeriqFieldClient(Context context, Supplier<String> token, Supplier<Long> owner) {
         this.context = context.getApplicationContext();
         this.token = token; this.owner = owner;
         outbox = new ReadingOutbox(context.getApplicationContext());
     }
 
-    /**
-     * Diseño lógico: credential: Text, action: Text, body: Text --> request() --> Text
-     * Descripción: Envía una solicitud al servicio y devuelve la respuesta validada.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: accede a la red
+    // - credential: Text, action: Text, body: Datos
+    //     -->
+    //         request() <--
+    //     <--
+    // Datos | Exception | IllegalStateException | IllegalStateException
+    //
+    // Envía una solicitud al servicio y devuelve la respuesta validada.
+    //
+    // ----------------------------------------------------------------
     private JSONObject request(String credential, String action, JSONObject body) throws Exception {
         if (!credential.equals(token.get())) throw new IllegalStateException("La sesión ha cambiado");
         String endpoint = ApiRoutes.FIELD + (action.isEmpty() ? "" : "?action=" + action);
@@ -57,10 +70,14 @@ public final class AeriqFieldClient implements AutoCloseable {
 
     private interface Decoder<T> { T decode(JSONObject row) throws JSONException; }
 
-    /**
-     * Diseño lógico: action: Text, key: Text, decoder: Text, BiConsumer<List<T>: Text, done: Text --> list()
-     * Descripción: Procesa list y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: accede a la red, usa otros hilos o temporizadores
+    // - action: Text, key: Text, decoder: Decoder
+    //     -->
+    //         list() <--
+    //
+    // ----------------------------------------------------------------
     private <T> void list(String action, String key, Decoder<T> decoder, BiConsumer<List<T>, String> done) {
         String credential = token.get();
         if (credential == null) {
@@ -81,18 +98,23 @@ public final class AeriqFieldClient implements AutoCloseable {
         });
     }
 
-    /**
-     * Diseño lógico: BiConsumer<List<OrbAssignment>: Text, done: Text --> assignments()
-     * Descripción: Procesa assignments y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         assignments() <--
+    //
+    // ----------------------------------------------------------------
     public void assignments(BiConsumer<List<OrbAssignment>, String> done) {
         list("", "assignments", OrbAssignment::new, done);
     }
 
-    /**
-     * Diseño lógico: BiConsumer<List<StoredReading>: Text, done: Text --> history()
-     * Descripción: Procesa history y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: accede a la red, usa otros hilos o temporizadores, escribe archivos
+    // +
+    //         history() -->
+    //
+    // ----------------------------------------------------------------
     public void history(BiConsumer<List<StoredReading>, String> done) {
         String credential = token.get(); long account = owner.get();
         if (credential == null || account == 0) { done.accept(Collections.emptyList(), "Inicia sesión"); return; }
@@ -127,10 +149,16 @@ public final class AeriqFieldClient implements AutoCloseable {
         });
     }
 
-    /**
-     * Diseño lógico: reading: Text, assignment: Text, location: Text, done: Text --> upload()
-     * Descripción: Procesa upload y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa otros hilos o temporizadores
+    // + reading: LiveMeasurement, assignment: OrbAssignment, location: Location
+    //     -->
+    //         upload() -->
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     public void upload(LiveMeasurement reading, OrbAssignment assignment, Location location, Consumer<String> done) {
         String credential = token.get();
         long account = owner.get();
@@ -172,10 +200,15 @@ public final class AeriqFieldClient implements AutoCloseable {
         });
     }
 
-    /**
-     * Diseño lógico: BiConsumer<CampaignTeam: Text, done: Text --> team()
-     * Descripción: Procesa team y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: accede a la red, usa otros hilos o temporizadores
+    // +
+    //         team() <--
+    //     <--
+    // 0 | IllegalStateException
+    //
+    // ----------------------------------------------------------------
     public void team(BiConsumer<CampaignTeam, String> done) {
         String credential = token.get();
         if (credential == null) { done.accept(CampaignTeam.empty(), "Inicia sesión"); return; }
@@ -197,10 +230,16 @@ public final class AeriqFieldClient implements AutoCloseable {
 
     private interface Parser<T> { T parse(JSONObject data) throws JSONException; }
 
-    /**
-     * Diseño lógico: action: Text, body: Text, parser: Text, fallback: Text, BiConsumer<T: Text, done: Text --> notices()
-     * Descripción: Procesa notices y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: accede a la red, usa otros hilos o temporizadores
+    // - action: Text, body: Datos, parser: Parser, fallback: T
+    //     -->
+    //         notices() <--
+    //     <--
+    // 0 | IllegalStateException
+    //
+    // ----------------------------------------------------------------
     private <T> void notices(String action, JSONObject body, Parser<T> parser, T fallback, BiConsumer<T, String> done) {
         String credential = token.get();
         if (credential == null) { done.accept(fallback, "Inicia sesión"); return; }
@@ -218,44 +257,58 @@ public final class AeriqFieldClient implements AutoCloseable {
         });
     }
 
-    /**
-     * Diseño lógico: BiConsumer<Notices.Inbox: Text, done: Text --> notices()
-     * Descripción: Procesa notices y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         notices() <--
+    //
+    // ----------------------------------------------------------------
     public void notices(BiConsumer<Notices.Inbox, String> done) {
         notices("notices", null, Notices::inbox, Notices.Inbox.empty(), done);
     }
 
-    /**
-     * Diseño lógico: id: Z, BiConsumer<Notices.Conversation: Text, done: Text --> notice()
-     * Descripción: Procesa notice y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // + id: N
+    //     -->
+    //         notice() <--
+    //
+    // ----------------------------------------------------------------
     public void notice(long id, BiConsumer<Notices.Conversation, String> done) {
         notices("notice&id=" + id, null, Notices::conversation, null, done);
     }
 
-    /**
-     * Diseño lógico: to: Z, subject: Text, text: Text, BiConsumer<String: Text, done: Text --> createNotice()
-     * Descripción: Procesa create notice y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // + to: Z, subject: Text, text: Text, request_id: Text
+    //     -->
+    //         createNotice() <--
+    //
+    // ----------------------------------------------------------------
     public void createNotice(long to, String subject, String text, String requestId, BiConsumer<String, String> done) {
         notices("notice-create", JsonHttp.object("to", to, "subject", subject, "message", text, "requestId", requestId),
             data -> data.optString("message", "Mensaje enviado."), null, done);
     }
 
-    /**
-     * Diseño lógico: id: Z, text: Text, BiConsumer<String: Text, done: Text --> replyNotice()
-     * Descripción: Procesa reply notice y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // + id: N, text: Text, request_id: Text
+    //     -->
+    //         replyNotice() <--
+    //
+    // ----------------------------------------------------------------
     public void replyNotice(long id, String text, String requestId, BiConsumer<String, String> done) {
         notices("notice-reply", JsonHttp.object("id", id, "message", text, "requestId", requestId),
             data -> data.optString("message", "Respuesta enviada."), null, done);
     }
 
-    /**
-     * Diseño lógico: id: Z, BiConsumer<String: Text, done: Text --> closeNotice()
-     * Descripción: Procesa close notice y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // + id: N
+    //     -->
+    //         closeNotice() <--
+    //
+    // ----------------------------------------------------------------
     public void closeNotice(long id, BiConsumer<String, String> done) {
         notices("notice-close", JsonHttp.object("id", id),
             data -> data.optString("message", "Conversación cerrada."), null, done);
@@ -265,10 +318,16 @@ public final class AeriqFieldClient implements AutoCloseable {
      * Admin de campaña: registra el sensor (deviceId null) o lo reasigna, siempre a un operador de su campaña.
      * El servidor aplica las reglas del panel web: un sensor por operador y la asignación anterior se cierra.
      */
-    /**
-     * Diseño lógico: deviceId: Text, name: Text, address: Text, workerId: Z, simulated: B, done: Text --> assignOrb()
-     * Descripción: Procesa assign sensor y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: accede a la red, usa otros hilos o temporizadores
+    // + device_id: Z, name: Text, address: Text, worker_id: N, simulated: B
+    //     -->
+    //         assignOrb() <--
+    //     <--
+    // Text | IllegalStateException
+    //
+    // ----------------------------------------------------------------
     public void assignOrb(Long deviceId, String name, String address, long workerId, boolean simulated, Consumer<String> done) {
         String credential = token.get();
         if (credential == null) { done.accept("Inicia sesión"); return; }
@@ -290,10 +349,14 @@ public final class AeriqFieldClient implements AutoCloseable {
      * Envía la batería del sensor asignado. No pasa por la cola de lecturas: si falla, el sensor
      * la vuelve a anunciar en el siguiente ciclo y se reintenta más tarde.
      */
-    /**
-     * Diseño lógico: assignment: Text, address: Text, percent: Z, capturedAtMillis: Z --> battery()
-     * Descripción: Procesa battery y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: accede a la red, usa otros hilos o temporizadores
+    // + assignment: OrbAssignment, address: Text, percent: Z, captured_at_millis: Z
+    //     -->
+    //         battery() <--
+    //
+    // ----------------------------------------------------------------
     public void battery(OrbAssignment assignment, String address, int percent, long capturedAtMillis) {
         String credential = token.get();
         if (credential == null || assignment == null || assignment.simulated) return;
@@ -309,20 +372,30 @@ public final class AeriqFieldClient implements AutoCloseable {
         });
     }
 
-    /**
-     * Diseño lógico: credential: Text, account: Z, status: Text, done: Text --> postStatus()
-     * Descripción: Procesa post status y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // - credential: Text, account: N, status: Text
+    //     -->
+    //         postStatus() <--
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     private void postStatus(String credential, long account, String status, Consumer<String> done) {
         main.post(() -> {
             if (!closed && credential.equals(token.get()) && account == owner.get()) done.accept(status);
         });
     }
 
-    /**
-     * Diseño lógico: done: Text --> flushPending()
-     * Descripción: Procesa flush pending y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: accede a la red, usa otros hilos o temporizadores
+    // +
+    //         flushPending() -->
+    //     <--
+    // Text | IOException
+    //
+    // ----------------------------------------------------------------
     public void flushPending(Consumer<String> done) {
         String credential = token.get();
         long account = owner.get();
@@ -368,10 +441,15 @@ public final class AeriqFieldClient implements AutoCloseable {
         });
     }
 
-    /**
-     * Diseño lógico: done: Text --> retryPending()
-     * Descripción: Procesa retry pending y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa otros hilos o temporizadores
+    // +
+    //         retryPending() <--
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     public void retryPending(Consumer<String> done) {
         long account = owner.get();
         if (closed || account == 0) return;
@@ -381,13 +459,18 @@ public final class AeriqFieldClient implements AutoCloseable {
         });
     }
 
-    /**
-     * Diseño lógico: close()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
     public volatile int pendingCount, blockedCount;
     public volatile long confirmedAt;
     private long countsOwner;
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa otros hilos o temporizadores
+    // +
+    //         pendingSummary() <--
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     public void pendingSummary(Consumer<String> done) {
         long account = owner.get();
         writer.execute(() -> {
@@ -395,12 +478,25 @@ public final class AeriqFieldClient implements AutoCloseable {
             main.post(() -> { if (!closed && account == owner.get()) done.accept(summary); });
         });
     }
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa otros hilos o temporizadores
+    // +
+    //         clearPending() -->
+    //
+    // ----------------------------------------------------------------
     public void clearPending(Runnable done) {
         long account = owner.get();
         if (account == 0) return;
         writer.execute(() -> { outbox.clear(account); pendingCount = 0; blockedCount = 0;
             main.post(() -> { if (!closed && account == owner.get()) done.run(); }); });
     }
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         close() -->
+    //
+    // ----------------------------------------------------------------
     @Override public void close() {
         closed = true;
         worker.shutdownNow();

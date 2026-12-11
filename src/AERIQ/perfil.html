@@ -1,0 +1,96 @@
+<!--
+ * Fichero: perfil.html
+ * Autor: Codigo Norte
+ * Descripción: Perfil de la cuenta y cambio de datos.
+ * Fecha: 2026-09-25
+ * Copyright (c) 2026 Codigo Norte
+-->
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<meta name="description" content="Tus datos, tu contraseña y el acceso a tu organización en AERIQ.">
+<title>Mi cuenta · AERIQ</title>
+<link rel="icon" href="assets/aeriq_mark.png">
+<link rel="stylesheet" href="aeriq.css">
+<script src="auth-client.js"></script>
+</head>
+<body data-page="perfil">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+</svg>
+<header class="site-header">
+  <div class="container header-inner">
+    <a href="index.html" class="brand" aria-label="AERIQ, inicio"><img src="assets/aeriq_logo.png" alt="AERIQ" width="926" height="288"></a>
+    <nav class="main-nav" id="primary-navigation" aria-label="Principal"><a href="mapa.html">Mapa</a><a href="sensor.html">El sensor</a><a href="nosotros.html">Nosotros</a><a class="nav-cta" href="solicitar.html">Contáctanos</a></nav>
+    <div class="header-actions">
+      <a href="login.html" class="link-login" id="account-link">Iniciar sesión</a>
+      <a href="solicitar.html" class="btn btn-primary btn-sm">Contáctanos</a>
+    </div>
+    <button class="mobile-toggle" type="button" data-menu-toggle aria-controls="primary-navigation" aria-expanded="false" aria-label="Abrir menú"><svg aria-hidden="true"><use href="#i-menu"/></svg></button>
+  </div>
+</header>
+<main class="page">
+  <div class="container">
+    <div class="page-head"><h1>Mi cuenta</h1><p>Tus datos, tu contraseña y el acceso a tu organización.</p></div>
+    <div class="account-grid">
+      <aside class="side-nav" aria-label="Secciones de la cuenta">
+        <div class="account-id"><div class="avatar" aria-hidden="true">—</div><strong id="sidebar-user">Cargando cuenta…</strong><span id="sidebar-email"></span></div>
+        <a href="#datos" class="active">Datos personales</a>
+        <a href="#seguridad">Contraseña</a>
+        <a href="#direcciones">Organización</a>
+      </aside>
+      <div>
+        <section id="datos" class="panel">
+          <h2>Datos personales</h2>
+          <p>La información de contacto asociada a tu cuenta.</p>
+          <form id="profile-form" hidden style="margin-top:20px">
+            <div class="form-grid">
+              <label>Nombre<input name="name" value="" required autocomplete="given-name"></label>
+              <label>Apellidos<input name="last" value="" required autocomplete="family-name"></label>
+              <label>Correo electrónico<input type="email" name="email" value="" required autocomplete="email"></label>
+              <label>Teléfono (opcional)<input name="phone" autocomplete="tel"></label>
+            </div>
+            <div class="form-actions"><small>El correo verificado está protegido: cambiarlo requiere un proceso de verificación aparte.</small><button type="submit" class="btn btn-primary">Guardar cambios</button></div>
+          </form>
+        </section>
+        <section id="seguridad" class="panel">
+          <h2>Contraseña</h2>
+          <p>Elige una contraseña nueva para tu cuenta.</p>
+          <form id="password-form" style="margin-top:20px">
+            <label>Contraseña actual<input name="current" type="password" required autocomplete="current-password"></label>
+            <div class="form-grid" style="margin-top:16px">
+              <label>Contraseña nueva<input type="password" name="password" required data-password-rules autocomplete="new-password" placeholder="Mín. 8, con mayúscula, número y símbolo"></label>
+              <label>Repite la contraseña nueva<input type="password" name="confirm" required autocomplete="new-password"></label>
+            </div>
+            <div class="form-actions"><small>El cambio se guarda en el servidor al momento.</small><button class="btn btn-primary" type="submit">Cambiar contraseña</button></div>
+          </form>
+        </section>
+        <section id="direcciones" class="panel">
+          <h2>Organización</h2>
+          <p id="profile-organization">Consultando organización…</p>
+          <p id="profile-role"></p>
+        </section>
+      </div>
+    </div>
+  </div>
+</main>
+<footer class="footer">
+  <div class="container">
+    <div class="footer-top">
+      <a href="index.html" class="footer-brand"><img src="assets/codigo-norte-logo.svg?v=2" alt="Código Norte" width="220" height="41"><span>Medir para comprender.</span></a>
+      <nav aria-label="Pie de página"><a href="mapa.html">Mapa</a><a href="sensor.html">El sensor</a><a href="nosotros.html">Nosotros</a><a href="solicitar.html">Solicitar presupuesto</a></nav>
+    </div>
+    <div class="footer-bottom"><span>© 2026 AERIQ · Código Norte</span></div>
+  </div>
+</footer>
+<div class="toast" role="status" aria-live="polite" id="toast"></div>
+<script src="app.js" defer></script>
+<script src="precarga-3d.js" defer></script>
+</body>
+</html>

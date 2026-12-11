@@ -1,0 +1,173 @@
+<!--
+ * Fichero: mapa.html
+ * Autor: Codigo Norte
+ * Descripción: Mapa de ozono público y, con sesión, el de la organización.
+ * Fecha: 2026-09-25
+ * Copyright (c) 2026 Codigo Norte
+-->
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<meta name="description" content="Mapa público de ozono de AERIQ: mediciones del sensor AERIQ en Gandia, con su valor en ppb, hora y origen.">
+<title>Mapa de ozono · AERIQ</title>
+<link rel="icon" href="assets/aeriq_mark.png">
+<link rel="stylesheet" href="aeriq.css">
+<link crossorigin="anonymous" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" rel="stylesheet">
+<script crossorigin="anonymous" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="auth-client.js"></script>
+</head>
+<body data-page="mapa">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 12h14"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 5h5v5M19 5l-7 7M10 5H6a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-new" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+</svg>
+
+<header class="site-header">
+  <div class="container header-inner">
+    <a href="index.html" class="brand" aria-label="AERIQ, inicio"><img src="assets/aeriq_logo.png" alt="AERIQ" width="926" height="288"></a>
+    <nav class="main-nav" id="primary-navigation" aria-label="Principal"><a href="mapa.html">Mapa</a><a href="sensor.html">El sensor</a><a href="nosotros.html">Nosotros</a><a class="nav-cta" href="solicitar.html">Contáctanos</a></nav>
+    <div class="header-actions">
+      <a class="link-login" href="login.html" id="account-link">Iniciar sesión</a>
+      <a href="solicitar.html" class="btn btn-primary btn-sm">Contáctanos</a>
+    </div>
+    <button aria-label="Abrir menú" class="mobile-toggle" data-menu-toggle aria-controls="primary-navigation" aria-expanded="false" type="button"><svg aria-hidden="true"><use href="#i-menu"/></svg></button>
+  </div>
+</header>
+
+<!-- T55: sin sesión (is-guest) solo se ve el mapa con mediciones reales; la barra lateral aparece al confirmar una cuenta (public-map.js). -->
+<main class="map-page is-guest">
+  <!-- En móvil la barra es un panel inferior: se abre deslizando o pulsando el asa (public-map.js). -->
+  <aside class="map-sidebar" id="map-sidebar" aria-label="Opciones del mapa">
+    <button class="sheet-handle" id="sheet-handle" type="button" aria-controls="map-sidebar" aria-expanded="false"><span class="sheet-grabber" aria-hidden="true"></span><span class="visually-hidden">Abrir las opciones del mapa</span></button>
+    <div class="sheet-head">
+      <h1>Mapa de ozono</h1>
+      <p class="intro">Toca el mapa para ver el valor estimado de una zona.</p>
+    </div>
+
+    <section class="side-group" aria-labelledby="g-datos">
+      <h2 id="g-datos">Qué datos ver</h2>
+      <!-- Solo se muestra con una sesión de organización (public-map.js). -->
+      <div class="segmented" role="group" aria-label="Ámbito de los datos" id="source-switch" hidden>
+        <button class="selected" data-source="all" type="button">Públicos</button>
+        <button data-source="mine" type="button">Mi organización</button>
+      </div>
+      <label class="check"><input id="simulated-toggle" type="checkbox">Ver mediciones simuladas</label>
+      <!-- T53: marca dónde hay mediciones aunque la vista esté lejos; sin cuenta (public-map.js). -->
+      <label class="check"><input id="coverage-toggle" type="checkbox" aria-describedby="coverage-note">Zonas con mediciones</label>
+      <p class="help" id="coverage-note">Marca en el mapa los lugares que tienen datos en el periodo elegido. Pulsa uno para ir.</p>
+      <ul class="coverage-list" id="coverage-list" aria-label="Lugares con mediciones" hidden></ul>
+    </section>
+
+    <section class="side-group" aria-labelledby="g-capas">
+      <h2 id="g-capas">Capas</h2>
+      <div class="map-layer-options" id="map-layer-options">
+        <label class="check"><input checked id="heat-toggle" type="checkbox">Zonas estimadas (interpolación)</label>
+        <label class="check"><input id="marker-toggle" type="checkbox">Puntos de medición</label>
+      </div>
+      <!-- Solo con «Mi organización»: el mapa público no lleva el AERIQ de cada medición (public-map.js). -->
+      <div class="route-control" id="route-control" hidden>
+        <label class="check"><input id="route-toggle" type="checkbox">Ruta del sensor</label>
+        <label class="visually-hidden" for="route-device">Sensor cuya ruta se muestra</label>
+        <select class="select" id="route-device" disabled></select>
+        <p class="route-distance" id="route-distance" aria-live="polite"></p>
+        <p class="help" id="route-note">Une las posiciones de un sensor en orden de captura, dentro del periodo elegido.</p>
+      </div>
+      <div class="radius-control">
+        <label for="radius-range">Radio de interpolación <output for="radius-range" id="radius-value">30 m</output></label>
+        <input aria-describedby="radius-note" id="radius-range" max="50" min="20" step="5" type="range" value="30">
+        <p class="help" id="radius-note">Se aplica el radio configurado en cada campaña.</p>
+        <button class="radius-reset" hidden id="radius-reset" type="button">Usar el radio de cada campaña</button>
+      </div>
+      <details class="map-help"><summary>¿Cómo se colorean las zonas?</summary><p class="help">Cada medición alcanza un círculo del radio elegido (20 a 50 m). Una zona solo se colorea donde se juntan al menos tres posiciones medidas, y su borde se difumina. Gris: hay mediciones cerca, pero no bastan. Sin color: sin datos, no aire limpio. Pulsa el mapa para consultar un punto; los puntos de medición se activan en «Capas».</p></details>
+    </section>
+
+    <section class="side-group sensor-directory" aria-labelledby="g-lista" id="sensor-directory" hidden>
+      <div class="directory-head"><h2 id="g-lista">Mediciones visibles</h2><span class="directory-count" id="directory-count"></span></div>
+      <div class="sensor-list" id="map-sensor-list"></div>
+      <button class="list-more" id="directory-more" type="button" hidden>Mostrar más</button>
+    </section>
+
+    <section class="side-group" aria-labelledby="g-export">
+      <h2 id="g-export">Exportar</h2>
+      <div class="selected-box"><span>Medición seleccionada</span><strong>#<span id="selected-id">—</span></strong></div>
+      <button class="btn btn-primary btn-block" id="export-sensor" type="button"><svg aria-hidden="true"><use href="#i-download"/></svg>Descargar CSV</button>
+    </section>
+    <p class="map-credit">© 2026 AERIQ · Código Norte</p>
+  </aside>
+
+  <section class="map-main" aria-label="Mapa">
+    <div class="map-toolbar">
+      <div class="map-search-wrap"><label class="map-search"><svg aria-hidden="true"><use href="#i-search"/></svg><span class="visually-hidden">Buscar lugar</span><input id="map-search" type="search" placeholder="Busca una ciudad, pueblo o dirección" enterkeyhint="search" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="map-search-results"></label><ul class="map-search-results" id="map-search-results" role="listbox" aria-label="Lugares encontrados" hidden></ul></div>
+      <div class="map-toolbar-actions"><span class="period-label" id="period-label">Periodo</span><div class="segmented period-switch" role="radiogroup" aria-labelledby="period-label" id="period-switch"><button type="button" role="radio" aria-checked="true" class="selected" data-hours="24">24 h</button><button type="button" role="radio" aria-checked="false" data-hours="168">7 días</button><button type="button" role="radio" aria-checked="false" data-hours="0">Todo</button></div><input type="hidden" id="public-period" value="24"></div>
+    </div>
+    <div class="map-visual">
+      <div aria-label="Mapa de calles del campus UPV de Gandia y su entorno" class="real-gandia-map" id="real-gandia-map" role="application"></div>
+      <div class="map-float map-loading" id="map-loading" role="status">Preparando el mapa…</div>
+      <div class="map-float map-coverage-hint" id="coverage-hint" hidden><span id="coverage-hint-text"></span><button class="btn btn-primary btn-sm" id="coverage-hint-action" type="button"></button></div>
+      <div class="map-float" id="map-info" hidden aria-live="polite"></div>
+      <button class="map-float map-filters-toggle" id="filters-toggle" type="button" aria-controls="map-sidebar" aria-expanded="true" aria-label="Ocultar filtros" title="Ocultar filtros"><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
+      <div class="map-float map-zoom"><button aria-label="Acercar el mapa" id="zoomin-map" type="button"><svg aria-hidden="true"><use href="#i-plus"/></svg></button><button aria-label="Alejar el mapa" id="zoomout-map" type="button"><svg aria-hidden="true"><use href="#i-minus"/></svg></button></div>
+      <div class="map-float map-legend">
+        <strong>Nivel de ozono</strong>
+        <div class="scale-strip" aria-hidden="true"><span></span><span></span><span></span></div>
+        <div class="scale-labels"><span>Bajo</span><span>Moderado</span><span>Alto</span></div>
+        <ul class="legend-states">
+          <li hidden id="legend-coverage"><span aria-hidden="true" class="legend-swatch legend-coverage"></span>Lugar con mediciones</li>
+          <li hidden id="legend-route"><span aria-hidden="true" class="legend-swatch legend-route"></span>Ruta del sensor</li>
+        </ul>
+      </div>
+      <a class="btn btn-primary map-assistant" href="asistente.html" id="assistant-open" title="Pregunta al asistente" aria-controls="assistant-panel" aria-expanded="false"><svg aria-hidden="true"><use href="#i-chat"/></svg>Pregunta al asistente</a>
+      <!-- Chat flotante del asistente (asistente.js). Sin JavaScript, el botón abre asistente.html. -->
+      <section class="assistant-panel" id="assistant-panel" role="dialog" aria-labelledby="assistant-title" hidden>
+        <header class="assistant-head">
+          <span class="assistant-avatar" aria-hidden="true"><svg><use href="#i-chat"/></svg></span>
+          <div><h2 id="assistant-title">Asistente AERIQ</h2><p>Ozono en los puntos medidos</p></div>
+          <button class="assistant-icon" id="assistant-reset" type="button" aria-label="Nueva conversación" title="Nueva conversación" hidden><svg aria-hidden="true"><use href="#i-new"/></svg></button>
+          <button class="assistant-icon" id="assistant-close" type="button" aria-label="Cerrar el asistente" title="Cerrar"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+        </header>
+        <div class="assistant-scroll" id="assistant-scroll" tabindex="-1">
+          <div class="assistant-intro" id="assistant-intro">
+            <p class="assistant-hello">Hola, pregúntame por una zona, una calle o unos días.</p>
+            <div class="assistant-ideas" id="assistant-ideas">
+              <button type="button">¿Cómo está el aire en la playa de Gandia?</button>
+              <button type="button">¿Qué calles de Gandia debería evitar?</button>
+              <button type="button">¿En qué zonas hay mediciones?</button>
+            </div>
+          </div>
+          <div class="assistant-log" id="assistant-log" role="log" aria-label="Conversación"></div>
+        </div>
+        <form class="assistant-form" id="assistant-form">
+          <label class="visually-hidden" for="assistant-input">Tu pregunta</label>
+          <input class="input" id="assistant-input" maxlength="500" placeholder="Escribe tu pregunta" autocomplete="off" enterkeyhint="send" required>
+          <button class="btn btn-primary" id="assistant-send" type="submit" aria-label="Enviar"><svg aria-hidden="true"><use href="#i-send"/></svg></button>
+        </form>
+        <div class="assistant-foot"><p class="assistant-note">Orientativo: no sustituye a las estaciones oficiales.</p><a class="assistant-more" href="asistente.html">Más preguntas<svg aria-hidden="true"><use href="#i-expand"/></svg></a></div>
+      </section>
+    </div>
+  </section>
+</main>
+<div aria-live="polite" class="toast" id="toast" role="status"></div>
+<script defer src="pbio-client.js"></script>
+<script defer src="aeriq-client.js"></script>
+<script defer src="aeriq-domain.js"></script>
+<link crossorigin="anonymous" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" rel="stylesheet">
+<script defer crossorigin="anonymous" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script defer crossorigin="anonymous" integrity="sha384-4CB9Vtol9LN6lGgBCvmPLbUEZwilrqIvPieSRurgAXAB7FVJaLS9n8WyAIA5wjQ+" src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js"></script>
+<script defer src="public-map.js"></script>
+<script defer src="app.js"></script>
+<script defer src="asistente.js"></script>
+<script src="precarga-3d.js" defer></script>
+</body>
+</html>

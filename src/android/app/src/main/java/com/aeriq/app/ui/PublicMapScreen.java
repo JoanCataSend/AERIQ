@@ -2,7 +2,7 @@ package com.aeriq.app.ui;
 /*
  * Fichero: PublicMapScreen.java
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/android/app/src/main/java/com/aeriq/app/ui.
+ * Descripción: Pantalla del mapa: capas de ozono interpoladas, búsqueda de lugares y ficha inferior.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -101,10 +101,6 @@ public final class PublicMapScreen {
     private List<Reading> readings = Collections.emptyList();
     // Interpolación (T25): posiciones de soporte por campaña, unidad y origen; el cálculo está en PublicReadings.
     private List<List<Reading>> groups = Collections.emptyList();
-    /**
-     * Diseño lógico: activity: Text, ui: Text, stage: Text, worker: Text --> PublicMapScreen() --> Text
-     * Descripción: Procesa public map screen y devuelve el resultado correspondiente.
-     */
     private int radiusOverride;
     private int hours = 24;
     private TextView dataStatus;
@@ -120,6 +116,19 @@ public final class PublicMapScreen {
     private int placeRequest, warningLevel;
     private boolean autoLocated, loaded;
     private Runnable pendingSearch;
+
+    // ================================================================
+    // BLOQUE · Construcción de la pantalla
+    // Este bloque: mapa, controles, ficha inferior y buscador.
+    // ================================================================
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // + activity: MainActivity, ui: Views, stage: Vista, worker: ExecutorService
+    //     -->
+    //         PublicMapScreen() -->
+    //
+    // ----------------------------------------------------------------
     public PublicMapScreen(MainActivity activity, Views ui, FrameLayout stage, ExecutorService worker) {
         this.activity = activity;
         this.ui = ui;
@@ -153,15 +162,25 @@ public final class PublicMapScreen {
         frame.addView(map, new FrameLayout.LayoutParams(-1, -1));
         // Las zonas dependen de la vista: se recalculan al terminar de mover o ampliar el mapa, y en el primer dibujado.
         map.addMapListener(new DelayedMapListener(new MapListener() {
-            /**
-             * Diseño lógico: (ScrollEvent event) → onScroll() → boolean; según doc/android_design.md.
-             * Descripción: Describe la operación realizada y su resultado.
-             */
+            // ----------------------------------------------------------------
+            //
+            // + event: ScrollEvent
+            //     -->
+            //         onScroll() <--
+            //     <--
+            // B
+            //
+            // ----------------------------------------------------------------
             @Override public boolean onScroll(ScrollEvent event) { draw(); return false; }
-            /**
-             * Diseño lógico: (ZoomEvent event) → onZoom() → boolean; según doc/android_design.md.
-             * Descripción: Describe la operación realizada y su resultado.
-             */
+            // ----------------------------------------------------------------
+            //
+            // + event: ZoomEvent
+            //     -->
+            //         onZoom() <--
+            //     <--
+            // B
+            //
+            // ----------------------------------------------------------------
             @Override public boolean onZoom(ZoomEvent event) { draw(); return false; }
         }, 150));
         map.addOnFirstLayoutListener((view, left, top, right, bottom) -> draw());
@@ -318,10 +337,14 @@ public final class PublicMapScreen {
             refreshRadius();
         });
         radiusSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            /**
-             * Diseño lógico: (SeekBar bar, int progress, boolean fromUser) --> onProgressChanged()
-             * Descripción: Describe la operación realizada y su resultado.
-             */
+            // ----------------------------------------------------------------
+            //
+            // # effects: modifica la interfaz
+            // + bar: SeekBar, progress: Z, from_user: B
+            //     -->
+            //         onProgressChanged() -->
+            //
+            // ----------------------------------------------------------------
             @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
                 if (!fromUser) return;
                 // Al desmarcar el interruptor, su propio aviso aplica el radio elegido.
@@ -329,15 +352,21 @@ public final class PublicMapScreen {
                 radiusOverride = PublicReadings.RADIUS_MIN + progress * RADIUS_STEP;
                 refreshRadius();
             }
-            /**
-             * Diseño lógico: (SeekBar bar) --> onStartTrackingTouch()
-             * Descripción: Describe la operación realizada y su resultado.
-             */
+            // ----------------------------------------------------------------
+            //
+            // + bar: SeekBar
+            //     -->
+            //         onStartTrackingTouch() --x
+            //
+            // ----------------------------------------------------------------
             @Override public void onStartTrackingTouch(SeekBar bar) { }
-            /**
-             * Diseño lógico: (SeekBar bar) --> onStopTrackingTouch()
-             * Descripción: Describe la operación realizada y su resultado.
-             */
+            // ----------------------------------------------------------------
+            //
+            // + bar: SeekBar
+            //     -->
+            //         onStopTrackingTouch() --x
+            //
+            // ----------------------------------------------------------------
             @Override public void onStopTrackingTouch(SeekBar bar) { }
         });
         showRadius();
@@ -481,6 +510,13 @@ public final class PublicMapScreen {
         });
         bottomViewport = new FrameLayout(activity);
         bottomViewport.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            // ----------------------------------------------------------------
+            //
+            // + view: Vista, outline: Outline
+            //     -->
+            //         getOutline() <--
+            //
+            // ----------------------------------------------------------------
             @Override public void getOutline(View view, android.graphics.Outline outline) {
                 outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), ui.dp(28));
             }
@@ -508,20 +544,30 @@ public final class PublicMapScreen {
 
         // ---------- Búsqueda ----------
         query.addTextChangedListener(new TextWatcher() {
-            /**
-             * Diseño lógico: (CharSequence s, int start, int count, int after) --> beforeTextChanged()
-             * Descripción: Describe la operación realizada y su resultado.
-             */
+            // ----------------------------------------------------------------
+            //
+            // + s: Text, start: Z, count: N, after: Z
+            //     -->
+            //         beforeTextChanged() --x
+            //
+            // ----------------------------------------------------------------
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-            /**
-             * Diseño lógico: (CharSequence s, int start, int before, int count) --> onTextChanged()
-             * Descripción: Describe la operación realizada y su resultado.
-             */
+            // ----------------------------------------------------------------
+            //
+            // + s: Text, start: Z, before: Z, count: N
+            //     -->
+            //         onTextChanged() --x
+            //
+            // ----------------------------------------------------------------
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
-            /**
-             * Diseño lógico: (Editable text) --> afterTextChanged()
-             * Descripción: Describe la operación realizada y su resultado.
-             */
+            // ----------------------------------------------------------------
+            //
+            // # effects: usa otros hilos o temporizadores
+            // + text: Editable
+            //     -->
+            //         afterTextChanged() -->
+            //
+            // ----------------------------------------------------------------
             @Override public void afterTextChanged(Editable text) {
                 if (suppressSuggestions) return;
                 if (pendingSearch != null) main.removeCallbacks(pendingSearch);
@@ -547,6 +593,17 @@ public final class PublicMapScreen {
         load();
     }
 
+    // ================================================================
+    // BLOQUE · Ficha inferior y controles
+    // Este bloque: arrastre de la ficha, controles del mapa, leyenda y radio de interpolación.
+    // ================================================================
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // +
+    //         showMeasurementsList() -->
+    //
+    // ----------------------------------------------------------------
     public void showMeasurementsList() {
         List<String> rows = new ArrayList<>();
         if (dataResult != null) rows.add((dataResult.fromCache ? "Copia sin conexión de " : "Consulta de ") + Quality.when(dataResult.fetchedAt)
@@ -559,6 +616,13 @@ public final class PublicMapScreen {
 
     private FrameLayout bottomViewport;
 
+    // ----------------------------------------------------------------
+    //
+    // + clearance: Z
+    //     -->
+    //         setNavigationClearance() -->
+    //
+    // ----------------------------------------------------------------
     public void setNavigationClearance(int clearance) {
         FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) bottomViewport.getLayoutParams();
         if (params.bottomMargin == clearance) return;
@@ -572,10 +636,16 @@ public final class PublicMapScreen {
     private float downY, startTranslation;
     private long downTime;
 
-    /**
-     * Diseño lógico: view: Text, event: Text --> dragSheet() --> B
-     * Descripción: Procesa drag sheet y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - view: Vista, event: Evento
+    //     -->
+    //         dragSheet() -->
+    //     <--
+    // B
+    //
+    // ----------------------------------------------------------------
     private boolean dragSheet(View view, android.view.MotionEvent event) {
         switch (event.getActionMasked()) {
             case android.view.MotionEvent.ACTION_DOWN:
@@ -607,30 +677,45 @@ public final class PublicMapScreen {
         }
     }
 
-    /**
-     * Diseño lógico: open: B --> setExpanded()
-     * Descripción: Procesa set expanded y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - open: B
+    //     -->
+    //         setExpanded() -->
+    //
+    // ----------------------------------------------------------------
     private void setExpanded(boolean open) {
         expanded = open;
         bottom.animate().translationY(open ? 0 : hiddenOffset).setDuration(Motion.duration(activity, 220))
             .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
     }
 
-    /**
-     * Diseño lógico: width: Z, height: Z, gravity: Z, left: Z, top: Z, right: Z, bottom: Z --> frameParams() --> Text
-     * Descripción: Procesa frame params y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - width: Z, height: Z, gravity: Z, left: Z, top: Z, right: Z, bottom: Z
+    //     -->
+    //         frameParams() <--
+    //     <--
+    // LayoutParams
+    //
+    // ----------------------------------------------------------------
     private FrameLayout.LayoutParams frameParams(int width, int height, int gravity, int left, int top, int right, int bottom) {
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(width, height, gravity);
         params.setMargins(ui.dp(left), ui.dp(top), ui.dp(right), ui.dp(bottom));
         return params;
     }
 
-    /**
-     * Diseño lógico: icon: Z, description: Text, click: Text --> control() --> Text
-     * Descripción: Procesa control y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - icon: Z, description: Text
+    //     -->
+    //         control() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     private View control(int icon, String description, Runnable click) {
         ImageView button = ui.image(icon, 52, 52);
         button.setPadding(ui.dp(14), ui.dp(14), ui.dp(14), ui.dp(14));
@@ -644,6 +729,15 @@ public final class PublicMapScreen {
         return button;
     }
 
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // -
+    //         controlDivider() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     /** Separador fino entre los botones de la tarjeta de controles. */
     private View controlDivider() {
         View line = new View(activity);
@@ -654,10 +748,15 @@ public final class PublicMapScreen {
         return line;
     }
 
-    /**
-     * Diseño lógico: clipped: B --> legendText() --> Text
-     * Descripción: Procesa legend text y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - clipped: B
+    //     -->
+    //         legendText() --x
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     private CharSequence legendText(boolean clipped) {
         SpannableStringBuilder text = new SpannableStringBuilder();
         text.append("Leyenda:");
@@ -680,16 +779,24 @@ public final class PublicMapScreen {
 
     // ---------------------------------------------------------------- interpolación
 
-    /**
-     * Diseño lógico: group: [ Text ] --> radiusOf() --> Z
-     * Descripción: Procesa radius of y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - group: [ Reading ]
+    //     -->
+    //         radiusOf() <--
+    //     <--
+    // Z
+    //
+    // ----------------------------------------------------------------
     private int radiusOf(List<Reading> group) { return radiusOverride != 0 ? radiusOverride : group.get(0).radius; }
 
-    /**
-     * Diseño lógico: showRadius()
-     * Descripción: Procesa show radius y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // -
+    //         showRadius() -->
+    //
+    // ----------------------------------------------------------------
     private void showRadius() {
         androidx.core.view.ViewCompat.setStateDescription(radiusSeek, campaignRadius.isChecked() ? "Radio definido por cada campaña" : (PublicReadings.RADIUS_MIN + radiusSeek.getProgress() * RADIUS_STEP) + " metros. Solo cambia esta vista.");
         if (radiusOverride != 0) {
@@ -708,24 +815,34 @@ public final class PublicMapScreen {
         radiusLabel.setText("El que ha fijado cada campaña. Mueve la barra para probar otro (20–50 m).");
     }
 
-    /**
-     * Diseño lógico: refreshRadius()
-     * Descripción: Procesa refresh radius y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         refreshRadius() <--
+    //
+    // ----------------------------------------------------------------
     private void refreshRadius() {
         showRadius();
         draw();
         if (queried != null) query(queried);
     }
 
+    // ================================================================
+    // BLOQUE · Capas y carga de datos
+    // Este bloque: consulta de un punto, selector de capas y carga de las mediciones.
+    // ================================================================
     /**
      * Tocar el mapa explica ese punto en la ficha inferior: valor estimado, datos insuficientes o sin datos.
      * Con varias campañas gana la que estima; a igualdad, la de medición más cercana.
      */
-    /**
-     * Diseño lógico: point: Text --> query()
-     * Descripción: Procesa query y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - point: GeoPoint
+    //     -->
+    //         query() -->
+    //
+    // ----------------------------------------------------------------
     private void query(GeoPoint point) {
         Estimate best = null;
         List<Reading> bestGroup = null;
@@ -773,10 +890,13 @@ public final class PublicMapScreen {
         setExpanded(true);
     }
 
-    /**
-     * Diseño lógico: showLayers()
-     * Descripción: Procesa show layers y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // -
+    //         showLayers() -->
+    //
+    // ----------------------------------------------------------------
     private void showLayers() {
         AppSheet sheet = new AppSheet(activity, ui, "Capas del mapa", "Qué mediciones ver y cómo pintarlas");
         sheet.section("Periodo");
@@ -815,20 +935,29 @@ public final class PublicMapScreen {
         sheet.show();
     }
 
-    /**
-     * Diseño lógico: view: Text --> detach()
-     * Descripción: Procesa detach y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - view: Vista
+    //     -->
+    //         detach() --x
+    //
+    // ----------------------------------------------------------------
     private static void detach(View view) {
         if (view.getParent() != null) ((android.view.ViewGroup) view.getParent()).removeView(view);
     }
 
     // ---------------------------------------------------------------- datos
 
-    /**
-     * Diseño lógico: load()
-     * Descripción: Carga los datos requeridos por el componente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz, usa otros hilos o temporizadores
+    // -
+    //         load() -->
+    //
+    // Carga los datos requeridos por el componente.
+    //
+    // ----------------------------------------------------------------
     private void load() {
         dataStatus.setText("Actualizando…");
         int generation = ++request;
@@ -851,6 +980,11 @@ public final class PublicMapScreen {
                     for (List<Reading> group : byKey.values()) support.add(PublicReadings.support(group));
                     groups = support;
                     showRadius();
+
+                    // ================================================================
+                    // BLOQUE · Dibujo del mapa
+                    // Este bloque: marcadores, lugares, cobertura y estilo claro u oscuro del mapa base.
+                    // ================================================================
                     draw();
                     if (here != null) showZone(nearestZone(here), null, here);
                     else if (!readings.isEmpty()) {
@@ -874,30 +1008,48 @@ public final class PublicMapScreen {
         });
     }
 
-    /**
-     * Diseño lógico: draw()
-     * Descripción: Procesa draw y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // -
+    //         draw() -->
+    //
+    // ----------------------------------------------------------------
     private void draw() {
         updateHistoryAction();
         map.getOverlays().clear();
         // Debajo de todo: recoge los toques que no caen en un marcador y consulta ese punto.
         map.getOverlays().add(new MapEventsOverlay(new MapEventsReceiver() {
-            /**
-             * Diseño lógico: (GeoPoint point) → singleTapConfirmedHelper() → boolean; según doc/android_design.md.
-             * Descripción: Describe la operación realizada y su resultado.
-             */
+            // ----------------------------------------------------------------
+            //
+            // + point: GeoPoint
+            //     -->
+            //         singleTapConfirmedHelper() <--
+            //     <--
+            // B
+            //
+            // ----------------------------------------------------------------
             @Override public boolean singleTapConfirmedHelper(GeoPoint point) {
                 query(point);
                 return true;
             }
-            /**
-             * Diseño lógico: (GeoPoint point) → longPressHelper() → boolean; según doc/android_design.md.
-             * Descripción: Describe la operación realizada y su resultado.
-             */
+            // ----------------------------------------------------------------
+            //
+            // + point: GeoPoint
+            //     -->
+            //         longPressHelper() --x
+            //     <--
+            // B
+            //
+            // ----------------------------------------------------------------
             @Override public boolean longPressHelper(GeoPoint point) { return false; }
         }));
         if (zones.isChecked()) map.getOverlays().add(zoneOverlay);
+
+        // ================================================================
+        // BLOQUE · Zonas interpoladas
+        // Este bloque: calcula y suaviza las celdas de ozono estimado (el cálculo está en PublicReadings).
+        // ================================================================
         refreshZones();
         // Las muestras cercanas se agrupan para que una chincheta no tape las demás.
         if (markers.isChecked()) drawSampleMarkers();
@@ -918,6 +1070,15 @@ public final class PublicMapScreen {
         map.invalidate();
     }
 
+    // ----------------------------------------------------------------
+    //
+    // - count: N
+    //     -->
+    //         placeBadge() -->
+    //     <--
+    // Imagen
+    //
+    // ----------------------------------------------------------------
     /** Marca de un lugar con mediciones: círculo verde de marca con el número de mediciones (1,2k a partir de mil). */
     private Bitmap placeBadge(int count) {
         String label = count > 999 ? Math.round(count / 100.0) / 10.0 + "k" : String.valueOf(count);
@@ -938,6 +1099,13 @@ public final class PublicMapScreen {
         return bitmap;
     }
 
+    // ----------------------------------------------------------------
+    //
+    // - place: Place
+    //     -->
+    //         goTo() <--
+    //
+    // ----------------------------------------------------------------
     /** Acerca el mapa hasta las mediciones de un lugar. */
     private void goTo(PublicReadings.Place place) {
         double pad = 0.0015;
@@ -946,6 +1114,12 @@ public final class PublicMapScreen {
         showZone(place.name, null, new GeoPoint(place.latitude, place.longitude));
     }
 
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         showAllPlaces() <--
+    //
+    // ----------------------------------------------------------------
     /** Aleja el mapa hasta ver todos los lugares con mediciones. */
     private void showAllPlaces() {
         if (readings.isEmpty()) return;
@@ -960,6 +1134,14 @@ public final class PublicMapScreen {
         map.zoomToBoundingBox(new BoundingBox(north + pad, east + pad, south - pad, west - pad), true, ui.dp(64), 16.0, 600L);
     }
 
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         anyInView() -->
+    //     <--
+    // B
+    //
+    // ----------------------------------------------------------------
     /** True si alguna medición cae dentro de la vista actual del mapa. */
     private boolean anyInView() {
         if (map.getWidth() == 0 || map.getHeight() == 0) return true;
@@ -968,6 +1150,13 @@ public final class PublicMapScreen {
         return false;
     }
 
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // -
+    //         updateCoverageHint() -->
+    //
+    // ----------------------------------------------------------------
     /**
      * Aviso de vista vacía (T53): sin mediciones en el periodo, ofrece ver todo el periodo; con mediciones fuera de
      * la vista, ofrece activar «Zonas con mediciones». Así nadie piensa que el mapa no funciona.
@@ -991,6 +1180,12 @@ public final class PublicMapScreen {
         } else coverageHint.setVisibility(View.GONE);
     }
 
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         drawSampleMarkers() <--
+    //
+    // ----------------------------------------------------------------
     /** Agrupa las muestras que se pisan en pantalla; al tocar un grupo, acerca el mapa para separarlas. */
     private void drawSampleMarkers() {
         Projection projection = map.getProjection();
@@ -1058,8 +1253,25 @@ public final class PublicMapScreen {
         }
     }
 
+    // ----------------------------------------------------------------
+    //
+    // - x: Z, y: Z
+    //     -->
+    //         clusterBucket() --x
+    //     <--
+    // Z
+    //
+    // ----------------------------------------------------------------
     private static long clusterBucket(int x, int y) { return ((long) x << 32) ^ (y & 0xffffffffL); }
 
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         lightMapFilter() --x
+    //     <--
+    // ColorMatrixColorFilter
+    //
+    // ----------------------------------------------------------------
     /** Convierte las teselas base a grises claros sin alterar las capas de datos del mapa. */
     private static ColorMatrixColorFilter lightMapFilter() {
         return new ColorMatrixColorFilter(new float[]{
@@ -1068,6 +1280,14 @@ public final class PublicMapScreen {
         });
     }
 
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         darkMapFilter() --x
+    //     <--
+    // ColorMatrixColorFilter
+    //
+    // ----------------------------------------------------------------
     /** Aplica el tema oscuro solo a las teselas base. */
     private static ColorMatrixColorFilter darkMapFilter() {
         return new ColorMatrixColorFilter(new float[]{
@@ -1079,9 +1299,39 @@ public final class PublicMapScreen {
         final int anchorX, anchorY;
         final ArrayList<Reading> readings = new ArrayList<>();
         double sumX, sumY;
+        // ----------------------------------------------------------------
+        //
+        // + x: Z, y: Z
+        //     -->
+        //         SampleCluster() -->
+        //
+        // ----------------------------------------------------------------
         SampleCluster(int x, int y) { anchorX = x; anchorY = y; }
+        // ----------------------------------------------------------------
+        //
+        // + reading: Reading, x: Z, y: Z
+        //     -->
+        //         add() -->
+        //
+        // ----------------------------------------------------------------
         void add(Reading reading, int x, int y) { readings.add(reading); sumX += x; sumY += y; }
+        // ----------------------------------------------------------------
+        //
+        // +
+        //         centerX() <--
+        //     <--
+        // R
+        //
+        // ----------------------------------------------------------------
         double centerX() { return sumX / readings.size(); }
+        // ----------------------------------------------------------------
+        //
+        // +
+        //         centerY() <--
+        //     <--
+        // R
+        //
+        // ----------------------------------------------------------------
         double centerY() { return sumY / readings.size(); }
     }
 
@@ -1089,7 +1339,21 @@ public final class PublicMapScreen {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final int size;
         private final String count;
+        // ----------------------------------------------------------------
+        //
+        // + count: N, size: N, font: Typeface
+        //     -->
+        //         SampleCountDrawable() -->
+        //
+        // ----------------------------------------------------------------
         SampleCountDrawable(int count, int size, Typeface font) { paint.setTypeface(font); this.count = count > 99 ? "99+" : String.valueOf(count); this.size = size; }
+        // ----------------------------------------------------------------
+        //
+        // + canvas: Lienzo
+        //     -->
+        //         draw() -->
+        //
+        // ----------------------------------------------------------------
         @Override public void draw(Canvas canvas) {
             Rect bounds = getBounds();
             float cx = bounds.exactCenterX(), cy = bounds.exactCenterY(), radius = Math.min(bounds.width(), bounds.height()) * .48f;
@@ -1111,10 +1375,13 @@ public final class PublicMapScreen {
      * Gris discontinuo: hay mediciones cerca pero no bastan. Sin pintar: sin datos.
      * Devuelve true si el tope de rendimiento dejó celdas sin pintar.
      */
-    /**
-     * Diseño lógico: refreshZones()
-     * Descripción: Procesa refresh zones y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // -
+    //         refreshZones() -->
+    //
+    // ----------------------------------------------------------------
     private void refreshZones() {
         // Los avisos del mapa llegan después del constructor; la comprobación cubre un aviso temprano.
         if (closed || zones == null || legend == null) return;
@@ -1151,6 +1418,15 @@ public final class PublicMapScreen {
         map.invalidate();
     }
 
+    // ----------------------------------------------------------------
+    //
+    // - projection: Projection, width: Z, height: Z, step: Z
+    //     -->
+    //         softenCells() <--
+    //     <--
+    // Z
+    //
+    // ----------------------------------------------------------------
     /** Radio del difuminado en celdas: un tercio del radio de la zona en pantalla, entre 1 y 3 celdas. */
     private int softenCells(Projection projection, int width, int height, int step) {
         IGeoPoint left = projection.fromPixels(0, height / 2), right = projection.fromPixels(Math.max(1, width), height / 2);
@@ -1173,30 +1449,38 @@ public final class PublicMapScreen {
         private Bitmap bitmap;
         private BoundingBox box;
 
-        /**
-         * Diseño lógico: image: Text, bounds: Text --> set()
-         * Descripción: Procesa set y devuelve el resultado correspondiente..
-         */
+        // ----------------------------------------------------------------
+        //
+        // + image: Imagen, bounds: BoundingBox
+        //     -->
+        //         set() -->
+        //
+        // ----------------------------------------------------------------
         void set(Bitmap image, BoundingBox bounds) {
             clear();
             bitmap = image;
             box = bounds;
         }
 
-        /**
-         * Diseño lógico: clear()
-         * Descripción: Procesa clear y devuelve el resultado correspondiente..
-         */
+        // ----------------------------------------------------------------
+        //
+        // +
+        //         clear() -->
+        //
+        // ----------------------------------------------------------------
         void clear() {
             if (bitmap != null) bitmap.recycle();
             bitmap = null;
             box = null;
         }
 
-        /**
-         * Diseño lógico: (Canvas canvas, Projection projection) --> draw()
-         * Descripción: Describe la operación realizada y su resultado.
-         */
+        // ----------------------------------------------------------------
+        //
+        // + canvas: Lienzo, projection: Projection
+        //     -->
+        //         draw() -->
+        //
+        // ----------------------------------------------------------------
         @Override public void draw(Canvas canvas, Projection projection) {
             if (bitmap == null || box == null) return;
             projection.toPixels(new GeoPoint(box.getLatNorth(), box.getLonWest()), corner);
@@ -1211,10 +1495,14 @@ public final class PublicMapScreen {
      * interno de la zona de la campaña. Con zona: media de las lecturas de la última hora medida en esa zona.
      * Sin zona: indica que allí aún no hay mediciones publicadas.
      */
-    /**
-     * Diseño lógico: zone: Text, placeName: Text, where: Text --> showZone()
-     * Descripción: Procesa show zone y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - zone: Text, place_name: Text, where: GeoPoint
+    //     -->
+    //         showZone() -->
+    //
+    // ----------------------------------------------------------------
     private void showZone(String zone, String placeName, GeoPoint where) {
         queried = null;
         List<Reading> rows = new ArrayList<>();
@@ -1222,6 +1510,11 @@ public final class PublicMapScreen {
         if (rows.isEmpty()) {
             warningLevel = 0;
             boolean somewhere = placeName != null || where != null;
+
+            // ================================================================
+            // BLOQUE · Lugares y búsqueda
+            // Este bloque: lugar elegido, sugerencias del buscador y zona más cercana.
+            // ================================================================
             setPlace(placeName, where, readings.isEmpty() ? "Sin mediciones publicadas" : "Elige una zona");
             zoneDot.setBackground(dot(Quality.NONE));
             zoneSubtitle.setText(somewhere ? "Aún no hay mediciones publicadas cerca" : "Mediciones publicadas por cada campaña");
@@ -1269,10 +1562,14 @@ public final class PublicMapScreen {
      * Pone el título de la ficha: el nombre conocido o la ciudad de where (sin calle). La ciudad se busca en
      * segundo plano; si llega tarde (ya se ha elegido otra cosa) se descarta. Si no se encuentra, fallback.
      */
-    /**
-     * Diseño lógico: known: Text, where: Text, fallback: Text --> setPlace()
-     * Descripción: Procesa set place y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa otros hilos o temporizadores
+    // - known: Text, where: GeoPoint, fallback: Text
+    //     -->
+    //         setPlace() <--
+    //
+    // ----------------------------------------------------------------
     private void setPlace(String known, GeoPoint where, String fallback) {
         int generation = ++placeRequest;
         String cached = known != null ? known : where == null ? fallback
@@ -1288,10 +1585,14 @@ public final class PublicMapScreen {
         });
     }
 
-    /**
-     * Diseño lógico: name: Text --> showPlace()
-     * Descripción: Procesa show place y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - name: Text
+    //     -->
+    //         showPlace() -->
+    //
+    // ----------------------------------------------------------------
     private void showPlace(String name) {
         placeLabel = name;
         zoneTitle.setText(name);
@@ -1306,10 +1607,15 @@ public final class PublicMapScreen {
         warning.setVisibility(View.VISIBLE);
     }
 
-    /**
-     * Diseño lógico: color: Z --> dot() --> Text
-     * Descripción: Procesa dot y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - color: Z
+    //     -->
+    //         dot() --x
+    //     <--
+    // GradientDrawable
+    //
+    // ----------------------------------------------------------------
     private GradientDrawable dot(int color) {
         GradientDrawable dot = new GradientDrawable();
         dot.setShape(GradientDrawable.OVAL);
@@ -1319,10 +1625,14 @@ public final class PublicMapScreen {
 
     // ---------------------------------------------------------------- búsqueda
 
-    /**
-     * Diseño lógico: term: Text, goToFirst: B --> suggest()
-     * Descripción: Procesa suggest y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa otros hilos o temporizadores
+    // - term: Text, go_to_first: B
+    //     -->
+    //         suggest() <--
+    //
+    // ----------------------------------------------------------------
     private void suggest(String term, boolean goToFirst) {
         String clean = term.trim();
         if (clean.isEmpty()) return;
@@ -1353,10 +1663,14 @@ public final class PublicMapScreen {
         });
     }
 
-    /**
-     * Diseño lógico: places: [ Text ] --> showSuggestions()
-     * Descripción: Procesa show suggestions y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - places: [ Place ]
+    //     -->
+    //         showSuggestions() -->
+    //
+    // ----------------------------------------------------------------
     private void showSuggestions(List<PlaceSearch.Place> places) {
         suggestions.removeAllViews();
         if (places.isEmpty() || !query.hasFocus()) { hideSuggestions(); return; }
@@ -1383,18 +1697,25 @@ public final class PublicMapScreen {
         suggestions.setVisibility(View.VISIBLE);
     }
 
-    /**
-     * Diseño lógico: hideSuggestions()
-     * Descripción: Procesa hide suggestions y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // -
+    //         hideSuggestions() -->
+    //
+    // ----------------------------------------------------------------
     private void hideSuggestions() {
         suggestions.setVisibility(View.GONE);
     }
 
-    /**
-     * Diseño lógico: place: Text --> choose()
-     * Descripción: Procesa choose y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - place: Place
+    //     -->
+    //         choose() -->
+    //
+    // ----------------------------------------------------------------
     private void choose(PlaceSearch.Place place) {
         hideSuggestions();
         suppressSuggestions = true;
@@ -1415,10 +1736,15 @@ public final class PublicMapScreen {
         showZone(nearestZone(target), place.name, target);
     }
 
-    /**
-     * Diseño lógico: point: Text --> nearestZone() --> Text
-     * Descripción: Procesa nearest zone y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - point: GeoPoint
+    //     -->
+    //         nearestZone() <--
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     private String nearestZone(GeoPoint point) {
         String best = null;
         double distance = NEAR_ZONE_METERS;
@@ -1431,16 +1757,26 @@ public final class PublicMapScreen {
 
     // ---------------------------------------------------------------- ubicación
 
-    /**
-     * Diseño lógico: locate()
-     * Descripción: Procesa locate y devuelve el resultado correspondiente..
-     */
+    // ================================================================
+    // BLOQUE · Ubicación y ciclo de vida
+    // Este bloque: posición del usuario, pausa, guardado del estado y cierre.
+    // ================================================================
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         locate() <--
+    //
+    // ----------------------------------------------------------------
     public void locate() { locate(false); }
 
-    /**
-     * Diseño lógico: quiet: B --> locate()
-     * Descripción: Procesa locate y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa otros hilos o temporizadores
+    // - quiet: B
+    //     -->
+    //         locate() -->
+    //
+    // ----------------------------------------------------------------
     private void locate(boolean quiet) {
         if (!location.allowed()) {
             if (!quiet) activity.message("No se ha concedido permiso de ubicación.", MainActivity.TONE_WARN);
@@ -1472,10 +1808,12 @@ public final class PublicMapScreen {
         draw();
     }
 
-    /**
-     * Diseño lógico: resume()
-     * Descripción: Procesa resume y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         resume() <--
+    //
+    // ----------------------------------------------------------------
     public void resume() {
         map.onResume();
         updateHistoryAction();
@@ -1486,35 +1824,48 @@ public final class PublicMapScreen {
         }
     }
 
-    /**
-     * Diseño lógico: tries: Z --> awaitPosition()
-     * Descripción: Procesa await position y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa otros hilos o temporizadores
+    // - tries: Z
+    //     -->
+    //         awaitPosition() <--
+    //
+    // ----------------------------------------------------------------
     private void awaitPosition(int tries) {
         if (closed || autoLocated) return;
         if (location.current() != null) { autoLocated = true; locate(true); return; }
         if (tries > 0) main.postDelayed(() -> awaitPosition(tries - 1), 1500);
     }
 
-    /**
-     * Diseño lógico: updateHistoryAction()
-     * Descripción: Procesa update history action y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // -
+    //         updateHistoryAction() -->
+    //
+    // ----------------------------------------------------------------
     private void updateHistoryAction() {
         if (historyAction == null) return;
         int visibility = activity.signedIn() ? View.VISIBLE : View.GONE;
         historyAction.setVisibility(visibility);
         historyGap.setVisibility(visibility);
     }
-    /**
-     * Diseño lógico: pause()
-     * Descripción: Procesa pause y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         pause() <--
+    //
+    // ----------------------------------------------------------------
     public void pause() { location.stop(); map.onPause(); }
-    /**
-     * Diseño lógico: close()
-     * Descripción: Finaliza la operación y libera los recursos asociados. (efecto: libera los recursos).
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         saveState() <--
+    //
+    // Finaliza la operación y libera los recursos asociados. (efecto: libera los recursos).
+    //
+    // ----------------------------------------------------------------
     public void saveState() {
         android.os.Bundle state = activity.screenState().map;
         state.putInt("hours", hours); state.putString("query", query.getText().toString());
@@ -1525,6 +1876,12 @@ public final class PublicMapScreen {
         state.putBoolean("campaignRadius", campaignRadius.isChecked()); state.putInt("radiusProgress", radiusSeek.getProgress());
 
     }
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         close() -->
+    //
+    // ----------------------------------------------------------------
     public void close() {
         saveState();
         closed = true;

@@ -2,7 +2,7 @@ package com.aeriq.app.ble;
 /*
  * Fichero: AeriqBleController.java
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/android/app/src/main/java/com/aeriq/app/ble.
+ * Descripción: Escaneo BLE del sensor: filtra sus anuncios, descarta repetidos y entrega lecturas.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -33,10 +33,13 @@ public final class AeriqBleController {
         public final int diagnostic;
         public final long lastSeen;
 
-      /**
-       * Diseño lógico: address: Text, name: Text, rssi: Z, lastSeen: Z, diagnostic: Z --> FoundDevice() --> Text
-       * Descripción: Procesa found device y devuelve el resultado correspondiente.
-       */
+        // ----------------------------------------------------------------
+        //
+        // + address: Text, name: Text, rssi: Z, last_seen: Z, diagnostic: Z
+        //     -->
+        //         FoundDevice() -->
+        //
+        // ----------------------------------------------------------------
         FoundDevice(String address, String name, int rssi, long lastSeen, int diagnostic) {
             this.address = address;
             this.name = name;
@@ -51,10 +54,6 @@ public final class AeriqBleController {
     public String selectedAddress;
     public long lastAdvertisementAt;
     public int sensorDiagnostic = -1;
-    /**
-     * Diseño lógico: context: Text, onReading: Text --> AeriqBleController() --> Text
-     * Descripción: Procesa aeriq ble controller y devuelve el resultado correspondiente.
-     */
     public int batteryPercent = -1;
     /** El % llega estimado por el sensor (tiempo de uso), no medido. */
     public boolean batteryEstimated;
@@ -83,35 +82,56 @@ public final class AeriqBleController {
     private boolean batched, batchUnsupported;
     private ScanCallback draining; // escaneo por lotes que se está vaciando tras encender la pantalla
     private BroadcastReceiver screen;
+    // ----------------------------------------------------------------
+    //
+    // + context: Contexto
+    //     -->
+    //         AeriqBleController() -->
+    //     <--
+    // LiveMeasurement
+    //
+    // ----------------------------------------------------------------
     public AeriqBleController(Context context, Consumer<LiveMeasurement> onReading) {
         this.context = context;
         this.onReading = onReading;
     }
 
-    /**
-     * Diseño lógico: devices() --> [ Text ]
-     * Descripción: Procesa devices y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         devices() <--
+    //     <--
+    // [ FoundDevice ]
+    //
+    // ----------------------------------------------------------------
     public List<FoundDevice> devices() {
         List<FoundDevice> result = new ArrayList<>(devices.values());
         result.sort(Comparator.comparingLong((FoundDevice device) -> device.lastSeen).reversed());
         return result;
     }
 
-    /**
-     * Diseño lógico: requiredScanPermissions() --> Text
-     * Descripción: Procesa required scan permissions y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         requiredScanPermissions() --x
+    //     <--
+    // [ Text ]
+    //
+    // ----------------------------------------------------------------
     public String[] requiredScanPermissions() {
         return Build.VERSION.SDK_INT >= 31
             ? new String[]{Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT}
             : new String[]{Manifest.permission.ACCESS_FINE_LOCATION};
     }
 
-    /**
-     * Diseño lógico: hasScanPermissions() --> B
-     * Descripción: Procesa has scan permissions y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         hasScanPermissions() <--
+    //     <--
+    // B
+    //
+    // ----------------------------------------------------------------
     public boolean hasScanPermissions() {
         for (String permission : requiredScanPermissions()) {
             if (context.checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) return false;
@@ -119,19 +139,29 @@ public final class AeriqBleController {
         return true;
     }
 
-    /**
-     * Diseño lógico: adapter() --> Text
-     * Descripción: Procesa adapter y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa el Bluetooth
+    // -
+    //         adapter() -->
+    //     <--
+    // BluetoothAdapter
+    //
+    // ----------------------------------------------------------------
     private BluetoothAdapter adapter() {
         BluetoothManager manager = context.getSystemService(BluetoothManager.class);
         return manager == null ? null : manager.getAdapter();
     }
 
-    /**
-     * Diseño lógico: bluetoothEnabled() --> B
-     * Descripción: Procesa bluetooth enabled y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa el Bluetooth
+    // +
+    //         bluetoothEnabled() -->
+    //     <--
+    // B
+    //
+    // ----------------------------------------------------------------
     public boolean bluetoothEnabled() {
         try {
             BluetoothAdapter adapter = adapter();
@@ -141,10 +171,13 @@ public final class AeriqBleController {
         }
     }
 
-    /**
-     * Diseño lógico: startScan()
-     * Descripción: Procesa start scan y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa el Bluetooth
+    // +
+    //         startScan() -->
+    //
+    // ----------------------------------------------------------------
     public void startScan() {
         if (scanning) return;
         if (!hasScanPermissions() || !bluetoothEnabled()) {
@@ -155,22 +188,39 @@ public final class AeriqBleController {
         begin(!screenOn());
     }
 
-    /**
-     * Diseño lógico: screenOn() --> B
-     * Descripción: Indica si la pantalla está encendida.
-     */
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         screenOn() <--
+    //     <--
+    // B
+    //
+    // Indica si la pantalla está encendida.
+    //
+    // ----------------------------------------------------------------
     private boolean screenOn() {
         PowerManager power = context.getSystemService(PowerManager.class);
         return power == null || power.isInteractive();
     }
 
-    /**
-     * Diseño lógico: watchScreen()
-     * Descripción: Al apagar o encender la pantalla rehace el escaneo en el modo adecuado (por lotes o normal).
-     */
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         watchScreen() -->
+    //
+    // Al apagar o encender la pantalla rehace el escaneo en el modo adecuado (por lotes o normal).
+    //
+    // ----------------------------------------------------------------
     private void watchScreen() {
         if (screen != null) return;
         screen = new BroadcastReceiver() {
+            // ----------------------------------------------------------------
+            //
+            // + c: Contexto, intent: Intencion
+            //     -->
+            //         onReceive() <--
+            //
+            // ----------------------------------------------------------------
             @Override public void onReceive(Context c, Intent intent) {
                 if (!scanning) return;
                 boolean off = Intent.ACTION_SCREEN_OFF.equals(intent.getAction());
@@ -184,11 +234,16 @@ public final class AeriqBleController {
         context.registerReceiver(screen, filter);
     }
 
-    /**
-     * Diseño lógico: screenOff: B --> begin()
-     * Descripción: Inicia el escaneo filtrado: normal con la pantalla encendida y por lotes con ella apagada
-     * (si el chip lo admite; si no, normal).
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa el Bluetooth
+    // - screen_off: B
+    //     -->
+    //         begin() -->
+    //
+    // Inicia el escaneo filtrado: normal con la pantalla encendida y por lotes con ella apagada.
+    //
+    // ----------------------------------------------------------------
     private void begin(boolean screenOff) {
         try {
             BluetoothAdapter adapter = adapter();
@@ -199,26 +254,37 @@ public final class AeriqBleController {
             }
             boolean useBatch = screenOff && !batchUnsupported && adapter.isOffloadedScanBatchingSupported();
             ScanCallback scan = new ScanCallback() {
-                /**
-                 * Diseño lógico: (int callbackType, ScanResult result) --> onScanResult()
-                 * Descripción: Describe la operación realizada y su resultado.
-                 */
+                // ----------------------------------------------------------------
+                //
+                // + callback_type: Z, result: ScanResult
+                //     -->
+                //         onScanResult() <--
+                //
+                // ----------------------------------------------------------------
                 @Override public void onScanResult(int callbackType, ScanResult result) {
                     handle(this, result);
                 }
 
-                /**
-                 * Diseño lógico: (List<ScanResult> results) --> onBatchScanResults()
-                 * Descripción: Anuncios guardados por el chip con la pantalla apagada, en orden de recepción.
-                 */
+                // ----------------------------------------------------------------
+                //
+                // + results: [ ScanResult ]
+                //     -->
+                //         onBatchScanResults() <--
+                //
+                // Anuncios guardados por el chip con la pantalla apagada, en orden de recepción.
+                //
+                // ----------------------------------------------------------------
                 @Override public void onBatchScanResults(List<ScanResult> results) {
                     for (ScanResult result : results) handle(this, result);
                 }
 
-                /**
-                 * Diseño lógico: (int code) --> onScanFailed()
-                 * Descripción: Describe la operación realizada y su resultado.
-                 */
+                // ----------------------------------------------------------------
+                //
+                // + code: Z
+                //     -->
+                //         onScanFailed() -->
+                //
+                // ----------------------------------------------------------------
                 @Override public void onScanFailed(int code) {
                     main.post(() -> {
                         if (callback != this) return;
@@ -250,10 +316,15 @@ public final class AeriqBleController {
         }
     }
 
-    /**
-     * Diseño lógico: owner: Text, result: Text --> handle()
-     * Descripción: Interpreta un anuncio (suelto o de un lote) con la hora a la que lo recibió el móvil.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - result: ScanResult
+    //     -->
+    //         handle() -->
+    //
+    // Interpreta un anuncio (suelto o de un lote) con la hora a la que lo recibió el móvil.
+    //
+    // ----------------------------------------------------------------
     private void handle(ScanCallback owner, ScanResult result) {
         ScanRecord record = result.getScanRecord();
         if (record == null || result.getDevice() == null) return;
@@ -270,19 +341,33 @@ public final class AeriqBleController {
         });
     }
 
-    /**
-     * Diseño lógico: timestampNanos: Z, nowNanos: Z, nowMillis: Z --> receivedAt() --> Z
-     * Descripción: Hora real (UTC, ms) a la que llegó el anuncio. En los lotes puede ser minutos antes de entregarse.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + timestamp_nanos: Z, now_nanos: Z, now_millis: Z
+    //     -->
+    //         receivedAt() --x
+    //     <--
+    // Z
+    //
+    // Hora real (UTC, ms) a la que llegó el anuncio. En los lotes puede ser minutos antes de entregarse.
+    //
+    // ----------------------------------------------------------------
     static long receivedAt(long timestampNanos, long nowNanos, long nowMillis) {
         long age = (nowNanos - timestampNanos) / 1_000_000L;
         return age > 0 && age < 60 * 60_000L ? nowMillis - age : nowMillis;
     }
 
-    /**
-     * Diseño lógico: seen: Text, key: Text, received: Z --> duplicate() --> B
-     * Descripción: Indica si esa lectura (dirección/tipo/contador) ya se aceptó hace poco y la registra si no.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + seen: Map[ Text, Z ], key: Text, received: Z
+    //     -->
+    //         duplicate() --x
+    //     <--
+    // B
+    //
+    // Indica si esa lectura (dirección/tipo/contador) ya se aceptó hace poco y la registra si no.
+    //
+    // ----------------------------------------------------------------
     static boolean duplicate(Map<String, Long> seen, String key, long received) {
         Long previous = seen.get(key);
         if (previous != null && Math.abs(received - previous) < DUPLICATE_WINDOW_MS) return true;
@@ -291,10 +376,13 @@ public final class AeriqBleController {
         return false;
     }
 
-    /**
-     * Diseño lógico: record: Text, address: Text, rssi: Z, reading: Text, received: Z --> accept()
-     * Descripción: Procesa accept y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // - record: ScanRecord, address: Text, rssi: Z, reading: BeaconReading, received: Z
+    //     -->
+    //         accept() -->
+    //
+    // ----------------------------------------------------------------
     private void accept(ScanRecord record, String address, int rssi, BeaconReading reading, long received) {
         String name = record.getDeviceName();
         int diagnostic = reading.typeId == IBeaconParser.STATUS_ID ? reading.value
@@ -337,10 +425,12 @@ public final class AeriqBleController {
         onReading.accept(live);
     }
 
-    /**
-     * Diseño lógico: stopScan()
-     * Descripción: Procesa stop scan y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         stopScan() -->
+    //
+    // ----------------------------------------------------------------
     public void stopScan() {
         end();
         if (screen != null) {
@@ -351,10 +441,15 @@ public final class AeriqBleController {
         status = "Escaneo detenido";
     }
 
-    /**
-     * Diseño lógico: end()
-     * Descripción: Detiene el escaneo en curso (al parar o al cambiar de modo). Un lote pendiente se entrega antes.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa el Bluetooth, usa otros hilos o temporizadores
+    // -
+    //         end() -->
+    //
+    // Detiene el escaneo en curso (al parar o al cambiar de modo). Un lote pendiente se entrega antes.
+    //
+    // ----------------------------------------------------------------
     private void end() {
         ScanCallback old = callback;
         BluetoothLeScanner oldScanner = scanner;
@@ -375,10 +470,13 @@ public final class AeriqBleController {
         batched = false;
     }
 
-    /**
-     * Diseño lógico: address: Text --> select()
-     * Descripción: Procesa select y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // + address: Text
+    //     -->
+    //         select() -->
+    //
+    // ----------------------------------------------------------------
     public void select(String address) {
         if (!devices.containsKey(address)) return;
         if (address.equalsIgnoreCase(selectedAddress)) return;
@@ -387,10 +485,12 @@ public final class AeriqBleController {
         status = "sensor seleccionado. Esperando nueva medición…";
     }
 
-    /**
-     * Diseño lógico: unlink()
-     * Descripción: Procesa unlink y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         unlink() -->
+    //
+    // ----------------------------------------------------------------
     public void unlink() {
         selectedAddress = null;
         lastAdvertisementAt = 0;

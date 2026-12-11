@@ -9,10 +9,14 @@
 Los tipos compuestos se definen en `doc/aeriq_business_logic_design.md` y se aplican sin cambios aquí. El contexto de sesión es implícito en las credenciales same-origin y se resuelve en el servidor. El subconjunto de dominio consumido por la GUI tiene estas firmas idénticas:
 
 ```text
-accion: AccionPanel, filtros: FiltrosPanel --> consultar_panel() --> resultado: ResultadoPanel
-ambito: AmbitoMapa, procedencia: Procedencia, horas: N --> consultar_mapa() --> resultado: ResultadoMapa
-solicitud: DatosSolicitud --> enviar_solicitud() --> confirmacion: ConfirmacionSolicitud
---> consultar_servicios() --> catalogos: CatalogosSolicitud
+# effects: accede a la red
+accion: AccionPanel, filtros: FiltrosPanel --> consultar_panel() --> resultado: ResultadoPanel | Error{ msg: Text }
+# effects: accede a la red
+ambito: AmbitoMapa, procedencia: Procedencia, horas: N --> consultar_mapa() --> resultado: ResultadoMapa | Error{ msg: Text }
+# effects: accede a la red
+solicitud: DatosSolicitud --> enviar_solicitud() --> confirmacion: ConfirmacionSolicitud | Error{ msg: Text }
+# effects: accede a la red
+consultar_servicios() --> catalogos: CatalogosSolicitud
 ```
 
 ### Adaptación del proxy a rutas actuales
@@ -44,6 +48,6 @@ La interfaz conserva `portal`, `map`, `submit` y `services` como alias compatibl
 - **Programming Language:** JavaScript ES2020+ en navegador; HTML y CSS para presentación.
 - La GUI invoca proxy de dominio y autenticación; solo los adaptadores construyen solicitudes HTTP de aplicación.
 - No confiar en filtros, permisos ni identificadores enviados por el navegador; validar en servidor.
-- **Function/Method Headers:** cada función o método debe tener antes un comentario con su propósito y diseño lógico `entradas → función → salida`; conservar el formato delimitado por líneas `--------------------` cuando se documenten contratos compartidos.
+- **Function/Method Headers:** cada función o método empieza con un comentario en caja con su firma lógica en la notación de la guía (línea `# effects:` si tiene efectos, forma multilínea con `+`/`-` y flecha interna para métodos) y, cuando aporta, una frase de descripción. Los grupos de funciones de un mismo tema se abren con un comentario `BLOQUE · …`. Formato y ejemplos en `doc/convenciones-codigo.md`.
 - **Code Readability:** mantener funciones enfocadas, cálculos puros reutilizables y DOM seguro (`textContent`, nodos y valores escapados).
 - **Automated Testing:** generar pruebas unitarias de cálculos y pruebas de contrato para adaptadores, errores y permisos visibles.

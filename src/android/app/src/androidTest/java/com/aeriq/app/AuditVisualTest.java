@@ -13,9 +13,27 @@ import java.lang.reflect.Field;
 
 /** Local visual review fixture; does not create accounts or send readings. */
 public class AuditVisualTest {
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         clearFixtureAccount() --x
+    //     <--
+    // After public void
+    //
+    // ----------------------------------------------------------------
     @org.junit.After public void clearFixtureAccount() {
         CaptureRuntime.get(InstrumentationRegistry.getInstrumentation().getTargetContext()).auth.user = null;
     }
+    // ----------------------------------------------------------------
+    //
+    // # effects: escribe archivos
+    // - name: Text
+    //     -->
+    //         shot() --x
+    //     <--
+    // 0 | Exception
+    //
+    // ----------------------------------------------------------------
     private static void shot(String name) throws Exception {
         var instrumentation = InstrumentationRegistry.getInstrumentation();
         Bitmap bitmap = instrumentation.getUiAutomation().takeScreenshot();
@@ -25,11 +43,29 @@ public class AuditVisualTest {
         }
         bitmap.recycle();
     }
+    // ----------------------------------------------------------------
+    //
+    // - instance: Datos, name: Text, value: Datos
+    //     -->
+    //         set() --x
+    //     <--
+    // 0 | Exception
+    //
+    // ----------------------------------------------------------------
     private static void set(Object instance, String name, Object value) throws Exception {
         Field f = MainActivity.class.getDeclaredField(name);
         f.setAccessible(true);
         f.set(instance, value);
     }
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee o escribe las preferencias guardadas, escribe archivos
+    // +
+    //         captureScreens() -->
+    //     <--
+    // 0 | Exception | RuntimeException
+    //
+    // ----------------------------------------------------------------
     @Test public void captureScreens() throws Exception {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         context.getSharedPreferences("aeriq_ajustes", Context.MODE_PRIVATE).edit()

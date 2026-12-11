@@ -7,19 +7,25 @@
  * Copyright (c) 2026 Codigo Norte
  */
 declare(strict_types=1);
-/**
- * Diseño lógico: ollama_config() --> configuracion: Text
- * Descripción: server/AsistenteConfig.php si existe; si no, Ollama en este mismo ordenador.
- */
+// ----------------------------------------------------------------
+//
+// ollama_config() --> Datos
+//
+// Server/AsistenteConfig.php si existe; si no, Ollama en este mismo ordenador.
+//
+// ----------------------------------------------------------------
 function ollama_config(): array {
     $file=__DIR__.'/../server/AsistenteConfig.php';
     return (is_file($file)?require $file:[])+['api'=>'ollama','url'=>'http://127.0.0.1:11434','model'=>'qwen3.5:2b-q4_K_M','key'=>'','timeout'=>120];
 }
-/**
- * Diseño lógico: config: Text, messages: [Text], schema?: Text --> ollama_peticion() --> [url: Text, cabeceras: [Text], cuerpo: Text]
- * Descripción: Arma la petición según el servicio. Con schema, Ollama solo puede devolver ese JSON; en el modo OpenAI se pide
- * un objeto JSON y la forma la fija el propio mensaje del sistema (Groq no admite el esquema en todos sus modelos).
- */
+// ----------------------------------------------------------------
+//
+// config: Datos, messages: [ Datos ], schema: None | Datos --> ollama_peticion() --> Datos
+//
+// Arma la petición según el servicio. Con schema, Ollama solo puede devolver ese JSON; en el modo
+// OpenAI se pide.
+//
+// ----------------------------------------------------------------
 function ollama_peticion(array $config,array $messages,?array $schema): array {
     $headers=['Content-Type: application/json'];
     if ((string)$config['key']!=='') $headers[]='Authorization: Bearer '.$config['key'];
@@ -32,10 +38,14 @@ function ollama_peticion(array $config,array $messages,?array $schema): array {
     if ($schema!==null) $body['format']=$schema;
     return [rtrim($config['url'],'/').'/api/chat',$headers,$body];
 }
-/**
- * Diseño lógico: messages: [Text], schema?: Text --> ollama_chat() --> respuesta: Text
- * Descripción: Envía la conversación y devuelve el texto; con schema, la respuesta es ese JSON.
- */
+// ----------------------------------------------------------------
+//
+// # effects: accede a la red, escribe en el registro de errores
+// messages: [ Datos ], schema: None | Datos --> ollama_chat() --> Text | Error{ msg: Text }
+//
+// Envía la conversación y devuelve el texto; con schema, la respuesta es ese JSON.
+//
+// ----------------------------------------------------------------
 function ollama_chat(array $messages,?array $schema=null): string {
     $config=ollama_config();
     [$url,$headers,$body]=ollama_peticion($config,$messages,$schema);

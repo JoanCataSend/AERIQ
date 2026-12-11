@@ -14,18 +14,31 @@ final class Geocoder {
     private int $reverse=5;
     private static float $nominatim=0.0;
     private float $deadline;
-    /**
-     * Diseño lógico: file: Text, pending: Z, seconds: R --> __construct()
-     * Descripción: Carga lo ya consultado y limita las consultas nuevas de esta petición.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + file: Text, pending: Z, seconds: R, online: B
+    //     -->
+    //         __construct() -->
+    //
+    // Carga lo ya consultado y limita las consultas nuevas de esta petición.
+    //
+    // ----------------------------------------------------------------
     public function __construct(private string $file,private int $pending=25,float $seconds=8,private bool $online=true) {
         $this->cache=is_file($file)?(json_decode((string)file_get_contents($file),true)?:[]):[];
         $this->deadline=microtime(true)+$seconds;
     }
-    /**
-     * Diseño lógico: lat: R, lon: R --> place() --> lugar?: Text
-     * Descripción: Devuelve calle, barrio y municipio (textos, quizá vacíos) o null si no se ha podido consultar.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: accede a la red, escribe en el registro de errores
+    // + lat: R, lon: R
+    //     -->
+    //         place() -->
+    //     <--
+    // None | Datos
+    //
+    // Devuelve calle, barrio y municipio (textos, quizá vacíos) o null si no se ha podido consultar.
+    //
+    // ----------------------------------------------------------------
     public function place(float $lat,float $lon): ?array {
         $key=sprintf('%.4F,%.4F',$lat,$lon);
         if (isset($this->cache[$key])) return $this->cache[$key];
@@ -47,13 +60,19 @@ final class Geocoder {
         return $this->cache[$key]=['calle'=>(string)($p['street']??(($p['osm_key']??'')==='highway'?($p['name']??''):'')),
             'barrio'=>(string)($p['district']??$p['locality']??''),'municipio'=>(string)($p['city']??(($p['osm_key']??'')==='place'?($p['name']??''):''))];
     }
-    /**
-     * Diseño lógico: name: Text, near?: [R] --> lugar() --> lugar?: Text
-     * Descripción: Dónde está un pueblo, barrio o playa: ['nombre'=>Text, 'lat'=>R, 'lon'=>R, 'caja'=>[latMin, latMax, lonMin, lonMax],
-     * 'poligonos'=>[[[lon, lat]]]] (el contorno puede faltar), [] si no existe o null si no se ha podido consultar.
-     * Cualquier lugar del mundo; near [lonMin, latMax, lonMax, latMin] da preferencia a los de esa zona («Miramar» de la Safor
-     * y no el de Florida). Solo se envía el nombre escrito y ese recuadro. Cada nombre se consulta una vez y se guarda.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: accede a la red, escribe en el registro de errores
+    // + name: Text, near: None | Datos
+    //     -->
+    //         lugar() -->
+    //     <--
+    // None | Datos
+    //
+    // Dónde está un pueblo, barrio o playa: ['nombre'=>Text, 'lat'=>R, 'lon'=>R, 'caja'=>[latMin, latMax,
+    // lonMin, lonMax],.
+    //
+    // ----------------------------------------------------------------
     public function lugar(string $name,?array $near=null): ?array {
         $key='lugar:'.mb_strtolower(trim($name),'UTF-8');
         if (isset($this->cache[$key])) return $this->cache[$key];
@@ -77,16 +96,28 @@ final class Geocoder {
         return $this->cache[$key]=['nombre'=>(string)($hit['name']??$name),'lat'=>(float)$hit['lat'],'lon'=>(float)$hit['lon'],
             'caja'=>array_map('floatval',$hit['boundingbox']),'poligonos'=>$polygons];
     }
-    /**
-     * Diseño lógico: extra: N --> permitir()
-     * Descripción: Permite más consultas de pueblos en esta petición (la lista de lugares con mediciones necesita varias).
-     */
+    // ----------------------------------------------------------------
+    //
+    // + extra: Z
+    //     -->
+    //         permitir() -->
+    //
+    // Permite más consultas de pueblos en esta petición (la lista de lugares con mediciones necesita
+    // varias).
+    //
+    // ----------------------------------------------------------------
     public function permitir(int $extra): void { $this->reverse+=$extra; }
-    /**
-     * Diseño lógico: lugar: Text, lat: R, lon: R --> distancia() --> metros: R
-     * Descripción: Metros desde el punto hasta el lugar: 0 si cae dentro del contorno, hasta el borde si está fuera,
-     * y hasta su centro si el lugar no tiene contorno.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + lugar: Datos, lat: R, lon: R
+    //     -->
+    //         distancia() --x
+    //     <--
+    // R
+    //
+    // Metros desde el punto hasta el lugar: 0 si cae dentro del contorno, hasta el borde si está fuera,.
+    //
+    // ----------------------------------------------------------------
     public static function distancia(array $lugar,float $lat,float $lon): float {
         $perLon=111320*cos(deg2rad($lat));
         if (!$lugar['poligonos']) return hypot(($lat-$lugar['lat'])*111320,($lon-$lugar['lon'])*$perLon);
@@ -101,11 +132,18 @@ final class Geocoder {
         }
         return $best;
     }
-    /**
-     * Diseño lógico: lat: R, lon: R --> municipio() --> nombre?: Text
-     * Descripción: Pueblo al que pertenece una coordenada (Nominatim), con precisión de un kilómetro; '' si no se sabe
-     * o null si no se ha podido consultar. Como mucho cinco consultas nuevas por petición (ampliable), para respetar a Nominatim.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: accede a la red, escribe en el registro de errores
+    // + lat: R, lon: R
+    //     -->
+    //         municipio() -->
+    //     <--
+    // None | Text
+    //
+    // Pueblo al que pertenece una coordenada (Nominatim), con precisión de un kilómetro; '' si no se sabe.
+    //
+    // ----------------------------------------------------------------
     public function municipio(float $lat,float $lon): ?string {
         $key=sprintf('municipio:%.2F,%.2F',$lat,$lon);
         if (isset($this->cache[$key])) return $this->cache[$key];
@@ -122,19 +160,30 @@ final class Geocoder {
         $this->changed=true;
         return $this->cache[$key]=(string)($data['name']??'');
     }
-    /**
-     * Diseño lógico: esperar()
-     * Descripción: Nominatim admite una consulta por segundo: si la anterior fue hace menos, espera lo que falte.
-     */
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         esperar() --x
+    //
+    // Nominatim admite una consulta por segundo: si la anterior fue hace menos, espera lo que falte.
+    //
+    // ----------------------------------------------------------------
     private static function esperar(): void {
         $wait=self::$nominatim+1.0-microtime(true);
         if ($wait>0) usleep((int)($wait*1e6));
         self::$nominatim=microtime(true);
     }
-    /**
-     * Diseño lógico: lugar: Text, lat: R, lon: R --> dentro() --> B
-     * Descripción: Si el punto cae dentro del contorno del lugar (regla del rayo sobre cada polígono exterior).
-     */
+    // ----------------------------------------------------------------
+    //
+    // + lugar: Datos, lat: R, lon: R
+    //     -->
+    //         dentro() --x
+    //     <--
+    // B
+    //
+    // Si el punto cae dentro del contorno del lugar (regla del rayo sobre cada polígono exterior).
+    //
+    // ----------------------------------------------------------------
     public static function dentro(array $lugar,float $lat,float $lon): bool {
         foreach ($lugar['poligonos']??[] as $ring) {
             $inside=false;
@@ -146,10 +195,15 @@ final class Geocoder {
         }
         return false;
     }
-    /**
-     * Diseño lógico: save()
-     * Descripción: Guarda las calles nuevas para las siguientes preguntas.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: escribe archivos
+    // +
+    //         save() -->
+    //
+    // Guarda las calles nuevas para las siguientes preguntas.
+    //
+    // ----------------------------------------------------------------
     public function save(): void {
         if ($this->changed) @file_put_contents($this->file,json_encode($this->cache,JSON_UNESCAPED_UNICODE),LOCK_EX);
         $this->changed=false;

@@ -17,6 +17,6 @@ La aplicación Android permite iniciar/cerrar sesión, vincular un sensor asigna
 - **Programming Language:** Java 11 para la app Android; XML para recursos y layouts.
 - Respetar permisos por versión Android, ciclo de vida y accesibilidad; no bloquear el hilo principal con I/O.
 - Mantener compatibilidad con el formato iBeacon del firmware y contratos de `doc/api.md`.
-- **Function/Method Headers:** cada función o método debe tener antes un comentario con su propósito y diseño lógico `entradas → función → salida`; conservar el bloque entre líneas `--------------------` para contratos formales.
+- **Function/Method Headers:** cada función o método empieza con un comentario en caja con su firma lógica en la notación de la guía (línea `# effects:` si tiene efectos, forma multilínea con `+`/`-` y flecha interna para métodos) y, cuando aporta, una frase de descripción. Los grupos de funciones de un mismo tema se abren con un comentario `BLOQUE · …`. Formato y ejemplos en `doc/convenciones-codigo.md`.
 - **Code Readability:** funciones enfocadas, nombres explícitos y comentarios para invariantes no obvias.
 - **Automated Testing:** generar pruebas JVM para parser, deduplicación, cola/reintentos, CSV y transformaciones de dominio.

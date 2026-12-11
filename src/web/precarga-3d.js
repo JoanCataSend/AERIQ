@@ -1,7 +1,7 @@
 /*
  * Fichero: precarga-3d.js
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/web.
+ * Descripción: Precarga del visor 3D del sensor cuando la página está libre.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -14,10 +14,12 @@
 (function(){
   const connection=navigator.connection;
   if(connection&&(connection.saveData||/(^|-)2g$/.test(connection.effectiveType||'')))return;
-  /**
-   * Diseño lógico: preload() --> Text
-   * Descripción: Describe la operación realizada y su resultado.
-   */
+  // ----------------------------------------------------------------
+  //
+  // # effects: accede a la red, modifica la página (DOM)
+  // preload()
+  //
+  // ----------------------------------------------------------------
   function preload(){
     const viewer=document.createElement('link');
     viewer.rel='prefetch';viewer.as='script';viewer.crossOrigin='anonymous';
@@ -25,10 +27,11 @@
     document.head.appendChild(viewer);
     fetch('assets/aeriq_sensor_3d.glb',{credentials:'same-origin',priority:'low'}).then(r=>r.ok?r.arrayBuffer():null).catch(()=>{});
   }
-  /**
-   * Diseño lógico: later() --> Text
-   * Descripción: Procesa later y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // later() --> Datos
+  //
+  // ----------------------------------------------------------------
   const later=()=>('requestIdleCallback' in window)?requestIdleCallback(preload,{timeout:4000}):setTimeout(preload,1500);
   if(document.readyState==='complete')later();else addEventListener('load',later,{once:true});
 })();

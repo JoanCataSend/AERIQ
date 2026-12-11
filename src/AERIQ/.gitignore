@@ -1,0 +1,10 @@
+# Nunca versionar credenciales ni paquetes instalados.
+/server/SDBaseDatos.php
+/server/SMTPConfig.php
+/vendor/*
+!/vendor/.htaccess
+/server/MailConfig.php
+/server/FirebaseConfig.php
+/server/.firebase-certs-*.json
+/server/AsistenteConfig.php
+/server/.calles-cache.json

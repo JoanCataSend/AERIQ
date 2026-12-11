@@ -2,7 +2,7 @@ package com.aeriq.app.data;
 /*
  * Fichero: MeasurementCsv.java
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/android/app/src/main/java/com/aeriq/app/data.
+ * Descripción: Genera el CSV de las mediciones guardadas.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -10,19 +10,35 @@ import java.util.List;
 
 public final class MeasurementCsv {
 
-    /**
-     * Diseño lógico: MeasurementCsv() --> Text
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         MeasurementCsv() -->
+    //
+    // ----------------------------------------------------------------
     private MeasurementCsv() {}
 
-    /**
-     * Diseño lógico: rows: [ Text ] --> format() --> Text
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + rows: [ StoredReading ]
+    //     -->
+    //         format() --x
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     public static String format(List<StoredReading> rows) {
         return format(rows, null, null);
     }
+    // ----------------------------------------------------------------
+    //
+    // + rows: [ StoredReading ], organization: Text, coverage: Text
+    //     -->
+    //         format() --x
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     public static String format(List<StoredReading> rows, String organization, String coverage) {
         boolean metadata = organization != null;
         StringBuilder csv = new StringBuilder("\uFEFFfecha_utc;valor;unidad;dispositivo;campana;zona;latitud;longitud;simulado\r\n");

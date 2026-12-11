@@ -2,7 +2,7 @@ package com.aeriq.app.data;
 /*
  * Fichero: ReadingOutboxTest.java
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/android/app/src/androidTest/java/com/aeriq/app/data.
+ * Descripción: Prueba instrumentada de la cola de lecturas pendientes (SQLite real del dispositivo).
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -13,10 +13,12 @@ import java.util.UUID;
 import static org.junit.Assert.*;
 
 public final class ReadingOutboxTest {
-    /**
-     * Diseño lógico: persistsAcrossReopenAndKeepsAccountsIsolated()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         persistsAcrossReopenAndKeepsAccountsIsolated() <--
+    //
+    // ----------------------------------------------------------------
     @Test public void persistsAcrossReopenAndKeepsAccountsIsolated() {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         String name = "test-outbox-" + UUID.randomUUID() + ".db";
@@ -44,6 +46,13 @@ public final class ReadingOutboxTest {
             assertEquals(1, queue.count(8, false));
         } finally { queue.close(); context.deleteDatabase(name); }
     }
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee o escribe la base de datos local
+    // +
+    //         migratesPlaintextWithoutLosingPendingOrBlockedRows() -->
+    //
+    // ----------------------------------------------------------------
     @Test public void migratesPlaintextWithoutLosingPendingOrBlockedRows() {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         String name = "test-migration-" + UUID.randomUUID() + ".db";

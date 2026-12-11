@@ -1,7 +1,7 @@
 /*
  * Fichero: notices.js
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/web.
+ * Descripción: Avisos entre personas en el panel: lista, conversación y respuesta.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -15,41 +15,49 @@
  */
 (()=>{
   const panel=document.querySelector('#notices-panel');if(!panel)return;
-  /**
-   * Diseño lógico: (s) → $() → resultado de la operación; según doc/frontend_business_logic_design.md.
-   * Descripción: Describe la operación realizada y su resultado.
-   */
   const $=s=>document.querySelector(s);
-  /**
-   * Diseño lógico: tag: Text, text: Text, cls: Text --> node() --> Text
-   * Descripción: Describe la operación realizada y su resultado.
-   */
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // tag: Text, text: Text, cls: Text --> node() --> Elemento
+  //
+  // ----------------------------------------------------------------
   const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined&&text!==null)n.textContent=String(text);if(cls)n.className=cls;return n;};
-  /**
-   * Diseño lógico: (s) → when() → resultado de la operación; según doc/frontend_business_logic_design.md.
-   * Descripción: Formatea una fecha como hora local relativa al día actual.
-   */
+  // ----------------------------------------------------------------
+  //
+  // s: Text --> when() --> Datos
+  //
+  // Formatea una fecha como hora local relativa al día actual.
+  //
+  // ----------------------------------------------------------------
   const when=s=>AeriqDomain.when(s);
   const PILL={abierto:'pill-soon',respondido:'pill-info',cerrado:'pill-off'};
   const state={list:[],contacts:[],filter:'open',selected:null,unread:0,loaded:false};
-  /**
-   * Diseño lógico: msg: Text, tone: Text --> status() --> Text
-   * Descripción: Procesa status y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // msg: Text, tone: Datos --> status() --> Datos
+  //
+  // ----------------------------------------------------------------
   const status=(msg,tone)=>aeriqStatus($('#notices-status'),msg,tone);
 
-  /**
-   * Diseño lógico: n: Text --> badge() --> Text
-   * Descripción: Procesa badge y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // n: N --> badge()
+  //
+  // ----------------------------------------------------------------
   function badge(n){
     state.unread=n;const b=$('#notices-badge');if(!b)return;
     b.hidden=!n;b.textContent=n;b.setAttribute('aria-label',`${n} ${n===1?'mensaje nuevo':'mensajes nuevos'}`);
   }
-  /**
-   * Diseño lógico: keep: Text --> load() --> Text
-   * Descripción: Carga los datos requeridos por el componente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // # effects: accede a la red, modifica la página (DOM)
+  // keep: Datos --> load()
+  //
+  // Carga los datos requeridos por el componente.
+  //
+  // ----------------------------------------------------------------
   async function load(keep){
     try{
       const d=await Aeriq.portal('notices');state.list=d.notices;state.contacts=d.contacts;state.loaded=true;badge(d.unread);
@@ -58,23 +66,23 @@
       if(keep&&state.selected)await open(state.selected,false);else if(!state.selected)renderEmpty();
     }catch(e){status(e.message,'error');}
   }
-  /**
-   * Diseño lógico: renderEmpty() --> Text
-   * Descripción: Procesa render empty y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // renderEmpty()
+  //
+  // ----------------------------------------------------------------
   function renderEmpty(){
     const host=$('#notice-detail');host.replaceChildren();
     host.append(node('p',state.list.length?'Elige una conversación de la lista.':'Todavía no tienes mensajes. Pulsa «Nuevo mensaje» para escribir a alguien de tu equipo.'));
   }
-  /**
-   * Diseño lógico: renderList() --> Text
-   * Descripción: Procesa render list y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // renderList()
+  //
+  // ----------------------------------------------------------------
   function renderList(){
-    /**
-     * Diseño lógico: (n=>n.estado!=='cerrado') → pending() → resultado de la operación; según doc/frontend_business_logic_design.md.
-     * Descripción: Describe la operación realizada y su resultado.
-     */
     const pending=state.list.filter(n=>n.estado!=='cerrado'),shown=state.filter==='open'?pending:state.list;
     const filter=$('#notices-filter');filter.replaceChildren();
     for(const [code,label,count] of [['open','Abiertos',pending.length],['all','Todos',state.list.length]]){
@@ -92,10 +100,12 @@
       row.onclick=()=>open(n.id,true);host.append(row);
     }
   }
-  /**
-   * Diseño lógico: id: Text, refreshList: Text --> open() --> Text
-   * Descripción: Procesa open y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // # effects: accede a la red, modifica la página (DOM)
+  // id: N, refresh_list: [ Datos ] --> open()
+  //
+  // ----------------------------------------------------------------
   async function open(id,refreshList){
     state.selected=id;renderList();
     const host=$('#notice-detail');

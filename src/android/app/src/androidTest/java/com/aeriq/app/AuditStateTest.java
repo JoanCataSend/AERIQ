@@ -9,6 +9,13 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 /** Regression checks use local Views and never mutate server accounts or sensor data. */
 public class AuditStateTest {
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // +
+    //         draftsAreIsolatedAndSecretsNeverEnterSavedState() -->
+    //
+    // ----------------------------------------------------------------
     @Test public void draftsAreIsolatedAndSecretsNeverEnterSavedState() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
             android.content.Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
@@ -30,6 +37,15 @@ public class AuditStateTest {
             state.clear("7:LOGIN"); assertFalse(state.dirty("7:LOGIN"));
         });
     }
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // +
+    //         loginDraftSurvivesActivityRecreation() -->
+    //     <--
+    // 0 | Exception
+    //
+    // ----------------------------------------------------------------
     @Test public void loginDraftSurvivesActivityRecreation() throws Exception {
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             Thread.sleep(2500);

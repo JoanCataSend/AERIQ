@@ -26,8 +26,13 @@ CONFIG = WEB / 'server/SDBaseDatos.php'
 FLAGS = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 
 
-# Diseño lógico: port: N --> local_config() --> Text
-# Descripción: Contenido de SDBaseDatos.php para la base local.
+# ----------------------------------------------------------------
+#
+# port: N --> local_config() --> Text
+#
+# Contenido de SDBaseDatos.php para la base local.
+#
+# ----------------------------------------------------------------
 def local_config(port):
     return f"<?php\n// Generado por scripts/servir-local.py: base local de pruebas.\nreturn ['host'=>'127.0.0.1','port'=>{port},'user'=>'root','password'=>'','database'=>'aeriq'];\n"
 
@@ -54,8 +59,13 @@ def main():
         subprocess.run([str(binary / 'mysql_install_db.exe'), f'--datadir={datadir}', f'--port={opt.puerto_db}', '--silent'], check=True, capture_output=True, creationflags=FLAGS)
     client = [str(binary / 'mysql.exe'), '--no-defaults', '--default-character-set=utf8mb4', '--host=127.0.0.1', f'--port={opt.puerto_db}', '--user=root', '--batch', '--skip-column-names']
 
-    # Diseño lógico: text: Text --> sql() --> Text
-    # Descripción: Ejecuta SQL en la base local.
+    # ----------------------------------------------------------------
+    #
+    # text: Text --> sql() --> Text
+    #
+    # Ejecuta SQL en la base local.
+    #
+    # ----------------------------------------------------------------
     def sql(text):
         r = subprocess.run(client, input=text, text=True, encoding='utf-8', capture_output=True, creationflags=FLAGS)
         if r.returncode:

@@ -1,14 +1,6 @@
 # Fichero: 2-simulacion.sql
 # Autor: Codigo Norte
-# Descripción: Archivo fuente de src/database.
-# Fecha: 2026-09-25
-# Copyright (c) 2026 Codigo Norte
-# Autor: Codigo Norte
-# Descripción: Archivo fuente de src/database.
-# Fecha: 2026-09-25
-# Copyright (c) 2026 Codigo Norte
-# Autor: Codigo Norte
-# Descripción: Archivo fuente de src/database.
+# Descripción: Datos simulados opcionales: campañas, cuentas, sensores y lecturas de prueba (repetible).
 # Fecha: 2026-09-25
 # Copyright (c) 2026 Codigo Norte
 -- =====================================================================
@@ -26,6 +18,9 @@
 --   operador.simulacion@aeriq.example   Pau   · operador (campus)
 --   operadora.simulacion@aeriq.example  Lucía · operadora (playa)
 --   operador3.simulacion@aeriq.example  Álex  · operador (recinto, privada)
+--   operadora.avenida.simulacion@aeriq.example, operador.parque.simulacion@aeriq.example y
+--   operadora.interior.simulacion@aeriq.example · operadores del campus con los perfiles de informe
+--   PICO DE TARDE, EPISODIO e INTERIOR (una semana de lecturas horarias cada uno)
 -- Si la web es pública, cambia o borra estas cuentas.
 -- =====================================================================
 SET NAMES utf8mb4;
@@ -145,6 +140,97 @@ INSERT INTO mediciones (evento,asignacion_id,magnitud_id,valor,capturada_en,lati
  FROM (SELECT 0 k UNION ALL SELECT 1) t WHERE @a1 IS NOT NULL
 ON DUPLICATE KEY UPDATE asignacion_id=VALUES(asignacion_id),valor=VALUES(valor),capturada_en=VALUES(capturada_en),latitud=VALUES(latitud),longitud=VALUES(longitud),
  valida=VALUES(valida),motivo_descarte=VALUES(motivo_descarte),simulado=VALUES(simulado);
+-- ------------------------------------------------------------ Perfiles de informe en el campus (curvas distintas)
+-- Para probar el informe con curvas variadas, la campaña del campus (la de Marta) tiene además tres AERIQ
+-- simulados con una semana de lecturas de ozono, una por hora (168 cada uno), y temperatura cada 3 horas (56).
+-- Cada uno lo lleva un operador de prueba. Como arriba, el valor depende de la hora local (UTC+1) y del día,
+-- con un ruido fijo, así cada importación da la misma curva. Todo va con simulado = 1 y correos .example.
+-- PICO DE TARDE · avenida: noches limpias y subida diaria hasta 72-88 ppb hacia las 15-16 h. Supera el umbral
+-- moderado (60) todas las tardes y nunca el alto (100): curva fotoquímica típica de un día soleado con tráfico.
+INSERT INTO usuarios (organizacion_id,rol_id,campana_id,nombre,apellidos,email,password_hash,activo,debe_cambiar_clave,verificado_en)
+ SELECT @org,r.id,@c1,'Nuria','Operadora · avenida (simulación)','operadora.avenida.simulacion@aeriq.example','$2y$10$/MrmCv/SRn0c1d9JG47pJuozOWhX7bR6KfEGG6iZO2oB.NtFstlY2',1,0,UTC_TIMESTAMP() FROM roles r
+ WHERE r.codigo='trabajador' AND NOT EXISTS (SELECT 1 FROM usuarios WHERE email='operadora.avenida.simulacion@aeriq.example');
+UPDATE usuarios SET password_hash='$2y$10$/MrmCv/SRn0c1d9JG47pJuozOWhX7bR6KfEGG6iZO2oB.NtFstlY2',campana_id=@c1 WHERE email='operadora.avenida.simulacion@aeriq.example' AND organizacion_id=@org;
+SET @p1 := (SELECT id FROM usuarios WHERE email='operadora.avenida.simulacion@aeriq.example');
+INSERT INTO dispositivos (organizacion_id,modelo_id,nombre,direccion_ble,activo,simulado)
+ SELECT @org,1,'AERIQ simulado · avenida','D0:00:00:00:00:B1',1,1 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM dispositivos WHERE direccion_ble='D0:00:00:00:00:B1');
+SET @dp1 := (SELECT id FROM dispositivos WHERE direccion_ble='D0:00:00:00:00:B1' AND organizacion_id=@org AND simulado=1);
+INSERT INTO asignaciones (organizacion_id,dispositivo_id,trabajador_id,campana_id,iniciada_en)
+ SELECT @org,@dp1,@p1,@c1,DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 8 DAY) FROM DUAL
+ WHERE @dp1 IS NOT NULL AND @p1 IS NOT NULL AND NOT EXISTS (SELECT 1 FROM asignaciones WHERE dispositivo_id=@dp1 AND finalizada_en IS NULL);
+SET @ap1 := (SELECT id FROM asignaciones WHERE dispositivo_id=@dp1 AND finalizada_en IS NULL);
+INSERT INTO mediciones (evento,asignacion_id,magnitud_id,valor,capturada_en,latitud,longitud,precision_m,contador,rssi,simulado)
+ SELECT CONCAT('ae310001-0000-4000-8000-',LPAD(t.k,12,'0')),@ap1,14,GREATEST(0,ELT(HOUR(DATE_ADD(t.cap,INTERVAL 1 HOUR))+1,22,20,19,18,18,20,26,34,42,50,58,65,71,76,80,78,72,63,54,46,38,32,28,24)+ELT(FLOOR(t.k/24)+1,6,2,-4,8,0,-6,3)+(MOD(t.k*37+11,9)-4)),
+  t.cap,ROUND(38.9956+FLOOR(t.k/14)*4e-05,6),ROUND(-0.1689+MOD(t.k,14)*4e-05,6),5,t.k,-55-MOD(t.k,12),1
+ FROM (SELECT h.k,DATE_SUB(UTC_TIMESTAMP(3),INTERVAL h.k*60+7 MINUTE) AS cap FROM (SELECT a.n+b.n*10+c.n*100 AS k FROM (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) a CROSS JOIN (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) b CROSS JOIN (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) c WHERE a.n+b.n*10+c.n*100<168) h) t
+ WHERE @ap1 IS NOT NULL
+ON DUPLICATE KEY UPDATE asignacion_id=VALUES(asignacion_id),magnitud_id=VALUES(magnitud_id),valor=VALUES(valor),capturada_en=VALUES(capturada_en),
+ latitud=VALUES(latitud),longitud=VALUES(longitud),precision_m=VALUES(precision_m),contador=VALUES(contador),rssi=VALUES(rssi),simulado=VALUES(simulado);
+INSERT INTO mediciones (evento,asignacion_id,magnitud_id,valor,capturada_en,latitud,longitud,precision_m,contador,rssi,simulado)
+ SELECT CONCAT('ae320001-0000-4000-8000-',LPAD(t.k,12,'0')),@ap1,12,
+  ELT(FLOOR(HOUR(DATE_ADD(t.cap,INTERVAL 1 HOUR))/3)+1,12.5,11.5,12.0,15.5,19.0,20.5,17.0,14.0),
+  t.cap,38.9956,-0.1689,5,t.k,-60,1
+ FROM (SELECT h.k,DATE_SUB(UTC_TIMESTAMP(3),INTERVAL h.k*180+12 MINUTE) AS cap FROM (SELECT a.n+b.n*10+c.n*100 AS k FROM (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) a CROSS JOIN (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) b CROSS JOIN (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) c WHERE a.n+b.n*10+c.n*100<168) h WHERE h.k<56) t
+ WHERE @ap1 IS NOT NULL
+ON DUPLICATE KEY UPDATE asignacion_id=VALUES(asignacion_id),magnitud_id=VALUES(magnitud_id),valor=VALUES(valor),capturada_en=VALUES(capturada_en),
+ latitud=VALUES(latitud),longitud=VALUES(longitud),precision_m=VALUES(precision_m),contador=VALUES(contador),rssi=VALUES(rssi),simulado=VALUES(simulado);
+-- EPISODIO · parque: semana tranquila (25-45 ppb) con un episodio de dos días (hace 2 y 3 días) que llega a
+-- unos 120 ppb por la tarde y se queda en nivel moderado de noche; después baja poco a poco.
+INSERT INTO usuarios (organizacion_id,rol_id,campana_id,nombre,apellidos,email,password_hash,activo,debe_cambiar_clave,verificado_en)
+ SELECT @org,r.id,@c1,'Iker','Operador · parque (simulación)','operador.parque.simulacion@aeriq.example','$2y$10$/MrmCv/SRn0c1d9JG47pJuozOWhX7bR6KfEGG6iZO2oB.NtFstlY2',1,0,UTC_TIMESTAMP() FROM roles r
+ WHERE r.codigo='trabajador' AND NOT EXISTS (SELECT 1 FROM usuarios WHERE email='operador.parque.simulacion@aeriq.example');
+UPDATE usuarios SET password_hash='$2y$10$/MrmCv/SRn0c1d9JG47pJuozOWhX7bR6KfEGG6iZO2oB.NtFstlY2',campana_id=@c1 WHERE email='operador.parque.simulacion@aeriq.example' AND organizacion_id=@org;
+SET @p2 := (SELECT id FROM usuarios WHERE email='operador.parque.simulacion@aeriq.example');
+INSERT INTO dispositivos (organizacion_id,modelo_id,nombre,direccion_ble,activo,simulado)
+ SELECT @org,1,'AERIQ simulado · parque','D0:00:00:00:00:B2',1,1 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM dispositivos WHERE direccion_ble='D0:00:00:00:00:B2');
+SET @dp2 := (SELECT id FROM dispositivos WHERE direccion_ble='D0:00:00:00:00:B2' AND organizacion_id=@org AND simulado=1);
+INSERT INTO asignaciones (organizacion_id,dispositivo_id,trabajador_id,campana_id,iniciada_en)
+ SELECT @org,@dp2,@p2,@c1,DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 8 DAY) FROM DUAL
+ WHERE @dp2 IS NOT NULL AND @p2 IS NOT NULL AND NOT EXISTS (SELECT 1 FROM asignaciones WHERE dispositivo_id=@dp2 AND finalizada_en IS NULL);
+SET @ap2 := (SELECT id FROM asignaciones WHERE dispositivo_id=@dp2 AND finalizada_en IS NULL);
+INSERT INTO mediciones (evento,asignacion_id,magnitud_id,valor,capturada_en,latitud,longitud,precision_m,contador,rssi,simulado)
+ SELECT CONCAT('ae310002-0000-4000-8000-',LPAD(t.k,12,'0')),@ap2,14,GREATEST(0,ROUND(ELT(HOUR(DATE_ADD(t.cap,INTERVAL 1 HOUR))+1,26,25,24,24,24,25,27,30,33,36,39,41,43,44,45,44,42,39,36,33,31,29,28,27)*ELT(FLOOR(t.k/24)+1,1,1.15,2.4,2.7,1.4,1,1))+(MOD(t.k*37+11,9)-4)),
+  t.cap,ROUND(38.9979+FLOOR(t.k/14)*4e-05,6),ROUND(-0.1648+MOD(t.k,14)*4e-05,6),5,t.k,-55-MOD(t.k,12),1
+ FROM (SELECT h.k,DATE_SUB(UTC_TIMESTAMP(3),INTERVAL h.k*60+7 MINUTE) AS cap FROM (SELECT a.n+b.n*10+c.n*100 AS k FROM (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) a CROSS JOIN (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) b CROSS JOIN (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) c WHERE a.n+b.n*10+c.n*100<168) h) t
+ WHERE @ap2 IS NOT NULL
+ON DUPLICATE KEY UPDATE asignacion_id=VALUES(asignacion_id),magnitud_id=VALUES(magnitud_id),valor=VALUES(valor),capturada_en=VALUES(capturada_en),
+ latitud=VALUES(latitud),longitud=VALUES(longitud),precision_m=VALUES(precision_m),contador=VALUES(contador),rssi=VALUES(rssi),simulado=VALUES(simulado);
+INSERT INTO mediciones (evento,asignacion_id,magnitud_id,valor,capturada_en,latitud,longitud,precision_m,contador,rssi,simulado)
+ SELECT CONCAT('ae320002-0000-4000-8000-',LPAD(t.k,12,'0')),@ap2,12,
+  ELT(FLOOR(HOUR(DATE_ADD(t.cap,INTERVAL 1 HOUR))/3)+1,12.5,11.5,12.0,15.5,19.0,20.5,17.0,14.0),
+  t.cap,38.9979,-0.1648,5,t.k,-60,1
+ FROM (SELECT h.k,DATE_SUB(UTC_TIMESTAMP(3),INTERVAL h.k*180+12 MINUTE) AS cap FROM (SELECT a.n+b.n*10+c.n*100 AS k FROM (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) a CROSS JOIN (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) b CROSS JOIN (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) c WHERE a.n+b.n*10+c.n*100<168) h WHERE h.k<56) t
+ WHERE @ap2 IS NOT NULL
+ON DUPLICATE KEY UPDATE asignacion_id=VALUES(asignacion_id),magnitud_id=VALUES(magnitud_id),valor=VALUES(valor),capturada_en=VALUES(capturada_en),
+ latitud=VALUES(latitud),longitud=VALUES(longitud),precision_m=VALUES(precision_m),contador=VALUES(contador),rssi=VALUES(rssi),simulado=VALUES(simulado);
+-- INTERIOR · aula ventilada: casi plano y bajo (8-21 ppb) con algo de ruido; sensor fijo, siempre en el mismo punto.
+INSERT INTO usuarios (organizacion_id,rol_id,campana_id,nombre,apellidos,email,password_hash,activo,debe_cambiar_clave,verificado_en)
+ SELECT @org,r.id,@c1,'Sara','Operadora · interior (simulación)','operadora.interior.simulacion@aeriq.example','$2y$10$/MrmCv/SRn0c1d9JG47pJuozOWhX7bR6KfEGG6iZO2oB.NtFstlY2',1,0,UTC_TIMESTAMP() FROM roles r
+ WHERE r.codigo='trabajador' AND NOT EXISTS (SELECT 1 FROM usuarios WHERE email='operadora.interior.simulacion@aeriq.example');
+UPDATE usuarios SET password_hash='$2y$10$/MrmCv/SRn0c1d9JG47pJuozOWhX7bR6KfEGG6iZO2oB.NtFstlY2',campana_id=@c1 WHERE email='operadora.interior.simulacion@aeriq.example' AND organizacion_id=@org;
+SET @p3 := (SELECT id FROM usuarios WHERE email='operadora.interior.simulacion@aeriq.example');
+INSERT INTO dispositivos (organizacion_id,modelo_id,nombre,direccion_ble,activo,simulado)
+ SELECT @org,1,'AERIQ simulado · interior','D0:00:00:00:00:B3',1,1 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM dispositivos WHERE direccion_ble='D0:00:00:00:00:B3');
+SET @dp3 := (SELECT id FROM dispositivos WHERE direccion_ble='D0:00:00:00:00:B3' AND organizacion_id=@org AND simulado=1);
+INSERT INTO asignaciones (organizacion_id,dispositivo_id,trabajador_id,campana_id,iniciada_en)
+ SELECT @org,@dp3,@p3,@c1,DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 8 DAY) FROM DUAL
+ WHERE @dp3 IS NOT NULL AND @p3 IS NOT NULL AND NOT EXISTS (SELECT 1 FROM asignaciones WHERE dispositivo_id=@dp3 AND finalizada_en IS NULL);
+SET @ap3 := (SELECT id FROM asignaciones WHERE dispositivo_id=@dp3 AND finalizada_en IS NULL);
+INSERT INTO mediciones (evento,asignacion_id,magnitud_id,valor,capturada_en,latitud,longitud,precision_m,contador,rssi,simulado)
+ SELECT CONCAT('ae310003-0000-4000-8000-',LPAD(t.k,12,'0')),@ap3,14,GREATEST(0,ROUND(ELT(HOUR(DATE_ADD(t.cap,INTERVAL 1 HOUR))+1,10,10,9,9,9,10,11,13,15,16,17,18,18,19,19,18,17,16,15,14,13,12,11,11)+(MOD(t.k*37+11,9)-4)/2)),
+  t.cap,38.997,-0.167,5,t.k,-55-MOD(t.k,12),1
+ FROM (SELECT h.k,DATE_SUB(UTC_TIMESTAMP(3),INTERVAL h.k*60+7 MINUTE) AS cap FROM (SELECT a.n+b.n*10+c.n*100 AS k FROM (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) a CROSS JOIN (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) b CROSS JOIN (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) c WHERE a.n+b.n*10+c.n*100<168) h) t
+ WHERE @ap3 IS NOT NULL
+ON DUPLICATE KEY UPDATE asignacion_id=VALUES(asignacion_id),magnitud_id=VALUES(magnitud_id),valor=VALUES(valor),capturada_en=VALUES(capturada_en),
+ latitud=VALUES(latitud),longitud=VALUES(longitud),precision_m=VALUES(precision_m),contador=VALUES(contador),rssi=VALUES(rssi),simulado=VALUES(simulado);
+INSERT INTO mediciones (evento,asignacion_id,magnitud_id,valor,capturada_en,latitud,longitud,precision_m,contador,rssi,simulado)
+ SELECT CONCAT('ae320003-0000-4000-8000-',LPAD(t.k,12,'0')),@ap3,12,
+  ELT(FLOOR(HOUR(DATE_ADD(t.cap,INTERVAL 1 HOUR))/3)+1,19.5,19.0,19.0,20.5,22.0,22.5,21.5,20.5),
+  t.cap,38.997,-0.167,5,t.k,-60,1
+ FROM (SELECT h.k,DATE_SUB(UTC_TIMESTAMP(3),INTERVAL h.k*180+12 MINUTE) AS cap FROM (SELECT a.n+b.n*10+c.n*100 AS k FROM (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) a CROSS JOIN (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) b CROSS JOIN (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) c WHERE a.n+b.n*10+c.n*100<168) h WHERE h.k<56) t
+ WHERE @ap3 IS NOT NULL
+ON DUPLICATE KEY UPDATE asignacion_id=VALUES(asignacion_id),magnitud_id=VALUES(magnitud_id),valor=VALUES(valor),capturada_en=VALUES(capturada_en),
+ latitud=VALUES(latitud),longitud=VALUES(longitud),precision_m=VALUES(precision_m),contador=VALUES(contador),rssi=VALUES(rssi),simulado=VALUES(simulado);
 -- Perfil REGULAR · playa (umbrales propios 55/90): buena de madrugada y regular el resto, picos moderados
 INSERT INTO mediciones (evento,asignacion_id,magnitud_id,valor,capturada_en,latitud,longitud,precision_m,contador,rssi,simulado)
  SELECT CONCAT('ae300000-0000-4000-8000-',LPAD(30+t.k+1,12,'0')),@a2,14,

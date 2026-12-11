@@ -2,7 +2,7 @@
 /*
  * Fichero: field.php
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/web.
+ * Descripción: Endpoint de campo para Android: asignación, historial, ingesta idempotente de lecturas y compartir con la red.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */

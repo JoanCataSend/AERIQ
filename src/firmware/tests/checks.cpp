@@ -1,7 +1,7 @@
 /*
  * Fichero: checks.cpp
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/firmware/tests.
+ * Descripción: Pruebas lógicas del firmware compiladas a WebAssembly (protocolo, tiempos y batería).
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */

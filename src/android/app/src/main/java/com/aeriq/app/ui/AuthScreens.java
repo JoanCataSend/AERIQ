@@ -2,7 +2,7 @@ package com.aeriq.app.ui;
 /*
  * Fichero: AuthScreens.java
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/android/app/src/main/java/com/aeriq/app/ui.
+ * Descripción: Pantallas de acceso: inicio de sesión, recuperación de contraseña y activación de la cuenta.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -42,20 +42,29 @@ public final class AuthScreens {
     private final Views ui;
     private final AeriqAuthManager auth;
 
-    /**
-     * Diseño lógico: activity: Text, ui: Text, auth: Text --> AuthScreens() --> Text
-     * Descripción: Procesa auth screens y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + activity: MainActivity, ui: Views, auth: AeriqAuthManager
+    //     -->
+    //         AuthScreens() -->
+    //
+    // ----------------------------------------------------------------
     public AuthScreens(MainActivity activity, Views ui, AeriqAuthManager auth) {
         this.activity = activity;
         this.ui = ui;
         this.auth = auth;
     }
 
-    /**
-     * Diseño lógico: screen: Text, body: Text --> show()
-     * Descripción: Procesa show y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // + screen: Screen, body: Vista
+    //     -->
+    //         show() -->
+    //     <--
+    // 0 | IllegalArgumentException
+    //
+    // ----------------------------------------------------------------
     public void show(Screen screen, LinearLayout body) {
         ImageView logo = ui.image(R.drawable.aeriq_logo, 99, 34);
         FrameLayout brand = new FrameLayout(activity);
@@ -113,10 +122,14 @@ public final class AuthScreens {
     }
 
     // ── LOGIN ──────────────────────────────────────────────────────────────
-    /**
-     * Diseño lógico: body: Text, card: Text --> login()
-     * Descripción: Procesa login y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: accede a la red, modifica la interfaz
+    // - body: Vista, card: Vista
+    //     -->
+    //         login() -->
+    //
+    // ----------------------------------------------------------------
     private void login(LinearLayout body, LinearLayout card) {
         // Campos
         EditText email = ui.field(card, "Correo electrónico", auth.pendingEmail, EMAIL);
@@ -221,10 +234,13 @@ public final class AuthScreens {
 
     // ── BIOMETRÍA ──────────────────────────────────────────────────────────
     // ── SOCIAL ─────────────────────────────────────────────────────────────
-    /**
-     * Diseño lógico: provider: Text --> socialLogin()
-     * Descripción: Procesa social login y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // - provider: Text
+    //     -->
+    //         socialLogin() <--
+    //
+    // ----------------------------------------------------------------
     private void socialLogin(String provider) {
         boolean isApple = "apple".equalsIgnoreCase(provider);
         if (isApple) {
@@ -234,10 +250,13 @@ public final class AuthScreens {
         signInWithGoogle();
     }
 
-    /**
-     * Diseño lógico: signInWithGoogle()
-     * Descripción: Procesa sign in with google y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa otros hilos o temporizadores
+    // -
+    //         signInWithGoogle() <--
+    //
+    // ----------------------------------------------------------------
     private void signInWithGoogle() {
         try {
             GetGoogleIdOption googleOption = new GetGoogleIdOption.Builder()
@@ -252,17 +271,23 @@ public final class AuthScreens {
             manager.getCredentialAsync(activity, request, new CancellationSignal(),
                 androidx.core.content.ContextCompat.getMainExecutor(activity),
                 new CredentialManagerCallback<androidx.credentials.GetCredentialResponse, GetCredentialException>() {
-                    /**
-                     * Diseño lógico: (androidx.credentials.GetCredentialResponse response) --> onResult()
-                     * Descripción: Describe la operación realizada y su resultado.
-                     */
+                    // ----------------------------------------------------------------
+                    //
+                    // + response: GetCredentialResponse
+                    //     -->
+                    //         onResult() <--
+                    //
+                    // ----------------------------------------------------------------
                     @Override public void onResult(androidx.credentials.GetCredentialResponse response) {
                         handleGoogleCredential(response.getCredential());
                     }
-                    /**
-                     * Diseño lógico: (GetCredentialException error) --> onError()
-                     * Descripción: Describe la operación realizada y su resultado.
-                     */
+                    // ----------------------------------------------------------------
+                    //
+                    // + error: GetCredentialException
+                    //     -->
+                    //         onError() <--
+                    //
+                    // ----------------------------------------------------------------
                     @Override public void onError(GetCredentialException error) {
                         if (!(error instanceof GetCredentialCancellationException)) {
                             showGoogleError("No se pudo elegir la cuenta de Google", error);
@@ -274,10 +299,14 @@ public final class AuthScreens {
         }
     }
 
-    /**
-     * Diseño lógico: credential: Text --> handleGoogleCredential()
-     * Descripción: Procesa handle google credential y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa otros hilos o temporizadores
+    // - credential: Credential
+    //     -->
+    //         handleGoogleCredential() <--
+    //
+    // ----------------------------------------------------------------
     private void handleGoogleCredential(Credential credential) {
         if (!(credential instanceof CustomCredential)
                 || !GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(credential.getType())) {
@@ -316,10 +345,14 @@ public final class AuthScreens {
         }
     }
 
-    /**
-     * Diseño lógico: message: Text, error: Text --> showGoogleError()
-     * Descripción: Procesa show google error y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz, escribe en el registro
+    // - message: Text, error: Error
+    //     -->
+    //         showGoogleError() -->
+    //
+    // ----------------------------------------------------------------
     private void showGoogleError(String message, Throwable error) {
         Log.w(AUTH_TAG, error == null ? "Rechazo de autenticación" : error.getClass().getSimpleName());
         if (!activity.isFinishing() && !activity.isDestroyed()) {
@@ -330,10 +363,13 @@ public final class AuthScreens {
     }
 
     // ── RECOVERY ───────────────────────────────────────────────────────────
-    /**
-     * Diseño lógico: screen: Text, body: Text, card: Text --> recovery()
-     * Descripción: Procesa recovery y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // - screen: Screen, body: Vista, card: Vista
+    //     -->
+    //         recovery() <--
+    //
+    // ----------------------------------------------------------------
     private void recovery(Screen screen, LinearLayout body, LinearLayout card) {
         EditText email = ui.field(card, "Correo electrónico", auth.pendingEmail, EMAIL);
         email.setHint("nombre@ejemplo.com");
@@ -359,10 +395,13 @@ public final class AuthScreens {
     }
 
     // ── PROFILE / PASSWORD ─────────────────────────────────────────────────
-    /**
-     * Diseño lógico: body: Text, card: Text --> profile()
-     * Descripción: Procesa profile y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // - body: Vista, card: Vista
+    //     -->
+    //         profile() <--
+    //
+    // ----------------------------------------------------------------
     private void profile(LinearLayout body, LinearLayout card) {
         EditText name  = ui.field(card, "Nombre", auth.user.name, TEXT);
         EditText last  = ui.field(card, "Apellidos", auth.user.last, TEXT);
@@ -373,10 +412,13 @@ public final class AuthScreens {
         ui.label(body, "Correo de la cuenta: " + auth.user.email, 11, false, MUTED);
     }
 
-    /**
-     * Diseño lógico: card: Text --> password()
-     * Descripción: Procesa password y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // - card: Vista
+    //     -->
+    //         password() <--
+    //
+    // ----------------------------------------------------------------
     private void password(LinearLayout card) {
         EditText current  = ui.field(card, "Contraseña actual", "", PASSWORD);
         EditText password = ui.field(card, "Nueva contraseña", "", PASSWORD);
@@ -391,10 +433,16 @@ public final class AuthScreens {
     }
 
     // ── HELPERS ────────────────────────────────────────────────────────────
-    /**
-     * Diseño lógico: card: Text, caption: Text, action: Text, next: Text, problem: Text, fields: [ Text ] --> submit() --> Text
-     * Descripción: Procesa submit y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz, usa otros hilos o temporizadores
+    // - card: Vista, caption: Text, action: Text, next: Screen
+    //     -->
+    //         submit() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     private Button submit(LinearLayout card, String caption, String action, Screen next,
                         java.util.function.Supplier<String> problem, java.util.function.Supplier<Object[]> fields) {
         Button button = ui.action(caption, GREEN, WHITE, () -> {});
@@ -419,10 +467,13 @@ public final class AuthScreens {
         return button;
     }
 
-    /**
-     * Diseño lógico: input: Text --> value() --> Text
-     * Descripción: Procesa value y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - card: Vista, message: Text
+    //     -->
+    //         showFieldError() <--
+    //
+    // ----------------------------------------------------------------
     private void showFieldError(LinearLayout card, String message) {
         java.util.List<EditText> fields = new java.util.ArrayList<>();
         ScreenState.visit(card, view -> { if (view instanceof EditText) fields.add((EditText) view); });
@@ -437,26 +488,49 @@ public final class AuthScreens {
         if (first != null) { first.setError(message); first.requestFocus(); }
     }
 
+    // ----------------------------------------------------------------
+    //
+    // - input: Vista
+    //     -->
+    //         value() --x
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     private static String value(EditText input) { return input.getText().toString(); }
-    /**
-     * Diseño lógico: input: Text --> validEmail() --> B
-     * Descripción: Procesa valid email y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - input: Vista
+    //     -->
+    //         validEmail() --x
+    //     <--
+    // B
+    //
+    // ----------------------------------------------------------------
     private static boolean validEmail(EditText input) { return android.util.Patterns.EMAIL_ADDRESS.matcher(value(input).trim()).matches(); }
-    /**
-     * Diseño lógico: password: Text, confirm: Text --> newPassword() --> Text
-     * Descripción: Procesa new password y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - password: Vista, confirm: Vista
+    //     -->
+    //         newPassword() --x
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     private static String newPassword(EditText password, EditText confirm) {
         String problem = PasswordRules.problem(value(password));
         if (!problem.isEmpty()) return problem;
         return value(password).equals(value(confirm)) ? null : "Las contraseñas nuevas no coinciden.";
     }
 
-    /**
-     * Diseño lógico: card: Text, password: Text, confirm: Text --> rules()
-     * Descripción: Procesa rules y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - card: Vista, password: Vista, confirm: Vista
+    //     -->
+    //         rules() -->
+    //
+    // ----------------------------------------------------------------
     private void rules(LinearLayout card, EditText password, EditText confirm) {
         LinearLayout box = ui.column();
         box.setBackground(ui.shape(0xfff1f4f3, 12, 0));
@@ -479,20 +553,29 @@ public final class AuthScreens {
                 : "A la contraseña le falta: " + String.join(", ", missing));
         };
         password.addTextChangedListener(new android.text.TextWatcher() {
-            /**
-             * Diseño lógico: (CharSequence s, int a, int b, int c) --> beforeTextChanged()
-             * Descripción: Describe la operación realizada y su resultado.
-             */
+            // ----------------------------------------------------------------
+            //
+            // + s: Text, a: Z, b: Z, c: Z
+            //     -->
+            //         beforeTextChanged() --x
+            //
+            // ----------------------------------------------------------------
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
-            /**
-             * Diseño lógico: (CharSequence s, int a, int b, int c) --> onTextChanged()
-             * Descripción: Describe la operación realizada y su resultado.
-             */
+            // ----------------------------------------------------------------
+            //
+            // + s: Text, a: Z, b: Z, c: Z
+            //     -->
+            //         onTextChanged() --x
+            //
+            // ----------------------------------------------------------------
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
-            /**
-             * Diseño lógico: (android.text.Editable e) --> afterTextChanged()
-             * Descripción: Describe la operación realizada y su resultado.
-             */
+            // ----------------------------------------------------------------
+            //
+            // + e: Editable
+            //     -->
+            //         afterTextChanged() --x
+            //
+            // ----------------------------------------------------------------
             @Override public void afterTextChanged(android.text.Editable e) { update.run(); }
         });
         update.run();

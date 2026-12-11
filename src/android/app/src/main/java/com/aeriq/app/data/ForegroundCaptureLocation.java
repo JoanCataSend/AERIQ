@@ -2,7 +2,7 @@ package com.aeriq.app.data;
 /*
  * Fichero: ForegroundCaptureLocation.java
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/android/app/src/main/java/com/aeriq/app/data.
+ * Descripción: Posiciones GPS recientes para dar coordenadas a cada lectura, también con la pantalla apagada.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -25,65 +25,88 @@ public final class ForegroundCaptureLocation {
     private final java.util.ArrayDeque<Location> recent = new java.util.ArrayDeque<>();
     static final long HISTORY_MS = 15 * 60_000L, MATCH_MS = 60_000L;
     private final LocationListener listener = new LocationListener() {
-        /**
-         * Diseño lógico: (Location location) --> onLocationChanged()
-         * Descripción: Describe la operación realizada y su resultado.
-         */
+        // ----------------------------------------------------------------
+        //
+        // + location: Location
+        //     -->
+        //         onLocationChanged() -->
+        //
+        // ----------------------------------------------------------------
         @Override public void onLocationChanged(Location location) {
             if (better(location, last)) last = location;
             remember(location);
         }
-        /**
-         * Diseño lógico: (String provider) --> onProviderEnabled()
-         * Descripción: Describe la operación realizada y su resultado.
-         */
+        // ----------------------------------------------------------------
+        //
+        // + provider: Text
+        //     -->
+        //         onProviderEnabled() --x
+        //
+        // ----------------------------------------------------------------
         @Override public void onProviderEnabled(String provider) {}
-        /**
-         * Diseño lógico: (String provider) --> onProviderDisabled()
-         * Descripción: Describe la operación realizada y su resultado.
-         */
+        // ----------------------------------------------------------------
+        //
+        // + provider: Text
+        //     -->
+        //         onProviderDisabled() --x
+        //
+        // ----------------------------------------------------------------
         @Override public void onProviderDisabled(String provider) {}
-        /**
-         * Diseño lógico: (String provider, int status, Bundle extras) --> onStatusChanged()
-         * Descripción: Describe la operación realizada y su resultado.
-         */
+        // ----------------------------------------------------------------
+        //
+        // + provider: Text, status: Z, extras: Datos
+        //     -->
+        //         onStatusChanged() --x
+        //
+        // ----------------------------------------------------------------
         @Override public void onStatusChanged(String provider, int status, Bundle extras) {}
     };
 
-    /**
-     * Diseño lógico: context: Text --> ForegroundCaptureLocation() --> Text
-     * Descripción: Procesa foreground capture location y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa el GPS
+    // + context: Contexto
+    //     -->
+    //         ForegroundCaptureLocation() -->
+    //
+    // ----------------------------------------------------------------
     public ForegroundCaptureLocation(Context context) {
         this.context = context;
         manager = context.getSystemService(LocationManager.class);
     }
 
-    /**
-     * Diseño lógico: fine() --> B
-     * Descripción: Procesa fine y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         fine() <--
+    //     <--
+    // B
+    //
+    // ----------------------------------------------------------------
     private boolean fine() {
         return context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
     }
 
-    /**
-     * Diseño lógico: allowed() --> B
-     * Descripción: Procesa allowed y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         allowed() <--
+    //     <--
+    // B
+    //
+    // ----------------------------------------------------------------
     public boolean allowed() {
         return fine() || context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
     }
 
-    /**
-     * Diseño lógico: start()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
     @SuppressLint("MissingPermission")
-    /**
-     * Diseño lógico: start()
-     * Descripción: Procesa start y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa el GPS
+    // +
+    //         start() -->
+    //
+    // ----------------------------------------------------------------
     public void start() {
         stop();
         if (manager == null || !allowed()) return;
@@ -106,10 +129,15 @@ public final class ForegroundCaptureLocation {
      * Red y GPS llegan mezclados: una posición de red (decenas o cientos de metros) no sustituye a una
      * de GPS más precisa y reciente. Pasados 10 s sin nada mejor, gana la más nueva.
      */
-    /**
-     * Diseño lógico: candidate: Text, current: Text --> better() --> B
-     * Descripción: Procesa better y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + candidate: Location, current: Location
+    //     -->
+    //         better() --x
+    //     <--
+    // B
+    //
+    // ----------------------------------------------------------------
     static boolean better(Location candidate, Location current) {
         if (current == null) return true;
         long newer = candidate.getTime() - current.getTime();
@@ -120,20 +148,29 @@ public final class ForegroundCaptureLocation {
         return newer >= 0 ? a <= b + 5 : a < b;
     }
 
-    /**
-     * Diseño lógico: current() --> Text
-     * Descripción: Procesa current y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         current() <--
+    //     <--
+    // Location
+    //
+    // ----------------------------------------------------------------
     public Location current() {
         if (!allowed() || last == null || !last.hasAccuracy()) return null;
         long age = System.currentTimeMillis() - last.getTime();
         return age >= 0 && age <= 60_000 ? last : null;
     }
 
-    /**
-     * Diseño lógico: location: Text --> remember()
-     * Descripción: Guarda la posición en el historial y descarta las de hace más de 15 min.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - location: Location
+    //     -->
+    //         remember() <--
+    //
+    // Guarda la posición en el historial y descarta las de hace más de 15 min.
+    //
+    // ----------------------------------------------------------------
     private void remember(Location location) {
         if (location == null || !location.hasAccuracy()) return;
         recent.addLast(location);
@@ -142,20 +179,33 @@ public final class ForegroundCaptureLocation {
         while (recent.size() > 2000) recent.removeFirst();
     }
 
-    /**
-     * Diseño lógico: millis: Z --> at() --> Text
-     * Descripción: Posición del momento indicado (UTC, ms): la del historial más cercana en el tiempo, dentro de
-     * ±60 s, penalizando la imprecisión. Si no hay ninguna, null (la lectura se guarda sin posición).
-     */
+    // ----------------------------------------------------------------
+    //
+    // + millis: N
+    //     -->
+    //         at() <--
+    //     <--
+    // Location
+    //
+    // Posición del momento indicado (UTC, ms): la del historial más cercana en el tiempo, dentro de.
+    //
+    // ----------------------------------------------------------------
     public Location at(long millis) {
         if (!allowed()) return null;
         return closest(recent, millis);
     }
 
-    /**
-     * Diseño lógico: candidates: [ Text ], millis: Z --> closest() --> Text
-     * Descripción: Elige la posición con menor precisión (m) + 2 m por cada segundo de diferencia.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + candidates: [ Location ], millis: N
+    //     -->
+    //         closest() --x
+    //     <--
+    // Location
+    //
+    // Elige la posición con menor precisión (m) + 2 m por cada segundo de diferencia.
+    //
+    // ----------------------------------------------------------------
     static Location closest(Iterable<Location> candidates, long millis) {
         Location best = null;
         double bestScore = Double.MAX_VALUE;
@@ -168,10 +218,12 @@ public final class ForegroundCaptureLocation {
         return best;
     }
 
-    /**
-     * Diseño lógico: stop()
-     * Descripción: Procesa stop y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         stop() -->
+    //
+    // ----------------------------------------------------------------
     public void stop() {
         if (manager != null) {
             try { manager.removeUpdates(listener); }

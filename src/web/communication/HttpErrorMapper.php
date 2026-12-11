@@ -2,20 +2,17 @@
 /*
  * Fichero: HttpErrorMapper.php
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/web/communication.
+ * Descripción: Traduce las categorías de error del dominio a códigos de estado HTTP.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
 declare(strict_types=1);
 
-/**
- * Diseño lógico: error: DomainError --> aeriq_http_status() --> estado: N
- * Descripción: Describe la operación realizada y su resultado.
- */
-/**
- * Diseño lógico: error: Text --> aeriq_http_status() --> Z
- * Descripción: Describe la operación realizada y su resultado.
- */
+// ----------------------------------------------------------------
+//
+// error: Throwable --> aeriq_http_status() --> N
+//
+// ----------------------------------------------------------------
 function aeriq_http_status(Throwable $error): int {
     if (!$error instanceof DomainError) return 500;
     return match ($error->category) {

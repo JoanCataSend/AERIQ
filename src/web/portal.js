@@ -1,7 +1,7 @@
 /*
  * Fichero: portal.js
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/web.
+ * Descripción: Panel de la organización: resumen, campañas, equipo, informes y solicitudes.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -11,54 +11,82 @@ const portalFeedback=document.querySelector('#portal-feedback');
 // Si algo falla al cargar, se dice en pantalla en vez de quedarse en «Comprobando acceso…».
 addEventListener('error',e=>aeriqStatus(portalFeedback,'No se pudo cargar el panel ('+e.message+'). Recarga con Ctrl+F5.','error'));
 let dashboard={},currentRows=[],lastFilters={},me={};
-/**
- * Diseño lógico: user: Text, permission: Text --> can() --> B
- * Descripción: Describe la operación realizada y su resultado.
- */
+
+// ================================================================
+// BLOQUE · Utilidades del panel
+// Este bloque: permisos de la cuenta, niveles de ozono y piezas de interfaz (pastillas, tablas,
+// selectores) que usan todas las secciones.
+// ================================================================
+// ----------------------------------------------------------------
+//
+// user: Usuario, permission: Text --> can() --> B
+//
+// ----------------------------------------------------------------
 const can=(user,permission)=>(user.permissions||[]).includes(permission);
 // data-perm="a b": el elemento se muestra si la cuenta tiene alguno de esos permisos.
-/**
- * Diseño lógico: (' ') → allowed() → resultado de la operación; según doc/frontend_business_logic_design.md.
- * Descripción: Describe la operación realizada y su resultado.
- */
+// ----------------------------------------------------------------
+//
+// n: N --> allowed() --> B
+//
+// ----------------------------------------------------------------
 const allowed=n=>!n.dataset.perm||n.dataset.perm.split(' ').some(p=>can(me,p));
-/**
- * Diseño lógico: (Number(r.valor),Number(r.umbral_medio),Number(r.umbral_alto)) → levelOf() → resultado de la operación; según doc/frontend_business_logic_design.md.
- * Descripción: Describe la operación realizada y su resultado.
- */
+// ----------------------------------------------------------------
+//
+// r: Fila --> levelOf() --> Text
+//
+// ----------------------------------------------------------------
 const levelOf=r=>r.umbral_medio===null||r.umbral_medio===undefined?'—':AeriqDomain.level(Number(r.valor),Number(r.umbral_medio),Number(r.umbral_alto));
-/**
- * Diseño lógico: tag: Text, text: Text --> el() --> Text
- * Descripción: Procesa el y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// tag: Text, text: Text --> el() --> Elemento
+//
+// ----------------------------------------------------------------
 const el=(tag,text)=>{const n=document.createElement(tag);if(text instanceof Node)n.append(text);else if(text!==undefined)n.textContent=String(text??'—');return n;};
 // Estado de una campaña según sus fechas (lo calcula el servidor).
 const STATE={activa:['Activa','pill-on'],programada:['Programada','pill-soon'],finalizada:['Finalizada','pill-off']};
-/**
- * Diseño lógico: ('span') → statePill() → resultado de la operación; según doc/frontend_business_logic_design.md.
- * Descripción: Describe la operación realizada y su resultado.
- */
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// c: Datos --> statePill() --> Elemento
+//
+// ----------------------------------------------------------------
 const statePill=c=>{const [t,k]=STATE[c.estado]||STATE.activa;const s=document.createElement('span');s.className='pill '+k;s.textContent=t;return s;};
-/**
- * Diseño lógico: stateText() --> Text
- * Descripción: Describe la operación realizada y su resultado.
- */
+// ----------------------------------------------------------------
+//
+// c: Datos --> stateText() --> Text
+//
+// ----------------------------------------------------------------
 const stateText=c=>c.estado==='programada'?'Programada · empieza el '+c.inicio:c.estado==='finalizada'?'Campaña finalizada':'Campaña activa';
-/**
- * Diseño lógico: text: Text, on: Text --> pill() --> Text
- * Descripción: Procesa pill y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// text: Text, on: B --> pill() --> Elemento
+//
+// ----------------------------------------------------------------
 const pill=(text,on)=>{const s=document.createElement('span');s.className='pill '+(on?'pill-on':'pill-off');s.textContent=text;return s;};
-/**
- * Diseño lógico: host: Text, headers: Text, rows: Text, action: Text --> table() --> Text
- * Descripción: Procesa table y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// host: Elemento, headers: [ Text ], rows: [ Fila ] --> table()
+//
+// ----------------------------------------------------------------
 function table(host,headers,rows,action){
   host.replaceChildren();const t=el('table');t.className='devices-table';const head=el('tr');for(const h of headers)head.append(el('th',h));
   if(action)head.append(el('th','Acciones'));t.append(head);
   for(const row of rows){const tr=el('tr');for(const v of row.cells)tr.append(el('td',v));if(action){const td=el('td'),b=el('button','Editar');b.className='text-link';b.onclick=()=>action(row.source);td.append(b);tr.append(td);}t.append(tr);}
   if(!rows.length)host.append(el('p','No hay registros.'));else host.append(t);
 }
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// host: Elemento, title: Text, headers: [ Text ], rows: [ Fila ], options: Opciones
+//     -->
+//         reportTable()
+//     <--
+// Elemento
+//
+// ----------------------------------------------------------------
 function reportTable(host,title,headers,rows,options={}){
   const details=el('details');details.className='report-table-disclosure';
   if(options.open)details.open=true;
@@ -66,45 +94,82 @@ function reportTable(host,title,headers,rows,options={}){
   summary.append(label,count);details.append(summary);
   const wrap=el('div');wrap.className='table-scroll';table(wrap,headers,rows);details.append(wrap);host.append(details);return details;
 }
-/**
- * Diseño lógico: id: Text, rows: Text, label: Text --> options() --> Text
- * Descripción: Procesa options y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// id: N, rows: [ Fila ], label: Text --> options()
+//
+// ----------------------------------------------------------------
 function options(id,rows,label){const select=document.getElementById(id),value=select.value;select.replaceChildren(new Option('Sin selección',''));for(const r of rows)select.add(new Option(label(r),r.id));select.value=value;}
-/**
- * Diseño lógico: form: Text, data: Text --> fill() --> Text
- * Descripción: Procesa fill y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// form: Elemento, data: [ Fila ], scroll: Datos --> fill()
+//
+// ----------------------------------------------------------------
 function fill(form,data,scroll=true){for(const [key,value] of Object.entries(data)){const field=form.elements.namedItem(key);if(!field)continue;if(field.type==='checkbox')field.checked=Boolean(Number(value));else field.value=value??'';}if(scroll)form.scrollIntoView({behavior:'smooth',block:'center'});}
-/**
- * Diseño lógico: form: Text --> payload() --> Text
- * Descripción: Procesa payload y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// title: Text, text: Text, accept: Text --> aeriqConfirm() --> B
+//
+// Ventana de aviso antes de una acción que no se puede deshacer. Devuelve true si se acepta.
+//
+// ----------------------------------------------------------------
+function aeriqConfirm({title,text,accept='Eliminar'}){
+  const dialog=document.querySelector('#confirm-modal');
+  if(!dialog)return Promise.resolve(window.confirm(`${title}\n\n${text}`));
+  // Fuera de cualquier sección: así se ve aunque se abra desde otra ventana o desde una sección oculta.
+  if(dialog.parentElement!==document.body)document.body.append(dialog);
+  dialog.querySelector('#confirm-title').textContent=title;dialog.querySelector('#confirm-text').textContent=text;
+  dialog.querySelector('#confirm-ok').textContent=accept;dialog.returnValue='cancel';
+  return new Promise(resolve=>{dialog.addEventListener('close',()=>resolve(dialog.returnValue==='ok'),{once:true});dialog.showModal();});
+}
+window.aeriqConfirm=aeriqConfirm;
+// Teléfono de las cuentas: solo cifras (9, empezando por 6, 7, 8 o 9). Lo demás no se llega a escribir;
+// al pegar «+34 612 34 56 78» se quitan el prefijo y los separadores.
+for(const input of document.querySelectorAll('#worker-form [name="phone"],#worker-edit-form [name="phone"]')){
+  input.addEventListener('input',()=>{
+    let digits=input.value.replace(/\D/g,'');if(/^(00)?34[6789]\d{8}$/.test(digits))digits=digits.slice(-9);
+    digits=digits.slice(0,9);if(digits!==input.value)input.value=digits;
+    input.setCustomValidity(digits===''||/^[6789]\d{8}$/.test(digits)?'':'El teléfono debe tener 9 cifras y empezar por 6, 7, 8 o 9.');
+  });
+}
+// ----------------------------------------------------------------
+//
+// form: Elemento --> payload() --> Datos
+//
+// ----------------------------------------------------------------
 function payload(form){const d=Object.fromEntries(new FormData(form));for(const f of form.querySelectorAll('[type="checkbox"]'))d[f.name]=f.checked;if(!d.id)delete d.id;return d;}
-/**
- * Diseño lógico: refresh() --> Text
- * Descripción: Procesa refresh y devuelve el resultado correspondiente.
- */
+
+// ================================================================
+// BLOQUE · Carga del panel
+// Este bloque: pide al servidor los datos del panel y reparte cada parte a su sección.
+// ================================================================
+// ----------------------------------------------------------------
+//
+// # effects: accede a la red, modifica la página (DOM)
+// refresh()
+//
+// ----------------------------------------------------------------
 async function refresh(){
   dashboard=await Aeriq.consultar_panel('resumen');for(const n of document.querySelectorAll('[data-count]'))n.textContent=dashboard[n.dataset.count].length;
   renderWorkers();
   catalogs();
   options('report-campaign',dashboard.campaigns,c=>c.nombre);
   // Un admin por campaña: solo se ofrecen las campañas que aún no tienen.
-  /**
-   * Diseño lógico: (c=>!c.admin_nombre) → free() → resultado de la operación; según doc/frontend_business_logic_design.md.
-   * Descripción: Describe la operación realizada y su resultado.
-   */
   const free=dashboard.campaigns.filter(c=>!c.admin_nombre),sel=document.querySelector('#worker-campaign');
   if(sel){options('worker-campaign',free,c=>c.nombre);if(!free.length)sel.replaceChildren(new Option('Todas las campañas tienen admin',''));}
   if(can(me,'campanas.gestionar'))summary();
   // «Mi campaña» (admin de campaña): el servidor solo devuelve su campaña.
   const mine=can(me,'equipo.gestionar')?dashboard.campaigns[0]:null;
   if(mine){
-    /**
-     * Diseño lógico: id: Text, text: Text --> set() --> Text
-     * Descripción: Procesa set y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la página (DOM)
+    // id: N, text: Text --> set()
+    //
+    // ----------------------------------------------------------------
     const set=(id,text)=>{document.getElementById(id).textContent=text;};
     set('my-campaign-name',mine.nombre);set('my-campaign-state',stateText(mine));
     set('my-campaign-meta',`${mine.zona} · del ${AeriqDomain.when(mine.inicio,{hour:false})} al ${AeriqDomain.when(mine.fin,{hour:false})}`);
@@ -129,25 +194,35 @@ for(const [id,action] of [['worker-form','worker'],['campaign-form','campaign'],
     catch(error){aeriqStatus(portalFeedback,error.message,'error');}finally{b.disabled=false;}
   };
 }
+
+// ================================================================
+// BLOQUE · Equipo
+// Este bloque: lista de operadores, su estado y la edición de cada cuenta.
+// ================================================================
 // Funciones, zonas y umbrales de referencia vienen de la base de datos, no del HTML.
 // Equipo: el admin principal gestiona a sus admins de campaña; el admin de campaña, a sus operadores.
-/**
- * Diseño lógico: w: Text --> accessText() --> Text
- * Descripción: Procesa access text y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// w: R --> accessText() --> Text
+//
+// ----------------------------------------------------------------
 function accessText(w){
   if(Number(w.cambiar_clave))return (w.invitacion_expira_en&&new Date(w.invitacion_expira_en.replace(' ','T')+'Z').getTime()<Date.now())?'Invitación caducada':'Invitación pendiente';
   return Number(w.activo)?'Activo':(Number(w.verificado)?'Desactivado':'Sin activar');
 }
-/**
- * Diseño lógico: w: Text --> contact() --> Text
- * Descripción: Procesa contact y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// w: R --> contact() --> Elemento
+//
+// ----------------------------------------------------------------
 function contact(w){const box=document.createElement('div');box.append(w.email);if(w.telefono){const t=document.createElement('small');t.className='cell-sub';t.textContent=w.telefono;box.append(t);}return box;}
-/**
- * Diseño lógico: renderWorkers() --> Text
- * Descripción: Procesa render workers y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: accede a la red, modifica la página (DOM)
+// renderWorkers()
+//
+// ----------------------------------------------------------------
 function renderWorkers(){
   const host=document.querySelector('#workers-list');host.replaceChildren();
   const manages=can(me,'campanas.gestionar')?'admin_campana':can(me,'equipo.gestionar')?'trabajador':null;
@@ -160,16 +235,14 @@ function renderWorkers(){
     if(manages){
       const td=el('td');td.className='row-actions';
       if(w.rol===manages){
-        /**
-         * Diseño lógico: text: Text, run: Text, cls: Text --> act() --> Text
-         * Descripción: Procesa act y devuelve el resultado correspondiente.
-         */
+        // ----------------------------------------------------------------
+        //
+        // # effects: modifica la página (DOM)
+        // text: Text, run: Datos, cls: Text --> act()
+        //
+        // ----------------------------------------------------------------
         const act=(text,run,cls='text-link')=>{const b=el('button',text);b.type='button';b.className=cls;b.onclick=()=>run(b);td.append(b);};
-        /**
-         * Diseño lógico: b: Text, action: Text, body: Text --> call() --> Text
-         * Descripción: Procesa call y devuelve el resultado correspondiente.
-         */
-        const call=async(b,action,body)=>{b.disabled=true;try{const r=await Aeriq.portal(action,body);aeriqStatus(portalFeedback,r.message||'Cambios guardados.','ok');await refresh();}catch(e){aeriqStatus(portalFeedback,e.message,'error');b.disabled=false;}};
+        const call=async(b,action,body)=>{b.disabled=true;try{const r=await Aeriq.portal(action,body);aeriqStatus(portalFeedback,r.message||'Cambios guardados.','ok');await refresh();dispatchEvent(new Event('aeriq:team-changed'));}catch(e){aeriqStatus(portalFeedback,e.message,'error');b.disabled=false;}};
         act('Editar',()=>editWorker(w));
         if(!Number(w.verificado))act('Reenviar invitación',b=>call(b,'worker-invite',{id:w.id}));
         else if(Number(w.activo))act('Desactivar',b=>{
@@ -185,42 +258,65 @@ function renderWorkers(){
   }
   host.append(t);
 }
-/**
- * Diseño lógico: w: Text --> editWorker() --> Text
- * Descripción: Procesa edit worker y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// w: R --> editWorker()
+//
+// ----------------------------------------------------------------
+let editingWorker=null;
 function editWorker(w){
-  const f=document.querySelector('#worker-edit-form');f.reset();
-  fill(f,{id:w.id,name:w.nombre,last:w.apellidos,phone:w.telefono||''});
+  const f=document.querySelector('#worker-edit-form');f.reset();editingWorker=w;
+  fill(f,{id:w.id,name:w.nombre,last:w.apellidos,phone:w.telefono||''},false);
   document.querySelector('#worker-edit-email').value=w.email;document.querySelector('#worker-edit-title').textContent='Editar datos de '+w.nombre;
+  // Sin activar todavía, borrar la cuenta es cancelar (eliminar) la invitación.
+  document.querySelector('#worker-delete').textContent=Number(w.verificado)?'Eliminar cuenta':'Eliminar invitación';
   document.querySelector('#worker-modal').showModal();
 }
+document.querySelector('#worker-delete')?.addEventListener('click',async e=>{
+  const w=editingWorker,b=e.currentTarget;if(!w)return;
+  const name=`${w.nombre} ${w.apellidos}`.trim(),pending=!Number(w.verificado);
+  const ok=await aeriqConfirm({
+    title:pending?`¿Eliminar la invitación de ${name}?`:`¿Eliminar la cuenta de ${name}?`,
+    text:pending?'El enlace del correo dejará de funcionar y la persona desaparecerá del equipo.':'Ya no podrá entrar en la web ni en la app y desaparecerá del equipo. Si ya ha medido, sus lecturas se conservan sin sus datos personales y su sensor queda sin operador. No se puede deshacer.',
+    accept:pending?'Eliminar invitación':'Eliminar cuenta'});
+  if(!ok)return;
+  b.disabled=true;
+  try{const r=await Aeriq.portal('worker-delete',{id:w.id});document.querySelector('#worker-modal').close();aeriqStatus(portalFeedback,r.message,'ok');await refresh();dispatchEvent(new Event('aeriq:team-changed'));}
+  catch(error){aeriqStatus(portalFeedback,error.message,'error');}finally{b.disabled=false;}
+});
 document.querySelector('#worker-modal-close')?.addEventListener('click',()=>document.querySelector('#worker-modal').close());
 document.querySelector('#worker-edit-form')?.addEventListener('submit',async e=>{
   e.preventDefault();const f=e.currentTarget,b=f.querySelector('[type="submit"]');b.disabled=true;
   try{const r=await Aeriq.portal('worker-edit',payload(f));document.querySelector('#worker-modal').close();aeriqStatus(portalFeedback,r.message,'ok');await refresh();}
   catch(error){aeriqStatus(portalFeedback,error.message,'error');}finally{b.disabled=false;}
 });
+
+// ================================================================
+// BLOQUE · Mi campaña
+// Este bloque: vista del admin de campaña y del operador: progreso de la campaña, sensor y últimas
+// lecturas.
+// ================================================================
 // Barra de tiempo de una campaña: «Día 8 de 68 · quedan 61 días».
-/**
- * Diseño lógico: c: Text, prefix: Text --> progress() --> Text
- * Descripción: Procesa progress y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// c: Datos, prefix: Text --> progress()
+//
+// ----------------------------------------------------------------
 function progress(c,prefix){
   const day=864e5,start=Date.parse(c.inicio+'T00:00:00Z'),end=Date.parse(c.fin+'T00:00:00Z')+day,now=Date.now(),total=Math.max(1,Math.round((end-start)/day));
   const done=Math.min(total,Math.max(0,Math.floor((now-start)/day)+1)),left=Math.max(0,Math.ceil((end-now)/day));
   const bar=document.querySelector(`#${prefix}-progress span`);if(bar)bar.style.width=(now<start?0:Math.round(done/total*100))+'%';
   const text=document.getElementById(prefix+'-days');if(text)text.textContent=now<start?`Empieza en ${Math.ceil((start-now)/day)} días · dura ${total} días`:now>=end?`Terminada · duró ${total} días`:`Día ${done} de ${total} · quedan ${left} días`;
 }
-/**
- * Diseño lógico: myCampaign() --> Text
- * Descripción: Procesa my campaign y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: accede a la red, modifica la página (DOM)
+// myCampaign() --> Text | Elemento
+//
+// ----------------------------------------------------------------
 async function myCampaign(){
-  /**
-   * Diseño lógico: ('my-campaign') → d() → resultado de la operación; según doc/frontend_business_logic_design.md.
-   * Descripción: Describe la operación realizada y su resultado.
-   */
   const d=await Aeriq.portal('my-campaign'),c=d.campaign,set=(id,text)=>{document.getElementById(id).textContent=text;};
   set('op-campaign-name',c.nombre);set('op-campaign-state',stateText(c));
   set('op-campaign-meta',`${c.zona} · del ${AeriqDomain.when(c.inicio,{hour:false})} al ${AeriqDomain.when(c.fin,{hour:false})}`);progress(c,'op-campaign');
@@ -240,24 +336,35 @@ async function myCampaign(){
   for(const x of d.admins){const row=el('div');row.className='op-admin';const av=el('span',((x.nombre||'')[0]||'')+((x.apellidos||'')[0]||''));av.className='op-avatar';const t=el('div');const m=el('a',x.email);m.href='mailto:'+x.email;t.append(el('strong',`${x.nombre} ${x.apellidos}`),m);row.append(av,t);box.append(row);}
   if(!d.admins.length)box.append(el('p','Tu campaña aún no tiene admin asignado.'));
   // Lecturas: el ozono lleva su nivel con color.
-  /**
-   * Diseño lógico: (r.unidad!=='ppb') → lvl() → resultado de la operación; según doc/frontend_business_logic_design.md.
-   * Descripción: Describe la operación realizada y su resultado.
-   */
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // r: Fila --> lvl() --> Text | Elemento
+  //
+  // ----------------------------------------------------------------
   const lvl=r=>{if(r.unidad!=='ppb')return '—';const k=AeriqDomain.level(Number(r.valor),mid,high),s=el('span',k[0].toUpperCase()+k.slice(1));s.className='level-tag '+k;return s;};
   table(document.querySelector('#op-readings'),['Fecha','Magnitud','Valor','Nivel'],d.readings.map(r=>({cells:[AeriqDomain.when(r.capturada_en,{seconds:true}),r.magnitud,`${r.valor} ${r.unidad}`,lvl(r)]})));
   if(!d.readings.length)document.querySelector('#op-readings').replaceChildren(el('p','Todavía no hay lecturas de tu sensor en esta campaña.'));
 }
+
+// ================================================================
+// BLOQUE · Admin principal y formulario de campaña
+// Este bloque: resumen de todas las campañas y formulario para crearlas o editarlas.
+// ================================================================
 // Admin principal: resumen de campañas y sensor por campaña (solo consulta).
-/**
- * Diseño lógico: summary() --> Text
- * Descripción: Procesa summary y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// summary()
+//
+// ----------------------------------------------------------------
 function summary(){
-  /**
-   * Diseño lógico: id: Text, text: Text --> set() --> Text
-   * Descripción: Procesa set y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // id: N, text: Text --> set()
+  //
+  // ----------------------------------------------------------------
   const set=(id,text)=>{const n=document.getElementById(id);if(n)n.textContent=text;};
   set('sum-campaigns',dashboard.campaigns.filter(c=>c.estado==='activa').length);
   set('sum-admins',dashboard.workers.filter(w=>w.rol==='admin_campana'&&Number(w.activo)).length);
@@ -270,10 +377,12 @@ function summary(){
 }
 let orbsTable=null;
 // Formulario de campaña: «Crear campaña» o «Editar campaña: …» con su botón de cancelar.
-/**
- * Diseño lógico: c: Text --> campaignMode() --> Text
- * Descripción: Procesa campaign mode y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// c: Datos --> campaignMode()
+//
+// ----------------------------------------------------------------
 function campaignMode(c){
   const title=document.querySelector('#campaign-form-title'),submit=document.querySelector('#campaign-submit'),cancel=document.querySelector('#campaign-cancel');
   if(!title)return;title.textContent=c?'Editar campaña: '+c.nombre:'Crear campaña';submit.textContent=c?'Editar campaña':'Crear campaña';cancel.hidden=!c;
@@ -281,59 +390,58 @@ function campaignMode(c){
 // Un input oculto no se vacía con reset(): sin esto, «Crear campaña» tras editar sobrescribiría la editada.
 document.querySelector('#campaign-form')?.addEventListener('reset',e=>{e.currentTarget.elements.id.value='';setTimeout(()=>campaignMode(null));});
 document.querySelector('#campaign-cancel')?.addEventListener('click',()=>document.querySelector('#campaign-form').reset());
-/**
- * Diseño lógico: catalogs() --> Text
- * Descripción: Procesa catalogs y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// catalogs()
+//
+// ----------------------------------------------------------------
 function catalogs(){
   // El servidor decide qué rol crea esta cuenta: admin de campaña u operador.
   const title=document.querySelector('#worker-title');if(title)title.textContent=can(me,'campanas.gestionar')?'Asignar admin de campaña':'Añadir operador';
   const link=document.querySelector('#workers-link');if(link&&can(me,'campanas.gestionar'))link.textContent='Admins de campaña';
-  /**
-   * Diseño lógico: ('#zone-options') → list() → resultado de la operación; según doc/frontend_business_logic_design.md.
-   * Descripción: Describe la operación realizada y su resultado.
-   */
   const list=document.querySelector('#zone-options');if(list)list.replaceChildren(...(dashboard.zones||[]).map(z=>new Option(z.nombre,z.nombre)));
   const zone=document.querySelector('#report-zone');
   if(zone){const value=zone.value;zone.replaceChildren(new Option('Todas las zonas',''),...(dashboard.zones||[]).map(z=>new Option(z.nombre,z.nombre)));zone.value=[...zone.options].some(o=>o.value===value)?value:'';}
 }
-/**
- * Diseño lógico: (r.simulado) → originOf() → resultado de la operación; según doc/frontend_business_logic_design.md.
- * Descripción: Describe la operación realizada y su resultado.
- */
+// ----------------------------------------------------------------
+//
+// r: Fila --> originOf() --> Text
+//
+// ----------------------------------------------------------------
 const originOf=r=>Number(r.simulado)?'Simulado':'Real';
+
+// ================================================================
+// BLOQUE · Gráfica y picos del informe
+// Este bloque: dibuja en un canvas la evolución de cada magnitud con sus umbrales y marca los picos.
+// ================================================================
 // Gráfica de la evolución (T39): media de cada periodo sobre un eje de tiempo real (los huecos sin datos se ven),
 // eje Y con la unidad y eje X con fechas u horas locales. Si el grupo comparte umbrales, sus líneas discontinuas.
 // Los picos (T40) se marcan con un triángulo y su valor: rojo si llegan al umbral alto, ámbar si al medio.
-/**
- * Diseño lógico: canvas: Text, series: Text, limits: Text, opts: Text --> drawChart() --> Text
- * Descripción: Procesa draw chart y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// canvas: [ Datos ], series: [ Datos ], limits: [ Datos ], opts: Opciones --> drawChart() --> Text
+//
+// ----------------------------------------------------------------
 function drawChart(canvas,series,limits,opts={}){
   const ctx=canvas.getContext?.('2d');if(!ctx||!series.length)return;
   const unit=opts.unit||'',group=opts.group||'day',peaks=opts.peaks||[],lines=opts.lines?.length?opts.lines:[{name:'Mediciones',series,color:'#0e6b5e',peaks}];
   const W=canvas.width,H=canvas.height,L=64,R=18,T=22,B=42;
-  /**
-   * Diseño lógico: (s=>[s.mean,s.max]) → values() → resultado de la operación; según doc/frontend_business_logic_design.md.
-   * Descripción: Describe la operación realizada y su resultado.
-   */
   const plotted=lines.flatMap(line=>line.series),allPeaks=lines.flatMap(line=>line.peaks||[]);
   const values=plotted.flatMap(s=>[s.mean,s.max]);if(limits)values.push(limits.medium,limits.high);for(const p of allPeaks)values.push(p.valor);
   const min=Math.min(0,...values),top=Math.max(min+1,...values),max=top+(top-min)*.12;
-  /**
-   * Diseño lógico: (String(d).length<=10?d+'T00:00:00Z':String(d).replace(' ','T')+'Z') → time() → resultado de la operación; según doc/frontend_business_logic_design.md.
-   * Descripción: Describe la operación realizada y su resultado.
-   */
+  // ----------------------------------------------------------------
+  //
+  // d: Datos --> time() --> Text
+  //
+  // ----------------------------------------------------------------
   const time=d=>Date.parse(String(d).length<=10?d+'T00:00:00Z':String(d).replace(' ','T')+'Z');
-  /**
-   * Diseño lógico: (series[0].date) → t0() → resultado de la operación; según doc/frontend_business_logic_design.md.
-   * Descripción: Describe la operación realizada y su resultado.
-   */
   const t0=Math.min(...plotted.map(s=>time(s.date))),t1=Math.max(...plotted.map(s=>time(s.date)),...allPeaks.map(p=>time(p.capturada_en)));
-  /**
-   * Diseño lógico: (t1>t0?(t-t0)
-   * Descripción: Describe la operación realizada y su resultado.
-   */
+  // ----------------------------------------------------------------
+  //
+  // t: R --> x() --> Datos
+  //
+  // ----------------------------------------------------------------
   const x=t=>L+(t1>t0?(t-t0)*(W-L-R)/(t1-t0):(W-L-R)/2),y=v=>H-B-(v-min)/(max-min)*(H-T-B);
   ctx.clearRect(0,0,W,H);ctx.font='12px sans-serif';ctx.lineWidth=1;
   // Rejilla y ejes.
@@ -343,15 +451,12 @@ function drawChart(canvas,series,limits,opts={}){
   for(let i=0;i<=4;i++){const v=min+(max-min)*i/4;ctx.fillText(v.toFixed(v>=100?0:1),L-8,y(v));}
   // Unidad del eje Y (vertical) y del eje X.
   ctx.save();ctx.translate(14,(T+H-B)/2);ctx.rotate(-Math.PI/2);ctx.textAlign='center';ctx.font='bold 12px sans-serif';ctx.fillText(unit?`Valor (${unit})`:'Valor',0,0);ctx.restore();
-  /**
-   * Diseño lógico: (t0) → sameDay() → resultado de la operación; según doc/frontend_business_logic_design.md.
-   * Descripción: Describe la operación realizada y su resultado.
-   */
   const sameDay=new Date(t0).toDateString()===new Date(t1).toDateString(),pad=n=>String(n).padStart(2,'0');
-  /**
-   * Diseño lógico: (t) → label() → resultado de la operación; según doc/frontend_business_logic_design.md.
-   * Descripción: Describe la operación realizada y su resultado.
-   */
+  // ----------------------------------------------------------------
+  //
+  // t: R --> label() --> Text
+  //
+  // ----------------------------------------------------------------
   const label=t=>{const d=new Date(t);const day=`${d.getDate()} ${['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][d.getMonth()]}`;
     return group==='hour'?(sameDay?`${pad(d.getHours())}:${pad(d.getMinutes())}`:`${day} ${pad(d.getHours())}:00`):day;};
   const ticks=t1>t0?Math.min(6,plotted.length):1;ctx.textBaseline='top';
@@ -382,6 +487,12 @@ function drawChart(canvas,series,limits,opts={}){
     ctx.textAlign='center';ctx.textBaseline='bottom';ctx.font='bold 12px sans-serif';ctx.fillText(`${p.valor}`,px,py-11);ctx.font='12px sans-serif';
   }
 }
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// limits: [ Datos ], peaks: [ Datos ], lines: [ Text ] --> chartLegend() --> Elemento
+//
+// ----------------------------------------------------------------
 function chartLegend(limits,peaks,lines=[]){
   const legend=el('div');legend.className='report-chart-legend';legend.setAttribute('aria-label','Leyenda de la gráfica');
   const entries=[];
@@ -400,24 +511,24 @@ function chartLegend(limits,peaks,lines=[]){
   }
   return legend;
 }
+
+// ================================================================
+// BLOQUE · Informe
+// Este bloque: veredicto, cifras clave, lecturas descartadas y tablas del informe generado a partir de
+// los filtros.
+// ================================================================
 // Aviso de picos (T40): solo aparece si los hay; dice la hora y el valor de cada uno.
-/**
- * Diseño lógico: peaks: Text --> peakAlert() --> Text
- * Descripción: Procesa peak alert y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// peaks: [ Datos ] --> peakAlert() --> None | Elemento
+//
+// ----------------------------------------------------------------
 function peakAlert(peaks){
   if(!peaks.length)return null;
-  /**
-   * Diseño lógico: ('div') → box() → resultado de la operación; según doc/frontend_business_logic_design.md.
-   * Descripción: Describe la operación realizada y su resultado.
-   */
   const box=el('div');box.className='report-peaks'+(peaks.some(p=>p.nivel==='alto')?' is-high':'');box.setAttribute('role','alert');
   const n=peaks.length;box.append(el('strong',`${n} ${n===1?'pico de ozono':'picos de ozono'} en el periodo`));
   // Resumen compacto: prioriza los valores más altos; la tabla conserva el detalle completo.
-  /**
-   * Diseño lógico: ((a,b)=>b.valor-a.valor) → top() → resultado de la operación; según doc/frontend_business_logic_design.md.
-   * Descripción: Describe la operación realizada y su resultado.
-   */
   const top=[...peaks].sort((a,b)=>b.valor-a.valor).slice(0,4);
   const list=el('ul');list.className='report-peaks-list';
   for(const p of top){
@@ -430,10 +541,12 @@ function peakAlert(peaks){
   return box;
 }
 // Veredicto por franjas horarias (T41): cuatro fichas de color y un texto que destaca las buenas y las malas.
-/**
- * Diseño lógico: v: Text --> verdictBlock() --> Text
- * Descripción: Procesa verdict block y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// v: R --> verdictBlock() --> Elemento
+//
+// ----------------------------------------------------------------
 function verdictBlock(v){
   const box=el('div');box.className='report-verdict';box.append(el('h4','Veredicto de calidad del aire por franja horaria'));
   const grid=el('div');grid.className='report-franjas';
@@ -442,10 +555,12 @@ function verdictBlock(v){
   const text=el('p',v.texto);text.className='report-verdict-text';box.append(grid,text);return box;
 }
 // Cabecera compacta con los filtros aplicados (el PDF tiene la suya en printReport).
-/**
- * Diseño lógico: report: Text --> reportHeader() --> Text
- * Descripción: Procesa report header y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// report: Informe --> reportHeader() --> Elemento
+//
+// ----------------------------------------------------------------
 function reportHeader(report){
   const info=report.info,p=reportPeriod(report),box=el('div');box.className='report-header';
   const top=el('div');top.className='report-header-top';
@@ -457,15 +572,13 @@ function reportHeader(report){
   box.append(list);return box;
 }
 // Cifras clave de una serie en fichas pequeñas.
-/**
- * Diseño lógico: stats: Text, unit: Text, thermal: Text --> reportKpis() --> Text
- * Descripción: Procesa report kpis y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// stats: Estadisticas, unit: Text, thermal: Datos --> reportKpis() --> Elemento
+//
+// ----------------------------------------------------------------
 function reportKpis(stats,unit,thermal){
-  /**
-   * Diseño lógico: ('div') → row() → resultado de la operación; según doc/frontend_business_logic_design.md.
-   * Descripción: Describe la operación realizada y su resultado.
-   */
   const row=el('div');row.className='report-kpis';const n=v=>Number(v).toLocaleString('es-ES',{maximumFractionDigits:2});
   for(const [k,v,alert] of [['Lecturas',stats.count],['Mínimo',`${n(stats.min)} ${unit}`],['Máximo',`${n(stats.max)} ${unit}`],['Media',`${n(stats.mean)} ${unit}`],['Superaciones',thermal?'—':stats.exceedances.length,!thermal&&stats.exceedances.length>0]]){
     const d=el('div');d.className='report-kpi'+(alert?' is-alert':'');d.append(el('strong',v),el('span',k));row.append(d);
@@ -474,17 +587,20 @@ function reportKpis(stats,unit,thermal){
 }
 let lastReport=null;
 // HU35: lecturas descartadas (guardadas como no válidas). Se enseñan aparte y no cuentan en nada del informe.
-/**
- * Diseño lógico: discardReason() --> Text
- * Descripción: Describe la operación realizada y su resultado.
- */
+// ----------------------------------------------------------------
+//
+// r: Fila --> discardReason() --> B
+//
+// ----------------------------------------------------------------
 const discardReason=r=>r.motivo_descarte==='fuera_de_rango'
   ?`Fuera de rango (admitido: ${Number(r.valor_minimo)}–${Number(r.valor_maximo)} ${r.unidad})`
   :`Anómala (se aleja más de ${Number(r.salto_maximo)} ${r.unidad} de la media de las 5 anteriores)`;
-/**
- * Diseño lógico: rows: Text --> discardedBlock() --> Text
- * Descripción: Procesa discarded block y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// rows: [ Fila ] --> discardedBlock() --> None | Elemento
+//
+// ----------------------------------------------------------------
 function discardedBlock(rows){
   if(!rows?.length)return null;
   const box=el('section');box.className='report-block report-discarded';
@@ -492,10 +608,12 @@ function discardedBlock(rows){
   reportTable(box,'Ver mediciones descartadas',['Fecha','Sensor','Valor','Motivo','Origen'],rows.map(r=>({cells:[AeriqDomain.when(r.capturada_en,{seconds:true}),r.dispositivo,`${r.valor} ${r.unidad}`,discardReason(r),originOf(r)]})));
   return box;
 }
-/**
- * Diseño lógico: rows: Text, group: Text, info: Text, discarded: Text --> renderReport() --> Text
- * Descripción: Procesa render report y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// rows: [ Fila ], group: Datos, info: Datos, discarded: Datos --> renderReport() --> Datos
+//
+// ----------------------------------------------------------------
 function renderReport(rows,group,info,discarded=[]){
   const host=document.querySelector('#report-results');host.replaceChildren();
   const autoGrouping=group==='auto'||!group;
@@ -536,10 +654,6 @@ function renderReport(rows,group,info,discarded=[]){
     if(!thermal)block.append(chartLegend(limits,peaks,lines));
     if(chartGroup!==group)block.append(el('p','Para comparar los sensores, la gráfica muestra medias por hora. Los indicadores y las tablas mantienen la agrupación por días.'));
     if(verdict)block.append(verdictBlock(verdict));
-    /**
-     * Diseño lógico: ('div') → summary() → resultado de la operación; según doc/frontend_business_logic_design.md.
-     * Descripción: Describe la operación realizada y su resultado.
-     */
     reportTable(block,'Evolución temporal',['Periodo','Mínimo','Máximo','Media'],stats.series.map(s=>({cells:[AeriqDomain.when(s.date,{hour:group==='hour'}),s.min,s.max,s.mean.toFixed(2)]})));
     block.append(el('p',thermal?'Temperatura del módulo en °C. No se aplican los umbrales de ozono.':`${stats.exceedances.length} lecturas alcanzan o superan el umbral medio de su campaña.`));
     if(stats.exceedances.length)reportTable(block,'Superaciones de umbral',['Fecha del suceso','Origen','Valor','Unidad','Umbral medio','Umbral alto','Nivel'],stats.exceedances.map(r=>({cells:[AeriqDomain.when(r.capturada_en,{seconds:true}),originOf(r),r.valor,r.unidad,r.umbral_medio,r.umbral_alto,levelOf(r)]})));
@@ -550,47 +664,39 @@ function renderReport(rows,group,info,discarded=[]){
   const lost=discardedBlock(discarded);if(lost)host.append(lost);
 }
 // Textos legibles de los filtros elegidos, para la cabecera del informe.
-/**
- * Diseño lógico: f: Text, filters: Text, group: Text --> reportInfo() --> Text
- * Descripción: Procesa report info y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// f: R, filters: Opciones, group: Datos --> reportInfo() --> Text
+//
+// ----------------------------------------------------------------
 function reportInfo(f,filters,group){
-  /**
-   * Diseño lógico: (name) → text() → resultado de la operación; según doc/frontend_business_logic_design.md.
-   * Descripción: Describe la operación realizada y su resultado.
-   */
+  // ----------------------------------------------------------------
+  //
+  // name: Text --> text() --> Datos
+  //
+  // ----------------------------------------------------------------
   const text=name=>{const s=f.elements.namedItem(name);return s.selectedOptions?.[0]?.textContent||'';};
-  /**
-   * Diseño lógico: ('#report-device input:checked') → devices() → resultado de la operación; según doc/frontend_business_logic_design.md.
-   * Descripción: Describe la operación realizada y su resultado.
-   */
   const devices=[...f.querySelectorAll('#report-device input:checked')].map(i=>i.closest('label').textContent.trim());
   return {type:text('type'),campaign:filters.campaign?text('campaign'):'Todas las autorizadas',zone:filters.zone||'Todas las zonas',devices:devices.length?devices.join(', '):'Todos',
     period:`${filters.from||'desde el inicio'} — ${filters.to||'hasta hoy'}`,group:{auto:'Automática',hour:'Horas',week:'Semanas'}[group]||'Días',from:filters.from||'',to:filters.to||'',campaignSet:Boolean(filters.campaign),zoneSet:Boolean(filters.zone)};
 }
 // Periodo legible: el del filtro o, si falta un extremo, el de los propios datos.
-/**
- * Diseño lógico: report: Text --> reportPeriod() --> Text
- * Descripción: Procesa report period y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// report: Informe --> reportPeriod() --> Datos
+//
+// ----------------------------------------------------------------
 function reportPeriod(report){
-  /**
-   * Diseño lógico: (s=>s.set.map(r=>String(r.capturada_en).slice(0,10))) → all() → resultado de la operación; según doc/frontend_business_logic_design.md.
-   * Descripción: Describe la operación realizada y su resultado.
-   */
   const all=report.sets.flatMap(s=>s.set.map(r=>String(r.capturada_en).slice(0,10))).sort();
   const from=report.info.from||all[0]||'',to=report.info.to||all.at(-1)||'';
   return {from:AeriqDomain.when(from,{hour:false}),to:AeriqDomain.when(to,{hour:false}),fromData:!report.info.from,toData:!report.info.to};
 }
-/**
- * Diseño lógico: report: Text --> reportDescription() --> Text
- * Descripción: Procesa report description y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// report: Informe --> reportDescription() --> Text
+//
+// ----------------------------------------------------------------
 function reportDescription(report){
-  /**
-   * Diseño lógico: (report) → i() → resultado de la operación; según doc/frontend_business_logic_design.md.
-   * Descripción: Describe la operación realizada y su resultado.
-   */
   const i=report.info,p=reportPeriod(report),simulated=report.sets.some(s=>s.hasSimulated??s.simulated),real=report.sets.some(s=>s.hasReal??!s.simulated);
   const what=i.type.split(' · ')[0].replace(/\s*\(.*\)$/,'').toLowerCase();
   return `Este informe recoge las mediciones válidas de ${what} registradas por los dispositivos AERIQ `+
@@ -625,11 +731,18 @@ td.alto{color:#b3261e;font-weight:700}td.moderado{color:#b26a00;font-weight:700}
 .peaks{border:1px solid #e0b450;background:#fffaf0;color:#7a4b00;border-radius:6px;padding:7px 10px;margin:0 0 8px}.peaks.high{border-color:#efc2be;background:#fff5f4;color:#8c1d18}.peaks ul{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0;padding:0;list-style:none}.peaks li{display:inline-flex;gap:6px;align-items:center;padding:3px 7px;border-radius:999px;background:#fff;font-size:8pt;white-space:nowrap}.peaks li b{font-weight:700}.peaks small{font-size:7.5pt;opacity:.8}
 .note{font-size:8pt;color:#6b7a74}.footer{margin-top:24px;padding-top:8px;border-top:1px solid #d5ddda;font-size:8pt;color:#6b7a74}`;
 const ANNEX_MAX=500;
+
+// ================================================================
+// BLOQUE · Exportar el informe
+// Este bloque: documento imprimible (PDF) y CSV del informe ya generado.
+// ================================================================
 // Documento de informe independiente en un iframe oculto: se imprime solo el informe, sin la página del portal.
-/**
- * Diseño lógico: printReport() --> Text
- * Descripción: Procesa print report y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM), navega a otra página
+// printReport() --> Datos
+//
+// ----------------------------------------------------------------
 function printReport(){
   const report=lastReport;if(!report)return;
   const frame=document.createElement('iframe');frame.setAttribute('aria-hidden','true');frame.tabIndex=-1;
@@ -637,15 +750,18 @@ function printReport(){
   const doc=frame.contentDocument,title='Informe ambiental AERIQ',file='AERIQ-informe-'+report.generated.slice(0,10);
   doc.open();doc.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><title></title><style></style></head><body></body></html>');doc.close();
   doc.title=file;doc.querySelector('style').textContent=PRINT_CSS;
-  /**
-   * Diseño lógico: tag: Text, props: Text, kids: Text --> h() --> Text
-   * Descripción: Procesa h y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // tag: Text, props: [ Datos ], kids: [ [ Datos ] ] --> h() --> Datos
+  //
+  // ----------------------------------------------------------------
   const h=(tag,props={},...kids)=>{const n=doc.createElement(tag);for(const [k,v] of Object.entries(props))if(v!==undefined&&v!==null)(k==='class'?n.className=v:n.setAttribute(k,v));for(const k of kids)n.append(k instanceof doc.defaultView.Node?k:String(k??'—'));return n;};
-  /**
-   * Diseño lógico: headers: Text, rows: Text, cls: Text --> tableOf() --> Text
-   * Descripción: Procesa table of y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // headers: [ Text ], rows: [ Fila ], cls: Text --> tableOf() --> [ Datos ]
+  //
+  // ----------------------------------------------------------------
   const tableOf=(headers,rows,cls)=>h('table',{},h('thead',{},h('tr',{},...headers.map(x=>h('th',{},x)))),h('tbody',{},...rows.map(r=>h('tr',{},...r.map((c,i)=>h('td',{class:cls?.(c,i)},c))))));
   const p=reportPeriod(report),i=report.info,body=doc.body;
   const logo=h('img',{src:new URL('assets/aeriq_logo.png',location.href).href,alt:'AERIQ'});
@@ -678,26 +794,15 @@ function printReport(){
       else sec.append(h('p',{class:'note'},'Ninguna lectura alcanza el umbral medio de su campaña en este periodo.'));
     }
     sec.append(h('h3',{},'Anexo: lecturas'));
-    /**
-     * Diseño lógico: (0,ANNEX_MAX) → rows() → resultado de la operación; según doc/frontend_business_logic_design.md.
-     * Descripción: Describe la operación realizada y su resultado.
-     */
-    const rows=s.set.slice(0,ANNEX_MAX).map(r=>({cells:[AeriqDomain.when(r.capturada_en,{seconds:true}),r.dispositivo,`${r.campana} / ${r.zona}`,`${r.valor} ${r.unidad}`,s.thermal?'—':levelOf(r),s.simulated?'Simulado':'Real']}));
-    reportTable(sec,'Anexo: lecturas',['Fecha','Sensor','Campaña / zona','Valor','Nivel','Origen'],rows);
+    // Tabla normal, no desplegable: en el PDF un bloque plegado no se imprime, y el anexo debe verse entero.
+    const rows=s.set.slice(0,ANNEX_MAX).map(r=>[AeriqDomain.when(r.capturada_en,{seconds:true}),r.dispositivo,`${r.campana} / ${r.zona}`,`${r.valor} ${r.unidad}`,s.thermal?'—':levelOf(r),s.simulated?'Simulado':'Real']);
+    sec.append(tableOf(['Fecha','Sensor','Campaña / zona','Valor','Nivel','Origen'],rows));
     if(s.set.length>ANNEX_MAX)sec.append(h('p',{class:'note'},`Se muestran las primeras ${ANNEX_MAX} de ${s.set.length} lecturas. El listado completo está en «Descargar CSV».`));
   });
   if(report.discarded?.length){const sec=h('section',{});body.append(sec);sec.append(h('h2',{},`Mediciones descartadas · ${report.discarded.length}`),h('p',{class:'note'},'Guardadas como no válidas: no se usan en ningún cálculo de este informe.'),
     tableOf(['Fecha','Sensor','Valor','Motivo','Origen'],report.discarded.map(r=>[AeriqDomain.when(r.capturada_en,{seconds:true}),r.dispositivo,`${r.valor} ${r.unidad}`,discardReason(r),originOf(r)])));}
   body.append(h('p',{class:'footer'},'AERIQ · Código Norte. Ozono en ppb y temperatura en °C. Solo se incluyen lecturas válidas autorizadas para esta cuenta; los datos simulados se identifican como tales.'));
-  /**
-   * Diseño lógico: win() --> Text
-   * Descripción: Describe la operación realizada y su resultado.
-   */
   const win=frame.contentWindow,cleanup=()=>setTimeout(()=>frame.remove(),1000);
-  /**
-   * Diseño lógico: ready() --> Text
-   * Descripción: Describe la operación realizada y su resultado.
-   */
   const ready=logo.complete?Promise.resolve():new Promise(r=>{logo.onload=logo.onerror=r;setTimeout(r,2000);});
   const old=document.title;
   ready.then(()=>{document.title=file;win.addEventListener('afterprint',()=>{document.title=old;cleanup();},{once:true});win.focus();win.print();setTimeout(()=>{document.title=old;},5000);});
@@ -717,35 +822,67 @@ const REQ_PILL={pendiente:'pill-soon',en_revision:'pill-info',respondida:'pill-o
 const REQ_HELP={pendiente:'Ha llegado y nadie la ha mirado todavía.',en_revision:'La estáis estudiando (presupuesto, disponibilidad…).',respondida:'Ya habéis contestado y esperáis respuesta del cliente.',cerrada:'Terminada: aceptada y convertida en campaña, o descartada.'};
 // keep: solicitudes cambiadas aquí; siguen en la lista hasta que cambias de filtro o de búsqueda.
 const req={list:[],states:[],filter:'pendiente',q:'',keep:new Set(),sel:null,note:''};
+
+// ================================================================
+// BLOQUE · Solicitudes
+// Este bloque: bandeja de solicitudes, contador del menú, cambios de estado, ficha y chat con el
+// solicitante.
+// ================================================================
 // Fechas del servidor en UTC → hora local, sin la etiqueta UTC.
-/**
- * Diseño lógico: s: Text, hour: Text --> when() --> Text
- * Descripción: Formatea una fecha como hora local relativa al día actual.
- */
+// ----------------------------------------------------------------
+//
+// s: Text, hour: Datos --> when() --> Datos
+//
+// Formatea una fecha como hora local relativa al día actual.
+//
+// ----------------------------------------------------------------
 const when=(s,hour)=>AeriqDomain.when(s,{hour:Boolean(hour)});
-/**
- * Diseño lógico: href: Text, text: Text --> link() --> Text
- * Descripción: Procesa link y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// href: Text, text: Text --> link() --> Elemento
+//
+// ----------------------------------------------------------------
 const link=(href,text)=>{const a=el('a',text);a.href=href;return a;};
-/**
- * Diseño lógico: ('span',r.estado_nombre) → reqPill() → resultado de la operación; según doc/frontend_business_logic_design.md.
- * Descripción: Describe la operación realizada y su resultado.
- */
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// r: Fila --> reqPill() --> Elemento
+//
+// ----------------------------------------------------------------
 const reqPill=r=>{const p=el('span',r.estado_nombre);p.className='pill '+(REQ_PILL[r.estado]||'pill-off');return p;};
-/**
- * Diseño lógico: commercial() --> Text
- * Descripción: Procesa commercial y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// n: N --> requestsBadge()
+//
+// ----------------------------------------------------------------
 // Contador rojo del menú «Solicitudes», como el de «Mensajes»: solicitudes pendientes (nadie las ha mirado).
 function requestsBadge(n){const b=document.getElementById('requests-badge');if(!b)return;b.hidden=!n;b.textContent=n;b.setAttribute('aria-label',`${n} ${n===1?'solicitud pendiente':'solicitudes pendientes'}`);}
+// ----------------------------------------------------------------
+//
+// # effects: accede a la red
+// watchRequests()
+//
+// ----------------------------------------------------------------
 // Cada minuto se mira si ha llegado alguna; si cambia el número se recarga la bandeja.
 function watchRequests(){setInterval(async()=>{if(document.hidden)return;try{const {pending}=await Aeriq.portal('request-pending');
   if(pending!==reqAttention())await commercial();}catch{}},60000);}
+// ----------------------------------------------------------------
+//
+// reqAttention() --> B
+//
+// ----------------------------------------------------------------
 // Solicitudes que piden atención: pendientes o con mensajes nuevos del solicitante.
 function reqAttention(){return req.list.filter(r=>r.estado==='pendiente'||r.sin_leer>0).length;}
 // Estado de la lectura del buzón: las respuestas por correo de los solicitantes entran solas en el chat.
 const INBOX_WHY={otro_remitente:'de otra dirección',sin_solicitud:'de solicitudes que no existen',sin_numero:'sin número de solicitud',vacio:'sin texto nuevo',error:'con errores'};
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// b: Datos --> inboxStatus()
+//
+// ----------------------------------------------------------------
 function inboxStatus(b){
   const out=document.getElementById('inbox-status');if(!out||!b)return;
   if(!b.ok){out.textContent='Las respuestas por correo no se están leyendo: '+(b.error||'el buzón no responde.');out.className='inbox-status is-error';return;}
@@ -755,36 +892,37 @@ function inboxStatus(b){
 }
 document.getElementById('inbox-check')?.addEventListener('click',async e=>{const b=e.currentTarget;b.disabled=true;const out=document.getElementById('inbox-status');if(out)out.textContent='Revisando el correo…';
   try{const s=await Aeriq.portal('request-inbox',{});await commercial();inboxStatus(s);}catch(err){if(out){out.textContent=err.message;out.className='inbox-status is-error';}}finally{b.disabled=false;}});
+// ----------------------------------------------------------------
+//
+// # effects: accede a la red
+// commercial()
+//
+// ----------------------------------------------------------------
 async function commercial(){
   const {requests,states=[],buzon}=await Aeriq.consultar_panel('solicitudes');req.list=requests;req.states=states;
   renderRequests();inboxStatus(buzon);
 }
-/**
- * Diseño lógico: r: Text --> reqMatches() --> Text
- * Descripción: Procesa req matches y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// r: Fila --> reqMatches() --> B
+//
+// ----------------------------------------------------------------
 function reqMatches(r){
   const q=req.q.trim().toLowerCase().replace(/^#/,'');
   return (!req.filter||r.estado===req.filter||req.keep.has(r.id))&&(!q||String(r.id)===q||[r.entidad,r.email,r.contacto,r.municipio].some(v=>String(v||'').toLowerCase().includes(q)));
 }
-/**
- * Diseño lógico: renderRequests() --> Text
- * Descripción: Procesa render requests y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// renderRequests()
+//
+// ----------------------------------------------------------------
 function renderRequests(){
-  /**
-   * Diseño lógico: ('sum-requests') → pending() → resultado de la operación; según doc/frontend_business_logic_design.md.
-   * Descripción: Describe la operación realizada y su resultado.
-   */
   const pending=document.getElementById('sum-requests');if(pending)pending.textContent=req.list.filter(r=>r.estado==='pendiente').length;
   requestsBadge(reqAttention());
   const tabs=document.querySelector('#requests-filter'),host=document.querySelector('#requests-list');if(!host)return;
   tabs.replaceChildren();
   for(const s of [...req.states,{codigo:'',nombre:'Todas'}]){
-    /**
-     * Diseño lógico: (r=>r.estado===s.codigo) → n() → resultado de la operación; según doc/frontend_business_logic_design.md.
-     * Descripción: Describe la operación realizada y su resultado.
-     */
     const n=s.codigo?req.list.filter(r=>r.estado===s.codigo).length:req.list.length;
     const b=el('button');b.type='button';b.append(s.nombre+' ',el('b',String(n)));b.className=req.filter===s.codigo?'selected':'';b.setAttribute('aria-pressed',String(req.filter===s.codigo));
     if(REQ_HELP[s.codigo])b.title=REQ_HELP[s.codigo];b.onclick=()=>{req.filter=s.codigo;req.keep.clear();renderRequests();};tabs.append(b);
@@ -802,16 +940,14 @@ function renderRequests(){
   renderRequestDetail(req.list.find(r=>r.id===req.sel));
 }
 // Las solicitudes solo avanzan (T38); una cerrada se recupera con «Reabrir». El servidor avisa por correo (T37).
-/**
- * Diseño lógico: r: Text, code: Text, reopen: Text --> setRequestState() --> Text
- * Descripción: Procesa set request state y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: accede a la red
+// r: Fila, code: Text, reopen: Datos --> setRequestState()
+//
+// ----------------------------------------------------------------
 async function setRequestState(r,code,reopen=false){
   try{const res=await Aeriq.portal(reopen?'request-reopen':'request-status',reopen?{id:r.id}:{id:r.id,status:code});
-    /**
-     * Diseño lógico: (s=>s.codigo===code) → name() → resultado de la operación; según doc/frontend_business_logic_design.md.
-     * Descripción: Describe la operación realizada y su resultado.
-     */
     const name=res.estado_nombre||req.states.find(s=>s.codigo===code)?.nombre||code;
     Object.assign(r,{estado:res.estado||code,estado_nombre:name});
     if(res.changed!==false)(r.historial||=[]).push({estado_nombre:name,reapertura:reopen,cambiado_en:new Date().toISOString().slice(0,19).replace('T',' '),usuario:[me.name,me.last].filter(Boolean).join(' ')});
@@ -819,10 +955,12 @@ async function setRequestState(r,code,reopen=false){
   catch(e){req.note='';aeriqStatus(portalFeedback,e.message,'error');}
   renderRequests();
 }
-/**
- * Diseño lógico: r: Text --> renderRequestDetail() --> Text
- * Descripción: Procesa render request detail y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: accede a la red, modifica la página (DOM)
+// r: Fila --> renderRequestDetail()
+//
+// ----------------------------------------------------------------
 function renderRequestDetail(r){
   const host=document.querySelector('#request-detail');host.replaceChildren();
   if(!r){host.append(el('p','Elige una solicitud de la lista.'));return;}
@@ -832,17 +970,9 @@ function renderRequestDetail(r){
   head.append(who);host.append(head);
   // Pasos del estado: el actual marcado; solo se puede pulsar un paso posterior (no se retrocede). Botón principal = siguiente paso.
   const steps=el('ol');steps.className='request-steps';steps.setAttribute('aria-label','Estado de la solicitud');
-  /**
-   * Diseño lógico: (s=>s.codigo===r.estado) → at() → resultado de la operación; según doc/frontend_business_logic_design.md.
-   * Descripción: Describe la operación realizada y su resultado.
-   */
   const at=req.states.findIndex(s=>s.codigo===r.estado);
   req.states.forEach((s,i)=>{const li=el('li');li.className=i<at?'done':i===at?'current':'';
     const closed=Boolean(Number(req.states[at]?.final));
-    /**
-     * Diseño lógico: ('button',s.nombre) → b() → resultado de la operación; según doc/frontend_business_logic_design.md.
-     * Descripción: Describe la operación realizada y su resultado.
-     */
     const b=el('button',s.nombre);b.type='button';b.title=i<at?'Una solicitud no puede volver a un estado anterior.':(REQ_HELP[s.codigo]||'');b.disabled=i<=at||closed;if(i===at)b.setAttribute('aria-current','step');b.onclick=()=>setRequestState(r,s.codigo);li.append(b);steps.append(li);});
   host.append(steps);
   const actions=el('div');actions.className='request-actions';
@@ -857,10 +987,12 @@ function renderRequestDetail(r){
   if(r.sin_leer>0){r.sin_leer=0;requestsBadge(reqAttention());Aeriq.portal('request-seen',{id:r.id}).catch(()=>{});}
   // Ficha: etiqueta a la izquierda, dato a la derecha.
   const info=el('dl');info.className='request-sheet';
-  /**
-   * Diseño lógico: label: Text, value: Text --> add() --> Text
-   * Descripción: Procesa add y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // label: Text, value: R --> add()
+  //
+  // ----------------------------------------------------------------
   const add=(label,value)=>{if(value==null||value==='')return;const dt=el('dt',label),dd=el('dd');dd.append(value);info.append(dt,dd);};
   const place=[r.municipio,r.provincia&&`(${r.provincia})`].filter(Boolean).join(' ');
   add('Servicio',r.servicio_nombre||r.servicio);add('Organización',r.tipo_organizacion_nombre||'Sin indicar');
@@ -875,15 +1007,25 @@ function renderRequestDetail(r){
 // Chat de la solicitud: el primer mensaje es lo que pidió en el formulario; después, los mensajes de los dos lados
 // y los cambios de estado. Lo que escribe el admin sale por correo; el solicitante contesta desde el enlace de sus
 // correos (solicitud.html) o respondiendo al correo (eso llega al buzón de Código Norte).
-/**
- * Diseño lógico: r: Solicitud --> requestChat() --> Nodo
- * Descripción: conversación con el solicitante y caja para escribirle sin salir de la página.
- */
+// ----------------------------------------------------------------
+//
+// # effects: accede a la red, modifica la página (DOM)
+// r: Fila --> requestChat() --> Elemento
+//
+// Conversación con el solicitante y caja para escribirle sin salir de la página.
+//
+// ----------------------------------------------------------------
 function requestChat(r){
   // Misma forma que el chat de «Mensajes»: burbujas con autor y fecha, y «Responder» debajo.
   const wrap=el('section');wrap.className='request-chat';wrap.setAttribute('aria-label',`Conversación con ${r.contacto}`);
   wrap.append(el('h4',`Conversación con ${r.contacto}`));
   const log=el('ol');log.className='notice-thread';log.setAttribute('aria-label','Mensajes de la solicitud');
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // mine: Datos, who: Datos, text: Text, meta: Datos --> bubble()
+  //
+  // ----------------------------------------------------------------
   const bubble=(mine,who,text,meta)=>{const li=el('li');li.className='notice-message'+(mine?' is-mine':'');const p=el('p',text);li.append(el('strong',who),p,el('small',meta));log.append(li);};
   // Solo mensajes: los cambios de estado ya se ven en los pasos de arriba y en el historial.
   const items=[{t:r.recibida_en,k:'first'},...(r.respuestas||[]).map(m=>({t:m.enviada_en,k:'msg',m}))]
@@ -929,13 +1071,20 @@ document.querySelector('#requests-search')?.addEventListener('input',e=>{req.q=e
   // La flota (sección «Dispositivos sensor») se carga aparte; al guardar un AERIQ se refrescan los contadores.
   if(typeof initFleet==='function'&&can(user,'equipo.gestionar')){void initFleet();addEventListener('aeriq:fleet-changed',()=>void refresh());}}
   aeriqStatus(portalFeedback,'Sesión autorizada · '+(user.roleName||user.role));
+
+  // ================================================================
+  // BLOQUE · Arranque del panel
+  // Este bloque: muestra las secciones que permite la cuenta y abre la primera.
+  // ================================================================
   showWorkspace(location.hash.slice(1));
 }catch(e){aeriqStatus(portalFeedback,e.message,'error');}})();
 
-/**
- * Diseño lógico: view: Text --> showWorkspace() --> Text
- * Descripción: Procesa show workspace y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// view: Text --> showWorkspace()
+//
+// ----------------------------------------------------------------
 function showWorkspace(view){
   // Primera sección: «Mi campaña» para el admin de campaña; «Resumen» para el admin principal.
   const first=can(me,'campanas.gestionar')?'overview':'campaign';

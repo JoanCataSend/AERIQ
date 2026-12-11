@@ -2,7 +2,7 @@ package com.aeriq.app.data;
 /*
  * Fichero: AeriqAuthManager.java
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/android/app/src/main/java/com/aeriq/app/data.
+ * Descripción: Cliente de cuentas de la app: inicio de sesión, perfil, recuperación y cierre de sesión contra mobile-auth.php.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -21,10 +21,6 @@ import java.util.function.Consumer;
 
 public final class AeriqAuthManager implements AutoCloseable {
     public static final class User {
-        /**
-         * Diseño lógico: data: Text --> User() --> Text
-         * Descripción: Procesa user y devuelve el resultado correspondiente.
-         */
         public static final String PERMISSION_COLLECT = "mediciones.registrar";
         public static final String PERMISSION_TEAM = "equipo.gestionar";
         public static final String PERMISSION_CAMPAIGNS = "campanas.gestionar";
@@ -33,6 +29,15 @@ public final class AeriqAuthManager implements AutoCloseable {
         public final Set<String> permissions;
         public final boolean mustChangePassword;
         private final boolean permissionsFromServer;
+        // ----------------------------------------------------------------
+        //
+        // + data: Datos
+        //     -->
+        //         User() -->
+        //     <--
+        // 0 | JSONException
+        //
+        // ----------------------------------------------------------------
         User(JSONObject data) throws JSONException {
             id = data.getLong("id");
             name = data.optString("name");
@@ -51,34 +56,56 @@ public final class AeriqAuthManager implements AutoCloseable {
             mustChangePassword = data.optBoolean("mustChangePassword");
         }
 
-        /**
-         * Diseño lógico: fullName() --> Text
-         * Descripción: Procesa full name y devuelve el resultado correspondiente.
-         */
+        // ----------------------------------------------------------------
+        //
+        // +
+        //         fullName() --x
+        //     <--
+        // Text
+        //
+        // ----------------------------------------------------------------
         public String fullName() { return (name + " " + last).trim(); }
 
-        /**
-         * Diseño lógico: collects() --> B
-         * Descripción: Procesa collects y devuelve el resultado correspondiente.
-         */
+        // ----------------------------------------------------------------
+        //
+        // +
+        //         collects() <--
+        //     <--
+        // B
+        //
+        // ----------------------------------------------------------------
         public boolean collects() { return can(PERMISSION_COLLECT); }
 
-        /**
-         * Diseño lógico: manages() --> B
-         * Descripción: Procesa manages y devuelve el resultado correspondiente.
-         */
+        // ----------------------------------------------------------------
+        //
+        // +
+        //         manages() <--
+        //     <--
+        // B
+        //
+        // ----------------------------------------------------------------
         public boolean manages() { return can(PERMISSION_TEAM) || can(PERMISSION_CAMPAIGNS); }
 
-        /**
-         * Diseño lógico: permission: Text --> can() --> B
-         * Descripción: Procesa can y devuelve el resultado correspondiente.
-         */
+        // ----------------------------------------------------------------
+        //
+        // + permission: Text
+        //     -->
+        //         can() <--
+        //     <--
+        // B
+        //
+        // ----------------------------------------------------------------
         public boolean can(String permission) { return can(permissionsFromServer, permissions, role, permission); }
 
-        /**
-         * Diseño lógico: fromServer: B, granted: Text, role: Text, permission: Text --> can() --> B
-         * Descripción: Procesa can y devuelve el resultado correspondiente.
-         */
+        // ----------------------------------------------------------------
+        //
+        // + from_server: B, granted: Set[ Text ], role: Text, permission: Text
+        //     -->
+        //         can() --x
+        //     <--
+        // B
+        //
+        // ----------------------------------------------------------------
         static boolean can(boolean fromServer, Set<String> granted, String role, String permission) {
             if (fromServer) return granted.contains(permission);
             return false; // Incomplete identity contracts must not grant capabilities.
@@ -89,10 +116,13 @@ public final class AeriqAuthManager implements AutoCloseable {
         public final boolean success;
         public final String message;
 
-        /**
-         * Diseño lógico: success: B, message: Text --> Result() --> Text
-         * Descripción: Procesa result y devuelve el resultado correspondiente.
-         */
+        // ----------------------------------------------------------------
+        //
+        // + success: B, message: Text
+        //     -->
+        //         Result() -->
+        //
+        // ----------------------------------------------------------------
         public Result(boolean success, String message) {
             this.success = success;
             this.message = message;
@@ -107,37 +137,60 @@ public final class AeriqAuthManager implements AutoCloseable {
     public boolean busy;
     public String pendingEmail = "";
 
-    /**
-     * Diseño lógico: context: Text --> AeriqAuthManager() --> Text
-     * Descripción: Procesa aeriq auth manager y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + context: Contexto
+    //     -->
+    //         AeriqAuthManager() -->
+    //
+    // ----------------------------------------------------------------
     public AeriqAuthManager(Context context) { store = new AeriqTokenStore(context.getApplicationContext()); }
 
-    /**
-     * Diseño lógico: sessionToken() --> Text
-     * Descripción: Procesa session token y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         sessionToken() <--
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     public String sessionToken() { return store.read(); }
-    /**
-     * Diseño lógico: savedUserId() --> Z
-     * Descripción: Procesa saved user id y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         savedUserId() <--
+    //     <--
+    // N
+    //
+    // ----------------------------------------------------------------
     public long savedUserId() { return store.ownerUserId(); }
-    /**
-     * Diseño lógico: getLastEmail() --> Text
-     * Descripción: Procesa get last email y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         getLastEmail() <--
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     public String getLastEmail() { return store.getLastEmail(); }
-    /**
-     * Diseño lógico: hasSavedToken() --> B
-     * Descripción: Procesa has saved token y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         hasSavedToken() <--
+    //     <--
+    // B
+    //
+    // ----------------------------------------------------------------
     public boolean hasSavedToken() { return store.read() != null; }
 
-    /**
-     * Diseño lógico: done: Text --> restore()
-     * Descripción: Procesa restore y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         restore() <--
+    //     <--
+    // Result
+    //
+    // ----------------------------------------------------------------
     public void restore(Consumer<Result> done) {
         String token = store.read();
         if (token == null) {
@@ -147,10 +200,15 @@ public final class AeriqAuthManager implements AutoCloseable {
         execute("session", null, true, done);
     }
 
-    /**
-     * Diseño lógico: action: Text, done: Text, fields: Text --> submit()
-     * Descripción: Procesa submit y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // + action: Text, fields: [ Datos ]
+    //     -->
+    //         submit() -->
+    //     <--
+    // Result
+    //
+    // ----------------------------------------------------------------
     public void submit(String action, Consumer<Result> done, Object... fields) {
         boolean authorized = "profile".equals(action) || "change-password".equals(action);
         for (int i = 0; i < fields.length; i += 2) {
@@ -162,10 +220,16 @@ public final class AeriqAuthManager implements AutoCloseable {
         execute(action, JsonHttp.object(fields), authorized, done);
     }
 
-    /**
-     * Diseño lógico: action: Text, body: Text, authorized: B, done: Text --> execute()
-     * Descripción: Procesa execute y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: accede a la red, usa otros hilos o temporizadores, escribe archivos
+    // - action: Text, body: Datos, authorized: B
+    //     -->
+    //         execute() -->
+    //     <--
+    // Result
+    //
+    // ----------------------------------------------------------------
     private void execute(String action, JSONObject body, boolean authorized, Consumer<Result> done) {
         if (busy || closed) return;
         busy = true;
@@ -207,10 +271,16 @@ public final class AeriqAuthManager implements AutoCloseable {
         });
     }
 
-    /**
-     * Diseño lógico: logout()
-     * Descripción: Procesa logout y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: accede a la red, usa otros hilos o temporizadores
+    // + password: Text
+    //     -->
+    //         issueBiometric() -->
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     public void issueBiometric(String password, Consumer<String> done) {
         final String session = store.read(); final long owner = savedUserId();
         worker.execute(() -> {
@@ -223,6 +293,16 @@ public final class AeriqAuthManager implements AutoCloseable {
             main.post(() -> { if (!closed && owner == savedUserId()) done.accept(value); });
         });
     }
+    // ----------------------------------------------------------------
+    //
+    // # effects: accede a la red, usa otros hilos o temporizadores
+    // + hash: Text
+    //     -->
+    //         revokeBiometric() -->
+    //     <--
+    // B
+    //
+    // ----------------------------------------------------------------
     public void revokeBiometric(String hash, Consumer<Boolean> done) {
         final String session = store.read();
         worker.execute(() -> {
@@ -232,6 +312,16 @@ public final class AeriqAuthManager implements AutoCloseable {
             boolean result = ok; main.post(() -> { if (!closed) done.accept(result); });
         });
     }
+    // ----------------------------------------------------------------
+    //
+    // # effects: accede a la red, usa otros hilos o temporizadores, escribe archivos
+    // + credential: Text, owner: Z
+    //     -->
+    //         unlockBiometric() -->
+    //     <--
+    // Result | IllegalStateException
+    //
+    // ----------------------------------------------------------------
     public void unlockBiometric(String credential, long owner, Consumer<Result> done) {
         if (busy || closed) return;
         busy = true;
@@ -252,6 +342,13 @@ public final class AeriqAuthManager implements AutoCloseable {
         });
     }
 
+    // ----------------------------------------------------------------
+    //
+    // # effects: accede a la red, usa otros hilos o temporizadores
+    // +
+    //         logout() -->
+    //
+    // ----------------------------------------------------------------
     public void logout() {
         if (busy || closed) return;
         String token = store.read();
@@ -264,20 +361,24 @@ public final class AeriqAuthManager implements AutoCloseable {
         });
     }
 
-    /**
-     * Diseño lógico: clearLocalSession()
-     * Descripción: Procesa clear local session y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         clearLocalSession() -->
+    //
+    // ----------------------------------------------------------------
     public void clearLocalSession() {
         store.clear();
         user = null;
         pendingEmail = store.getLastEmail();
     }
 
-    /**
-     * Diseño lógico: close()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         close() -->
+    //
+    // ----------------------------------------------------------------
     @Override public void close() {
         closed = true;
         worker.shutdown();

@@ -1,6 +1,6 @@
 # Fichero: integration-aeriq.py
 # Autor: Codigo Norte
-# Descripción: Archivo fuente de scripts/tests.
+# Descripción: Prueba de integración: instala la base en un MariaDB aislado y recorre la API PHP real (cuentas, permisos, ingesta, informes, solicitudes).
 # Fecha: 2026-09-25
 # Copyright (c) 2026 Codigo Norte
 
@@ -21,16 +21,20 @@ import uuid
 
 ROOT=Path(__file__).resolve().parents[2]
 
-# Diseño lógico: port() --> Text
-# Descripción: Describe la operación realizada y su resultado.
-
+# ----------------------------------------------------------------
+#
+# port() --> Text
+#
+# ----------------------------------------------------------------
 def port():
     with socket.socket() as s:
         s.bind(('127.0.0.1',0));return s.getsockname()[1]
 
-# Diseño lógico: main() --> Text
-# Descripción: Coordina la ejecución del programa y devuelve su código de salida.
-
+# ----------------------------------------------------------------
+#
+# main() --> Text
+#
+# ----------------------------------------------------------------
 def main():
     args=argparse.ArgumentParser(description=__doc__)
     args.add_argument('--php',default='C:/xampp/php/php.exe')
@@ -49,9 +53,11 @@ def main():
     subprocess.run([str(binary/'mysql_install_db.exe'),f'--datadir={folder / "db"}',f'--port={dbport}','--silent'],check=True,capture_output=True,creationflags=flags)
     mysql=[str(binary/'mysql.exe'),'--no-defaults','--default-character-set=utf8mb4','--host=127.0.0.1',f'--port={dbport}','--user=root','--batch','--skip-column-names']
 
-    # Diseño lógico: text: Text --> sql() --> Text
-    # Descripción: Describe la operación realizada y su resultado.
-
+    # ----------------------------------------------------------------
+    #
+    # text: Text --> sql() --> Text
+    #
+    # ----------------------------------------------------------------
     def sql(text):
         r=subprocess.run(mysql,input=text,text=True,encoding='utf-8',errors='replace',capture_output=True,creationflags=flags)
         if r.returncode:raise RuntimeError(r.stderr)
@@ -79,7 +85,7 @@ def main():
         previous_admin=0
         for _ in range(2):
             sql('USE aeriq_install_test;'+install)
-            assert sql("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='aeriq_install_test' AND TABLE_TYPE='BASE TABLE'")=='31'
+            assert sql("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='aeriq_install_test' AND TABLE_TYPE='BASE TABLE'")=='33'
             assert sql("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='aeriq_install_test' AND TABLE_TYPE='VIEW'")=='4'
             assert sql('USE aeriq_install_test; SELECT id FROM magnitudes ORDER BY id')=='12\n14'
             admin_id,email,role=sql('USE aeriq_install_test; SELECT u.id,u.email,r.codigo FROM usuarios u JOIN roles r ON r.id=u.rol_id').split('\t')
@@ -88,7 +94,7 @@ def main():
             # 2-simulacion.sql: repetible, sin duplicados, una campaña por cuenta y un AERIQ por operador.
             for _ in range(2):
                 sql('USE aeriq_install_test;'+simulation)
-                assert sql('USE aeriq_install_test; SELECT COUNT(*) FROM mediciones WHERE simulado=1')=='92'
+                assert sql('USE aeriq_install_test; SELECT COUNT(*) FROM mediciones WHERE simulado=1')=='764'
                 assert sql('USE aeriq_install_test; SELECT COUNT(*) FROM usuarios')=='5'
                 assert sql('USE aeriq_install_test; SELECT COUNT(*) FROM solicitudes_historial')=='6'
                 assert sql("USE aeriq_install_test; SELECT COUNT(*) FROM usuarios u JOIN roles r ON r.id=u.rol_id WHERE r.codigo<>'admin' AND u.campana_id IS NULL")=='0'
@@ -112,7 +118,7 @@ def main():
         (web/'server/SDBaseDatos.php').write_text(f"<?php return ['host'=>'127.0.0.1','port'=>{dbport},'user'=>'root','password'=>'','database'=>'aeriq_test'];",encoding='utf-8')
         (web/'server/SMTPConfig.php').write_text("<?php return ['host'=>'test','port'=>2525,'username'=>'test','password'=>'test','from_email'=>'airq@example.test'];",encoding='utf-8')
         existing=subprocess.run([opt.php,str(ROOT/'scripts/bootstrap-organization.php'),'admin','admin-a@example.test','No override',str(web)],capture_output=True,text=True)
-        assert existing.returncode==1 and 'sobrescrib' in existing.stderr
+        assert existing.returncode==1 and 'sobrescrib' in existing.stderr,(existing.returncode,existing.stdout,existing.stderr)
         (web/'vendor/autoload.php').write_text('''<?php namespace PHPMailer\\PHPMailer;
 class PHPMailer {
  const ENCRYPTION_SMTPS='ssl';const ENCRYPTION_STARTTLS='tls';
@@ -126,9 +132,13 @@ class PHPMailer {
         php=subprocess.Popen([opt.php,'-S',f'127.0.0.1:{httpport}','-t',str(web)],stdout=httplog,stderr=httplog,env=env,creationflags=flags)
         base=f'http://127.0.0.1:{httpport}/';cookies={};csrf={}
 
-        # Diseño lógico: path: Text, body: Text, identity: Text, token: Text --> request() --> Text
-        # Descripción: Envía una solicitud al servicio y devuelve la respuesta validada.
-
+        # ----------------------------------------------------------------
+        #
+        # path: Text, body: Text, identity: Text, token: Text --> request() --> Text
+        #
+        # Envía una solicitud al servicio y devuelve la respuesta validada.
+        #
+        # ----------------------------------------------------------------
         def request(path,body=None,identity=None,token=None):
             headers={'Accept':'application/json'}
             if identity and identity in cookies:headers['Cookie']=cookies[identity]
@@ -148,9 +158,11 @@ class PHPMailer {
                 if 'csrf' in data:csrf[identity]=data['csrf']
             return r.status,data
 
-        # Diseño lógico: code: Text, path: Text, body: Text, identity: Text, token: Text --> expect() --> Text
-        # Descripción: Describe la operación realizada y su resultado.
-
+        # ----------------------------------------------------------------
+        #
+        # code: Text, path: Text, body: Text, identity: Text, token: Text --> expect() --> Text
+        #
+        # ----------------------------------------------------------------
         def expect(code,path,body=None,identity=None,token=None):
             status,data=request(path,body,identity,token)
             assert status==code,(path,status,code,data)

@@ -2,7 +2,7 @@
 /*
  * Fichero: AeriqMail.php
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/web/server.
+ * Descripción: Correos del dominio: bienvenida, recuperación y avisos de solicitudes.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -23,10 +23,12 @@ const AERIQ_MAIL_MUTED='#5e6b66';
  * Orden: variable de entorno AERIQ_PUBLIC_URL, MailConfig.php ['public_url'] y, si no hay ninguna,
  * la carpeta del script en el host configurado del servidor (SERVER_NAME, no HTTP_HOST, que lo elige el cliente).
  */
-/**
- * Diseño lógico: path: Text --> aeriq_public_url() --> Text
- * Descripción: Describe la operación realizada y su resultado.
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// path: Text --> aeriq_public_url() --> Text
+//
+// ----------------------------------------------------------------
 function aeriq_public_url(string $path=''): string {
     $base=trim((string)(getenv('AERIQ_PUBLIC_URL')?:''));
     if ($base==='' && is_file(__DIR__.'/MailConfig.php')) {
@@ -45,10 +47,11 @@ function aeriq_public_url(string $path=''): string {
     return rtrim($base,'/').'/'.ltrim($path,'/');
 }
 
-/**
- * Diseño lógico: text: Text --> aeriq_mail_escape() --> Text
- * Descripción: Procesa aeriq mail escape y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// text: Text --> aeriq_mail_escape() --> Text
+//
+// ----------------------------------------------------------------
 function aeriq_mail_escape(string $text): string { return htmlspecialchars($text,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8'); }
 
 /**
@@ -60,10 +63,12 @@ function aeriq_mail_escape(string $text): string { return htmlspecialchars($text
  *   ['note', 'texto']                  aviso pequeño
  * Devuelve ['text'=>…, 'html'=>…].
  */
-/**
- * Diseño lógico: title: Text, blocks: Text, preheader: Text --> aeriq_mail_compose() --> Text
- * Descripción: Procesa aeriq mail compose y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos, envía correo
+// title: Text, blocks: [ Datos ], preheader: Text --> aeriq_mail_compose() --> Datos
+//
+// ----------------------------------------------------------------
 function aeriq_mail_compose(string $title,array $blocks,string $preheader=''): array {
     $e='aeriq_mail_escape';$green=AERIQ_MAIL_GREEN;$ink=AERIQ_MAIL_INK;$muted=AERIQ_MAIL_MUTED;
     $text=[$title,str_repeat('=',min(60,max(10,mb_strlen($title)))),''];

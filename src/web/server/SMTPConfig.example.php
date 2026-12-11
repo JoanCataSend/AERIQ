@@ -2,7 +2,7 @@
 /*
  * Fichero: SMTPConfig.example.php
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/web/server.
+ * Descripción: Plantilla de la configuración SMTP (copiar a SMTPConfig.php).
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */

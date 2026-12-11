@@ -2,8 +2,32 @@ package com.aeriq.app.data;
 import java.util.List;
 /** Semantic export alternative to the visual Canvas PDF. No credentials enter this document. */
 public final class MeasurementReport {
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         MeasurementReport() -->
+    //
+    // ----------------------------------------------------------------
     private MeasurementReport() {}
+    // ----------------------------------------------------------------
+    //
+    // + text: Text
+    //     -->
+    //         escape() --x
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     public static String escape(String text) { return text == null ? "" : text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;"); }
+    // ----------------------------------------------------------------
+    //
+    // + rows: [ StoredReading ], title: Text, organization: Text, coverage: Text
+    //     -->
+    //         html() --x
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     public static String html(List<StoredReading> rows, String title, String organization, String coverage) {
         StringBuilder out = new StringBuilder("<!doctype html><html lang=\"es\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>AERIQ · Informe</title><style>body{font-family:sans-serif;line-height:1.6;margin:2rem;color:#17201d}table{border-collapse:collapse}th,td{border:1px solid #63746d;padding:.5rem;text-align:left}caption{font-weight:bold}</style><main><h1>AERIQ · " );
         out.append(escape(title)).append("</h1><p>Organización: ").append(escape(organization)).append("</p><p>Cobertura: ").append(escape(coverage))

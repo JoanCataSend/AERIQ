@@ -2,7 +2,7 @@ package com.aeriq.app.ui;
 /*
  * Fichero: SpotlightTour.java
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/android/app/src/main/java/com/aeriq/app/ui.
+ * Descripción: Tutorial guiado de la primera vez: ilumina cada elemento con su explicación.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -30,12 +30,15 @@ import static com.aeriq.app.ui.Views.*;
  * que esa cuenta no tiene), ese paso se salta. Mientras dura, no se puede tocar la app de debajo.
  */
 public final class SpotlightTour extends FrameLayout {
-    /**
-     * Diseño lógico: tag: Text, title: Text, text: Text --> Step() --> Text
-     * Descripción: Procesa step y devuelve el resultado correspondiente.
-     */
     public static final class Step {
         final String tag, title, text;
+        // ----------------------------------------------------------------
+        //
+        // + tag: Text, title: Text, text: Text
+        //     -->
+        //         Step() -->
+        //
+        // ----------------------------------------------------------------
         public Step(String tag, String title, String text) { this.tag = tag; this.title = title; this.text = text; }
     }
 
@@ -56,10 +59,14 @@ public final class SpotlightTour extends FrameLayout {
     private int index = -1, retries;
     private boolean above, closing;
 
-    /**
-     * Diseño lógico: activity: Text, ui: Text, steps: [ Text ], Function<String: Text, finder: Text, onClose: Text --> SpotlightTour() --> Text
-     * Descripción: Procesa spotlight tour y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // + activity: Pantalla, ui: Views, steps: [ Step ]
+    //     -->
+    //         SpotlightTour() -->
+    //
+    // ----------------------------------------------------------------
     public SpotlightTour(Activity activity, Views ui, List<Step> steps, Function<String, View> finder, Runnable onClose) {
         super(activity);
         this.ui = ui;
@@ -128,29 +135,35 @@ public final class SpotlightTour extends FrameLayout {
 
     private final android.view.ViewTreeObserver.OnGlobalLayoutListener follow = this::follow;
 
-    /**
-     * Diseño lógico: onAttachedToWindow()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         onAttachedToWindow() <--
+    //
+    // ----------------------------------------------------------------
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         getViewTreeObserver().addOnGlobalLayoutListener(follow);
     }
 
-    /**
-     * Diseño lógico: onDetachedFromWindow()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         onDetachedFromWindow() <--
+    //
+    // ----------------------------------------------------------------
     @Override protected void onDetachedFromWindow() {
         getViewTreeObserver().removeOnGlobalLayoutListener(follow);
         if (move != null) move.cancel();
         super.onDetachedFromWindow();
     }
 
-    /**
-     * Diseño lógico: follow()
-     * Descripción: Procesa follow y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         follow() -->
+    //
+    // ----------------------------------------------------------------
     private void follow() {
         if (index < 0 || closing || (move != null && move.isRunning())) return;
         View view = target(steps.get(index));
@@ -163,60 +176,82 @@ public final class SpotlightTour extends FrameLayout {
         placeCard();
     }
 
-    /**
-     * Diseño lógico: start()
-     * Descripción: Procesa start y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         start() <--
+    //
+    // ----------------------------------------------------------------
     public void start() {
         setAlpha(0f);
         animate().alpha(1f).setDuration(Motion.duration(getContext(), 200)).start();
         show(0, 1);
     }
 
-    /**
-     * Diseño lógico: back()
-     * Descripción: Procesa back y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         back() <--
+    //
+    // ----------------------------------------------------------------
     public void back() { previous(); }
 
-    /**
-     * Diseño lógico: next()
-     * Descripción: Procesa next y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         next() <--
+    //
+    // ----------------------------------------------------------------
     private void next() {
         if (nextAvailable(index + 1, 1) < 0) close(); else show(index + 1, 1);
     }
 
-    /**
-     * Diseño lógico: previous()
-     * Descripción: Procesa previous y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         previous() <--
+    //
+    // ----------------------------------------------------------------
     private void previous() {
         if (nextAvailable(index - 1, -1) >= 0) show(index - 1, -1);
     }
 
-    /**
-     * Diseño lógico: from: Z, direction: Z --> nextAvailable() --> Z
-     * Descripción: Procesa next available y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - from: Z, direction: Z
+    //     -->
+    //         nextAvailable() <--
+    //     <--
+    // Z
+    //
+    // ----------------------------------------------------------------
     private int nextAvailable(int from, int direction) {
         for (int i = from; i >= 0 && i < steps.size(); i += direction) if (target(steps.get(i)) != null) return i;
         return -1;
     }
 
-    /**
-     * Diseño lógico: step: Text --> target() --> Text
-     * Descripción: Procesa target y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - step: Step
+    //     -->
+    //         target() <--
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     private View target(Step step) {
         View view = finder.apply(step.tag);
         return view != null && view.isShown() && view.getWidth() > 0 ? view : null;
     }
 
-    /**
-     * Diseño lógico: wanted: Z, direction: Z --> show()
-     * Descripción: Procesa show y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz, usa otros hilos o temporizadores
+    // - wanted: Z, direction: Z
+    //     -->
+    //         show() -->
+    //
+    // ----------------------------------------------------------------
     private void show(int wanted, int direction) {
         int found = nextAvailable(wanted, direction);
         if (found < 0) {
@@ -271,10 +306,13 @@ public final class SpotlightTour extends FrameLayout {
         invalidate();
     }
 
-    /**
-     * Diseño lógico: view: Text, out: Text --> locate()
-     * Descripción: Procesa locate y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // - view: Vista, out: RectF
+    //     -->
+    //         locate() <--
+    //
+    // ----------------------------------------------------------------
     private void locate(View view, RectF out) {
         if (view == null) return;
         int[] mine = new int[2], theirs = new int[2];
@@ -285,28 +323,39 @@ public final class SpotlightTour extends FrameLayout {
             theirs[0] - mine[0] + view.getWidth() + pad, theirs[1] - mine[1] + view.getHeight() + pad);
     }
 
-    /**
-     * Diseño lógico: insetTop() --> Z
-     * Descripción: Procesa inset top y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         insetTop() <--
+    //     <--
+    // Z
+    //
+    // ----------------------------------------------------------------
     private int insetTop() {
         WindowInsets insets = getRootWindowInsets();
         return insets == null ? 0 : insets.getSystemWindowInsetTop();
     }
 
-    /**
-     * Diseño lógico: insetBottom() --> Z
-     * Descripción: Procesa inset bottom y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         insetBottom() <--
+    //     <--
+    // Z
+    //
+    // ----------------------------------------------------------------
     private int insetBottom() {
         WindowInsets insets = getRootWindowInsets();
         return insets == null ? 0 : insets.getSystemWindowInsetBottom();
     }
 
-    /**
-     * Diseño lógico: (int widthSpec, int heightSpec) --> onMeasure()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + width_spec: Z, height_spec: Z
+    //     -->
+    //         onMeasure() <--
+    //
+    // ----------------------------------------------------------------
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
         int width = MeasureSpec.getSize(widthSpec);
         card.getLayoutParams().width = Math.min(width - ui.dp(32), ui.dp(360));
@@ -319,19 +368,24 @@ public final class SpotlightTour extends FrameLayout {
         }
     }
 
-    /**
-     * Diseño lógico: (boolean changed, int left, int top, int right, int bottom) --> onLayout()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + changed: B, left: Z, top: Z, right: Z, bottom: Z
+    //     -->
+    //         onLayout() <--
+    //
+    // ----------------------------------------------------------------
     @Override protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         super.onLayout(changed, left, top, right, bottom);
         placeCard();
     }
 
-    /**
-     * Diseño lógico: placeCard()
-     * Descripción: Procesa place card y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         placeCard() -->
+    //
+    // ----------------------------------------------------------------
     private void placeCard() {
         if (to.isEmpty() || card.getHeight() == 0) return;
         float gap = ui.dp(16), margin = ui.dp(16), w = getWidth(), h = getHeight(), cw = card.getWidth(), ch = card.getHeight();
@@ -345,10 +399,14 @@ public final class SpotlightTour extends FrameLayout {
         invalidate();
     }
 
-    /**
-     * Diseño lógico: (Canvas canvas) --> onDraw()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // + canvas: Lienzo
+    //     -->
+    //         onDraw() -->
+    //
+    // ----------------------------------------------------------------
     @Override protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
         float radius = ui.dp(14);
@@ -376,27 +434,36 @@ public final class SpotlightTour extends FrameLayout {
         }
     }
 
-    /**
-     * Diseño lógico: (Canvas canvas) --> dispatchDraw()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + canvas: Lienzo
+    //     -->
+    //         dispatchDraw() <--
+    //
+    // ----------------------------------------------------------------
     @Override protected void dispatchDraw(Canvas canvas) {
         super.dispatchDraw(canvas);
         invalidateIfCardFading();
     }
 
-    /**
-     * Diseño lógico: invalidateIfCardFading()
-     * Descripción: Procesa invalidate if card fading y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         invalidateIfCardFading() <--
+    //
+    // ----------------------------------------------------------------
     private void invalidateIfCardFading() {
         if (card.getAlpha() > 0 && card.getAlpha() < 1) postInvalidateOnAnimation();
     }
 
-    /**
-     * Diseño lógico: close()
-     * Descripción: Finaliza la operación y libera los recursos asociados. (efecto: libera los recursos).
-     */
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         close() -->
+    //
+    // Finaliza la operación y libera los recursos asociados. (efecto: libera los recursos).
+    //
+    // ----------------------------------------------------------------
     private void close() {
         if (closing) return;
         closing = true;

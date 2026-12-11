@@ -1,14 +1,6 @@
 # Fichero: 3-actualizar.sql
 # Autor: Codigo Norte
-# Descripción: Archivo fuente de src/database.
-# Fecha: 2026-09-25
-# Copyright (c) 2026 Codigo Norte
-# Autor: Codigo Norte
-# Descripción: Archivo fuente de src/database.
-# Fecha: 2026-09-25
-# Copyright (c) 2026 Codigo Norte
-# Autor: Codigo Norte
-# Descripción: Archivo fuente de src/database.
+# Descripción: Actualización no destructiva de una base con datos al esquema actual.
 # Fecha: 2026-09-25
 # Copyright (c) 2026 Codigo Norte
 -- =====================================================================

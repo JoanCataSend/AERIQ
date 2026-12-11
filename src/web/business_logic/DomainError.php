@@ -2,21 +2,20 @@
 /*
  * Fichero: DomainError.php
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/web/business_logic.
+ * Descripción: Errores de dominio con categoría semántica, sin estados HTTP.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
 declare(strict_types=1);
 
-/**
- * Diseño lógico: mensaje: Text, categoria: Text, campo?: Text --> DomainError() --> error: DomainError
- * Descripción: Describe la operación realizada y su resultado.
- */
 class DomainError extends RuntimeException {
-    /**
-     * Diseño lógico: message: Text, category: Text, field: Text --> __construct() --> Text
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + message: Text, category: Text, field: None | Text
+    //     -->
+    //         __construct() --x
+    //
+    // ----------------------------------------------------------------
     public function __construct(
         string $message,
         public string $category = 'invalid_input',

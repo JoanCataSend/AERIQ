@@ -38,10 +38,13 @@ bool bateriaEnAnuncio = false; // Anuncio de bateria activo durante el reposo tr
 uint32_t ultimosExtras = 0;    // Ultima vez que se anunciaron temperatura y bateria.
 bool extrasAlgunaVez = false;
 
-/**
- * Diseño lógico: diagnosticar()
- * Descripción: Emite el estado y las medidas de diagnóstico disponibles..
- */
+// ----------------------------------------------------------------
+//
+// diagnosticar()
+//
+// Emite el estado y las medidas de diagnóstico disponibles..
+//
+// ----------------------------------------------------------------
 void diagnosticar() {
   static uint32_t ultimo = 0;
   const uint32_t ahora = millis();
@@ -75,10 +78,13 @@ void diagnosticar() {
   }
 }
 
-/**
- * Diseño lógico: tipo: N, valor: N --> publicar() --> B
- * Descripción: Codifica y publica la medida en el canal configurado.
- */
+// ----------------------------------------------------------------
+//
+// tipo: N, valor: N --> publicar() --> B
+//
+// Codifica y publica la medida en el canal configurado.
+//
+// ----------------------------------------------------------------
 bool publicar(uint8_t tipo, uint16_t valor) {
   Bluefruit.Advertising.stop();
   Bluefruit.Advertising.clearData();
@@ -93,10 +99,13 @@ bool publicar(uint8_t tipo, uint16_t valor) {
   return Bluefruit.Advertising.start(0);
 }
 
-/**
- * Diseño lógico: setup()
- * Descripción: Inicializa el hardware y los servicios del firmware..
- */
+// ----------------------------------------------------------------
+//
+// setup()
+//
+// Inicializa el hardware y los servicios del firmware..
+//
+// ----------------------------------------------------------------
 void setup() {
   Serial.begin(115200);
   // LED y medidor de bateria funcionan aunque falle la radio.
@@ -117,10 +126,13 @@ void setup() {
   medidor.iniciar();
 }
 
-/**
- * Diseño lógico: loop()
- * Descripción: Ejecuta un ciclo de la máquina de estados y atiende las tareas pendientes..
- */
+// ----------------------------------------------------------------
+//
+// loop()
+//
+// Ejecuta un ciclo de la máquina de estados y atiende las tareas pendientes..
+//
+// ----------------------------------------------------------------
 void loop() {
   // Los comandos de calibracion no se atienden aqui (VER | DIAG | BORRAR_PRUEBA); la calibracion
   // guardada por NodoO3 si se carga en setup().
@@ -202,10 +214,11 @@ void loop() {
 }
 
 // Vuelve a medir. La publicidad ya esta parada: el ADC adquiere siempre con la radio en silencio.
-/**
- * Diseño lógico: siguienteCiclo()
- * Descripción: Procesa siguiente ciclo y devuelve el resultado correspondiente..
- */
+// ----------------------------------------------------------------
+//
+// siguienteCiclo()
+//
+// ----------------------------------------------------------------
 void siguienteCiclo() {
   medidor.iniciar(); fase = Fase::LEER;
 }

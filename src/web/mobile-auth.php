@@ -2,7 +2,7 @@
 /*
  * Fichero: mobile-auth.php
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/web.
+ * Descripción: Endpoint de cuentas Android con token móvil (X-AERIQ-Token).
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -27,18 +27,22 @@ require_once __DIR__.'/server/FirebaseAuth.php';
 require_once __DIR__.'/server/AeriqCore.php';
 require_once __DIR__.'/communication/HttpErrorMapper.php';
 
-/**
- * Diseño lógico: mobile_token() --> Text
- * Descripción: Procesa mobile token y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// mobile_token() --> None | Text
+//
+// ----------------------------------------------------------------
 function mobile_token(): ?string {
     $raw=(string)($_SERVER['HTTP_X_AERIQ_TOKEN']??'');
     return preg_match('/^[a-f0-9]{64}$/D',$raw) ? $raw : null;
 }
-/**
- * Diseño lógico: mobile_current() --> Text
- * Descripción: Procesa mobile current y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// mobile_current() --> None | Datos
+//
+// ----------------------------------------------------------------
 function mobile_current(): ?array {
     $token=mobile_token();
     if ($token===null) return null;
@@ -47,19 +51,23 @@ function mobile_current(): ?array {
     $s->bind_param('s',$hash);$s->execute();
     return $s->get_result()->fetch_assoc()?:null;
 }
-/**
- * Diseño lógico: mobile_require() --> Text
- * Descripción: Procesa mobile require y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: escribe la respuesta HTTP
+// mobile_require() --> Datos
+//
+// ----------------------------------------------------------------
 function mobile_require(): array {
     $u=mobile_current();
     if (!$u) auth_responder(401,['error'=>'Sesión caducada. Inicia sesión de nuevo.']);
     auth_login_allowed($u);return $u;
 }
-/**
- * Diseño lógico: id: Z --> mobile_issue() --> Text
- * Descripción: Procesa mobile issue y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: escribe en la base de datos
+// id: N --> mobile_issue() --> Text
+//
+// ----------------------------------------------------------------
 function mobile_issue(int $id): string {
     // Caducidad absoluta de 30 días. No guardamos la credencial en texto claro.
     $token=bin2hex(random_bytes(32));$hash=hash('sha256',$token);
@@ -67,10 +75,12 @@ function mobile_issue(int $id): string {
     $s->bind_param('si',$hash,$id);$s->execute();
     return $token;
 }
-/**
- * Diseño lógico: id: Z --> mobile_user() --> Text
- * Descripción: Procesa mobile user y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos, escribe la respuesta HTTP
+// id: N --> mobile_user() --> Usuario
+//
+// ----------------------------------------------------------------
 function mobile_user(int $id): array {
     $s=conexionBD()->prepare('SELECT * FROM usuarios WHERE id=? LIMIT 1');
     $s->bind_param('i',$id);$s->execute();
@@ -78,10 +88,12 @@ function mobile_user(int $id): array {
     if (!$u) auth_responder(404,['error'=>'Cuenta no disponible']);
     return auth_public($u);
 }
-/**
- * Diseño lógico: mobile_body() --> Text
- * Descripción: Procesa mobile body y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: escribe la respuesta HTTP
+// mobile_body() --> Datos
+//
+// ----------------------------------------------------------------
 function mobile_body(): array {
     if (stripos((string)($_SERVER['CONTENT_TYPE']??''),'application/json')!==0) auth_responder(415,['error'=>'Usa application/json']);
     return auth_body();

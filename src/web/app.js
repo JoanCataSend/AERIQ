@@ -1,7 +1,7 @@
 /*
  * Fichero: app.js
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/web.
+ * Descripción: Comportamiento común de la web: cabecera, menú de cuenta, avisos de estado y utilidades de página.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -10,40 +10,51 @@
 'use strict';
 // Preferencias locales del navegador (try/catch por si el almacenamiento está bloqueado).
 const store={
-  /**
-   * Diseño lógico: k: Text, def: Text --> get() --> Text
-   * Descripción: Describe la operación realizada y su resultado.
-   */
+  // ----------------------------------------------------------------
+  //
+  // # effects: lee o escribe el almacenamiento del navegador
+  // k: Text, def: Datos --> get() --> Datos
+  //
+  // ----------------------------------------------------------------
   get(k,def=null){try{let v=localStorage.getItem('aeriq_'+k);return v===null?def:JSON.parse(v)}catch{return def}},
-  /**
-   * Diseño lógico: k: Text, v: Text --> set() --> Text
-   * Descripción: Describe la operación realizada y su resultado.
-   */
+  // ----------------------------------------------------------------
+  //
+  // # effects: lee o escribe el almacenamiento del navegador
+  // k: Text, v: R --> set()
+  //
+  // ----------------------------------------------------------------
   set(k,v){try{localStorage.setItem('aeriq_'+k,JSON.stringify(v))}catch{}}
 };
+
+// ================================================================
+// BLOQUE · Avisos y navegación
+// Este bloque: mensajes breves en pantalla y menú de la cabecera.
+// ================================================================
 // tone: 'error' rojo, 'warn' naranja, 'ok' verde, 'info' neutro. Los errores se quedan algo más en pantalla.
-/**
- * Diseño lógico: msg: Text, tone: Text --> toast() --> Text
- * Descripción: Describe la operación realizada y su resultado.
- */
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// msg: Text, tone: Datos --> toast()
+//
+// ----------------------------------------------------------------
 function toast(msg,tone='info'){const n=document.querySelector('#toast');if(!n)return;n.textContent=msg;n.dataset.tone=tone;n.setAttribute('role',tone==='error'?'alert':'status');n.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>n.classList.remove('show'),tone==='error'?6000:3600)}
-/**
- * Diseño lógico: s: Text, root: Text --> $() --> Text
- * Descripción: Procesa $ y devuelve el resultado correspondiente.
- */
 const $=(s,root=document)=>root.querySelector(s),$$=(s,root=document)=>[...root.querySelectorAll(s)];
-/**
- * Diseño lógico: initNavigation() --> Text
- * Descripción: Procesa init navigation y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// initNavigation() --> B
+//
+// ----------------------------------------------------------------
 function initNavigation(){
   const toggle=$('[data-menu-toggle]');
   const nav=toggle?.getAttribute('aria-controls')?document.getElementById(toggle.getAttribute('aria-controls')):$('.main-nav');
   if(toggle&&nav){
-    /**
-     * Diseño lógico: ('open',open) → setMenu() → resultado de la operación; según doc/frontend_business_logic_design.md.
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la página (DOM)
+    // open: B --> setMenu()
+    //
+    // ----------------------------------------------------------------
     const setMenu=open=>{nav.classList.toggle('open',open);toggle.setAttribute('aria-expanded',String(open));toggle.setAttribute('aria-label',open?'Cerrar menú':'Abrir menú');};
     toggle.addEventListener('click',()=>setMenu(!nav.classList.contains('open')));
     nav.addEventListener('click',event=>{if(event.target.closest('a'))setMenu(false);});
@@ -54,46 +65,61 @@ function initNavigation(){
   const header=$('.site-header'),darks=$$('.dark');
   if(header&&darks.length){
     let frame=0;
-    /**
-     * Diseño lógico: update() --> Text
-     * Descripción: Procesa update y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la página (DOM)
+    // update() --> B
+    //
+    // ----------------------------------------------------------------
     const update=()=>{frame=0;const mid=header.offsetHeight/2;header.classList.toggle('on-dark',darks.some(s=>{const r=s.getBoundingClientRect();return r.top<=mid&&r.bottom>=mid;}));};
-    /**
-     * Diseño lógico: schedule() --> Text
-     * Descripción: Procesa schedule y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // schedule()
+    //
+    // ----------------------------------------------------------------
     const schedule=()=>{if(!frame)frame=requestAnimationFrame(update);};
     addEventListener('scroll',schedule,{passive:true});addEventListener('resize',schedule);update();
   }
 }
+
+// ================================================================
+// BLOQUE · Formularios de cuenta
+// Este bloque: inicio de sesión, recuperación y estados de los botones mientras se envía.
+// ================================================================
 // La página de inicio de cada cuenta se decide en un solo sitio: AeriqAuth.home (auth-client.js).
-/**
- * Diseño lógico: user: Text --> authDestination() --> Text
- * Descripción: Procesa auth destination y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: accede a la red
+// user: Usuario --> authDestination() --> Datos
+//
+// ----------------------------------------------------------------
 function authDestination(user){return AeriqAuth.home(user);}
 window.authDestination=authDestination;
-/**
- * Diseño lógico: error: Text --> authFeedback() --> Text
- * Descripción: Procesa auth feedback y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// error: Datos --> authFeedback()
+//
+// ----------------------------------------------------------------
 function authFeedback(error){
   const msg=error instanceof Error?error.message:String(error);
   toast(msg,'error');
 }
-/**
- * Diseño lógico: form: Text, busy: Text --> authSubmitButton() --> Text
- * Descripción: Procesa auth submit button y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// form: Elemento, busy: B --> authSubmitButton()
+//
+// ----------------------------------------------------------------
 function authSubmitButton(form, busy){
   const button=form?.querySelector('button[type="submit"]');
   if(button)button.disabled=Boolean(busy);
 }
-/**
- * Diseño lógico: initForms() --> Text
- * Descripción: Procesa init forms y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: accede a la red, modifica la página (DOM), navega a otra página
+// initForms()
+//
+// ----------------------------------------------------------------
 function initForms(){
   $$('[data-demo-form]').forEach(f=>f.addEventListener('submit',e=>{e.preventDefault();if(f.reportValidity())toast(f.dataset.success||'Esta función sigue en demostración.','warn')}));
   $$('[data-toggle-password]').forEach(b=>{
@@ -166,10 +192,17 @@ function initForms(){
     }finally{authSubmitButton(f,false)}
   });
 }
-/**
- * Diseño lógico: initSensorProduct() --> Text
- * Descripción: Procesa init sensor product y devuelve el resultado correspondiente.
- */
+
+// ================================================================
+// BLOQUE · Página del sensor y mapa
+// Este bloque: arranque del visor 3D y del mapa cuando la página los tiene.
+// ================================================================
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// initSensorProduct()
+//
+// ----------------------------------------------------------------
 function initSensorProduct(){
  const main=$('#product-main-image');
  $$('[data-angle]').forEach(button=>button.addEventListener('click',()=>{
@@ -178,24 +211,34 @@ function initSensorProduct(){
  }));
  $$('[data-angle]').forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains('active'))));
 }
-/**
- * Diseño lógico: initMap() --> Text
- * Descripción: Procesa init map y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// initMap()
+//
+// ----------------------------------------------------------------
 function initMap(){ if(typeof initAeriqMap==='function')initAeriqMap(); }
-/**
- * Diseño lógico: initModelViewer() --> Text
- * Descripción: Procesa init model viewer y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// initModelViewer()
+//
+// ----------------------------------------------------------------
 function initModelViewer(){
  // Cada visor muestra su foto provisional (poster) hasta cargar; el aviso pequeño se apaga al terminar.
  for(const model of document.querySelectorAll('.sensor-model-viewer')){
   const label=model.parentElement.querySelector('.mv-loading');
-  /**
-   * Diseño lógico: ready() --> Text
-   * Descripción: Procesa ready y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // ready()
+  //
+  // ----------------------------------------------------------------
   const ready=()=>{model.closest('.sensor-3d-shell')?.classList.add('is-ready');label?.classList.add('is-ready');};
+  // ----------------------------------------------------------------
+  //
+  // look()
+  //
+  // ----------------------------------------------------------------
   // Material de las fotos de producto (igual que scripts/render-explode.mjs): plástico satinado, que refleja el
   // estudio de assets/estudio-aeriq.hdr como degradados y filos de luz, y el logo como inserto esmerilado apagado.
   const look=()=>{for(const m of model.model?.materials||[]){const p=m.pbrMetallicRoughness;
@@ -208,15 +251,23 @@ function initModelViewer(){
   if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)model.removeAttribute('auto-rotate');
  }
 }
-/**
- * Diseño lógico: initDevices() --> Text
- * Descripción: Procesa init devices y devuelve el resultado correspondiente.
- */
+
+// ================================================================
+// BLOQUE · Perfil y lecturas
+// Este bloque: página de perfil y tabla de lecturas de la API antigua.
+// ================================================================
+// ----------------------------------------------------------------
+//
+// initDevices()
+//
+// ----------------------------------------------------------------
 function initDevices(){if(typeof initFleet==='function')void initFleet();}
-/**
- * Diseño lógico: initProfile() --> Text
- * Descripción: Procesa init profile y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: accede a la red, modifica la página (DOM), navega a otra página
+// initProfile()
+//
+// ----------------------------------------------------------------
 async function initProfile(){
   const form=$('#profile-form');if(!form)return;
   try{
@@ -266,20 +317,24 @@ async function initProfile(){
   $('#add-address')?.addEventListener('click',()=>toast('Gestión de direcciones pendiente de backend.','warn'));
 }
 /* Persisted records from Sprint 0: genuine DB rows, test values emitted by firmware. No geo/conversion. */
-/**
- * Diseño lógico: initPbioReadings() --> Text
- * Descripción: Procesa init pbio readings y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// initPbioReadings() --> Elemento | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function initPbioReadings() {
   const panel = $('#pbio-live-panel');
   if (!panel) return;
   const label = $('#pbio-api-status');
   const rows = $('#pbio-live-readings');
   let activeRequest = false;
-  /**
-   * Diseño lógico: parent: Text, tag: Text, cls: Text, value: Text --> cell() --> Text
-   * Descripción: Procesa cell y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // parent: Elemento, tag: Text, cls: Text, value: R --> cell() --> Elemento
+  //
+  // ----------------------------------------------------------------
   function cell(parent, tag, cls, value) {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -287,10 +342,12 @@ function initPbioReadings() {
     parent.appendChild(n);
     return n;
   }
-  /**
-   * Diseño lógico: refresh() --> Text
-   * Descripción: Procesa refresh y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // refresh() --> 0 | Error{ msg: Text }
+  //
+  // ----------------------------------------------------------------
   async function refresh() {
     if (activeRequest || document.hidden) return;
     activeRequest = true;
@@ -342,10 +399,15 @@ function initPbioReadings() {
   document.addEventListener('visibilitychange', () => {if (!document.hidden) refresh()});
 }
 
-/**
- * Diseño lógico: tarjetas .plans-kits .plan --> initPlanGlow() --> --mx/--my en cada tarjeta
- * Descripción: Hace que el filo de luz de las tarjetas de kits y estudios siga al cursor (aeriq.css). Solo con ratón.
- */
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// initPlanGlow()
+//
+// Hace que el filo de luz de las tarjetas de kits y estudios siga al cursor (aeriq.css). Solo con
+// ratón.
+//
+// ----------------------------------------------------------------
 function initPlanGlow(){
   if(!window.matchMedia('(hover:hover) and (pointer:fine)').matches)return;
   for(const card of document.querySelectorAll('.plans-kits .plan')){
@@ -357,9 +419,14 @@ function initPlanGlow(){
   }
 }
 
-/**
- * Diseño lógico: init() --> Text
- * Descripción: Procesa init y devuelve el resultado correspondiente.
- */
+// ================================================================
+// BLOQUE · Arranque de la página
+// Este bloque: inicia solo los módulos que existen en la página actual.
+// ================================================================
+// ----------------------------------------------------------------
+//
+// init()
+//
+// ----------------------------------------------------------------
 function init(){initNavigation();initForms();initSensorProduct();initMap();initModelViewer();initDevices();initProfile();initPbioReadings();initPlanGlow();}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();

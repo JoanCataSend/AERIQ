@@ -2,7 +2,7 @@ package com.aeriq.app.ui;
 /*
  * Fichero: WorkScreens.java
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/android/app/src/main/java/com/aeriq/app/ui.
+ * Descripción: Pantallas de trabajo: Mi sensor, Tu día, historial y Panel del administrador de campaña.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -22,21 +22,32 @@ public final class WorkScreens {
     private final MainActivity activity;
     private final Views ui;
 
-    /**
-     * Diseño lógico: activity: Text, ui: Text --> WorkScreens() --> Text
-     * Descripción: Procesa work screens y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + activity: MainActivity, ui: Views
+    //     -->
+    //         WorkScreens() -->
+    //
+    // ----------------------------------------------------------------
     public WorkScreens(MainActivity activity, Views ui) {
         this.activity = activity;
         this.ui = ui;
     }
 
-    // ===================================================================== Mi sensor
+    // ================================================================
+    // BLOQUE · Mi sensor y Tu día
+    // Este bloque: pantalla del operador: lectura en directo, batería, distancia del día y lecturas
+    // recientes.
+    // ================================================================
 
-    /**
-     * Diseño lógico: body: Text, ble: Text, assignments: [ Text ], assignmentStatus: Text, serverStatus: Text, sending: B, history: [ Text ] --> sensor()
-     * Descripción: Procesa sensor y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa el Bluetooth, modifica la interfaz
+    // + body: Vista, ble: AeriqBleController, assignments: [ OrbAssignment ], assignment_status: Text, server_status: Text, sending: B, history: [ StoredReading ]
+    //     -->
+    //         sensor() -->
+    //
+    // ----------------------------------------------------------------
     public void sensor(LinearLayout body, AeriqBleController ble, List<OrbAssignment> assignments,
                        String assignmentStatus, String serverStatus, boolean sending, List<StoredReading> history) {
         OrbAssignment found = null;
@@ -287,10 +298,15 @@ public final class WorkScreens {
         });
     }
 
-    /**
-     * Diseño lógico: readings: [ Text ] --> distanceToday() --> Text
-     * Descripción: Procesa distance today y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - readings: [ StoredReading ]
+    //     -->
+    //         distanceToday() --x
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     private String distanceToday(List<StoredReading> readings) {
         List<StoredReading> located = new ArrayList<>();
         for (StoredReading reading : readings) if (reading.latitude != null && reading.longitude != null && reading.accuracy != null && reading.accuracy <= 30) located.add(reading);
@@ -308,10 +324,16 @@ public final class WorkScreens {
             : String.format(Locale.getDefault(), "%.1f km", meters / 1000);
     }
 
-    /**
-     * Diseño lógico: body: Text, padding: Z --> panel() --> Text
-     * Descripción: Procesa panel y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - body: Vista, padding: Z
+    //     -->
+    //         panel() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     private LinearLayout panel(LinearLayout body, int padding) {
         LinearLayout panel = ui.column();
         ui.surface(panel, 30);
@@ -323,10 +345,16 @@ public final class WorkScreens {
         return panel;
     }
 
-    /**
-     * Diseño lógico: row: Text, label: Text --> tile() --> Text
-     * Descripción: Procesa tile y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - row: Vista, label: Text
+    //     -->
+    //         tile() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     private TextView tile(LinearLayout row, String label) {
         LinearLayout tile = ui.column();
         tile.setBackground(ui.shape(SOFT, 24, 0));
@@ -339,10 +367,16 @@ public final class WorkScreens {
         return value;
     }
 
-    /**
-     * Diseño lógico: icon: Z, label: Text, soft: B, click: Text --> shortcut() --> Text
-     * Descripción: Procesa shortcut y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - icon: Z, label: Text, soft: B
+    //     -->
+    //         shortcut() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     private LinearLayout shortcut(int icon, String label, boolean soft, Runnable click) {
         LinearLayout card = ui.column();
         ui.surface(card, 30);
@@ -362,10 +396,16 @@ public final class WorkScreens {
         return card;
     }
 
-    /**
-     * Diseño lógico: label: Text, click: Text --> arrowButton() --> Text
-     * Descripción: Procesa arrow button y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - label: Text
+    //     -->
+    //         arrowButton() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     private LinearLayout arrowButton(String label, Runnable click) {
         LinearLayout button = ui.row();
         button.setGravity(android.view.Gravity.CENTER);
@@ -381,10 +421,14 @@ public final class WorkScreens {
         return button;
     }
 
-    /**
-     * Diseño lógico: ble: Text, selected: Text --> sensorStatus()
-     * Descripción: Procesa sensor status y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa el Bluetooth, modifica la interfaz
+    // - ble: AeriqBleController, selected: OrbAssignment
+    //     -->
+    //         sensorStatus() -->
+    //
+    // ----------------------------------------------------------------
     private void sensorStatus(AeriqBleController ble, OrbAssignment selected) {
         int flags = ble.sensorDiagnostic;
         // 0 = sin datos, 1 = correcto, 2 = a revisar, 3 = fallo.
@@ -449,12 +493,19 @@ public final class WorkScreens {
         sheet.show();
     }
 
-    // ===================================================================== Vincular sensor
+    // ================================================================
+    // BLOQUE · Vincular sensor y panel del admin de campaña
+    // Este bloque: búsqueda del sensor cercano, permisos, operadores y asignación del sensor.
+    // ================================================================
 
-    /**
-     * Diseño lógico: body: Text, ble: Text, assignments: [ Text ] --> link()
-     * Descripción: Procesa link y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: accede a la red, usa el Bluetooth, modifica la interfaz
+    // + body: Vista, ble: AeriqBleController, assignments: [ OrbAssignment ]
+    //     -->
+    //         link() -->
+    //
+    // ----------------------------------------------------------------
     public void link(LinearLayout body, AeriqBleController ble, List<OrbAssignment> assignments) {
         ImageView hero = ui.photo(R.drawable.pbio_sensor_hero, 26);
         LinearLayout.LayoutParams heroParams = new LinearLayout.LayoutParams(-1, ui.dp(176));
@@ -559,10 +610,16 @@ public final class WorkScreens {
         });
     }
 
-    /**
-     * Diseño lógico: parent: Text, icon: Z, title: Text, description: Text --> permissionRow() --> Text
-     * Descripción: Procesa permission row y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - parent: Vista, icon: Z, title: Text, description: Text
+    //     -->
+    //         permissionRow() -->
+    //     <--
+    // Switch
+    //
+    // ----------------------------------------------------------------
     private Switch permissionRow(LinearLayout parent, int icon, String title, String description) {
         LinearLayout row = ui.row();
         ImageView picture = ui.image(icon, 52, 52);
@@ -583,18 +640,27 @@ public final class WorkScreens {
         return toggle;
     }
 
-    /**
-     * Diseño lógico: rssi: Z --> signal() --> Text
-     * Descripción: Procesa signal y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - rssi: Z
+    //     -->
+    //         signal() --x
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     private String signal(int rssi) {
         return rssi >= -65 ? "Señal fuerte" : rssi >= -80 ? "Señal media" : "Señal débil";
     }
 
-    /**
-     * Diseño lógico: parent: Text, ble: Text, device: Text, assigned: Text, highlighted: B --> deviceCard()
-     * Descripción: Procesa device card y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - parent: Vista, ble: AeriqBleController, device: FoundDevice, assigned: OrbAssignment, highlighted: B
+    //     -->
+    //         deviceCard() -->
+    //
+    // ----------------------------------------------------------------
     private void deviceCard(LinearLayout parent, AeriqBleController ble, AeriqBleController.FoundDevice device,
                             OrbAssignment assigned, boolean highlighted) {
         boolean selected = device.address.equalsIgnoreCase(ble.selectedAddress);
@@ -648,10 +714,14 @@ public final class WorkScreens {
      * Pestaña Panel para quien gestiona y no mide (admin de campaña o admin principal). Lo que muestra sale de
      * los permisos del servidor, como el panel web: la gestión se hace allí, la app solo la explica y la abre.
      */
-    /**
-     * Diseño lógico: body: Text, user: Text --> panel()
-     * Descripción: Procesa panel y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: accede a la red, usa el Bluetooth, modifica la interfaz
+    // + body: Vista, user: User
+    //     -->
+    //         panel() -->
+    //
+    // ----------------------------------------------------------------
     public void panel(LinearLayout body, AeriqAuthManager.User user) {
         if (user == null) return;
         LinearLayout who = panel(body, 18);
@@ -714,10 +784,14 @@ public final class WorkScreens {
      * Asignar sensor (admin de campaña): busca los sensor cercanos por Bluetooth para no teclear la MAC, y registra o
      * reasigna el elegido a un operador de su campaña. El operador lo recibe solo al abrir su app.
      */
-    /**
-     * Diseño lógico: body: Text, ble: Text, team: Text, status: Text --> assign()
-     * Descripción: Procesa assign y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa el Bluetooth, modifica la interfaz
+    // + body: Vista, ble: AeriqBleController, team: CampaignTeam, status: Text
+    //     -->
+    //         assign() -->
+    //
+    // ----------------------------------------------------------------
     public void assign(LinearLayout body, AeriqBleController ble, CampaignTeam team, String status) {
         LinearLayout intro = panel(body, 18);
         intro.addView(ui.text("Asigna un sensor a un operador", 19, true, INK));
@@ -781,10 +855,16 @@ public final class WorkScreens {
         if (!ble.scanning) activity.toggleScan();
     }
 
-    /**
-     * Diseño lógico: device: Text, team: Text --> nearbyOrb() --> Text
-     * Descripción: Procesa nearby sensor y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - device: FoundDevice, team: CampaignTeam
+    //     -->
+    //         nearbyOrb() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     private android.view.View nearbyOrb(AeriqBleController.FoundDevice device, CampaignTeam team) {
         CampaignTeam.Device registered = team.byAddress(device.address);
         CampaignTeam.Operator holder = team.holder(registered);
@@ -807,10 +887,14 @@ public final class WorkScreens {
         return card;
     }
 
-    /**
-     * Diseño lógico: address: Text, registered: Text, team: Text --> chooseOperator()
-     * Descripción: Procesa choose operator y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - address: Text, registered: Device, team: CampaignTeam
+    //     -->
+    //         chooseOperator() -->
+    //
+    // ----------------------------------------------------------------
     private void chooseOperator(String address, CampaignTeam.Device registered, CampaignTeam team) {
         List<CampaignTeam.Operator> candidates = new ArrayList<>();
         for (CampaignTeam.Operator person : team.operators) if (person.active || person.pending) candidates.add(person);
@@ -843,8 +927,29 @@ public final class WorkScreens {
         };
         filter.run();
         search.addTextChangedListener(new android.text.TextWatcher() {
+            // ----------------------------------------------------------------
+            //
+            // + t: Text, start: Z, count: N, after: Z
+            //     -->
+            //         beforeTextChanged() --x
+            //
+            // ----------------------------------------------------------------
             public void beforeTextChanged(CharSequence t, int start, int count, int after) {}
+            // ----------------------------------------------------------------
+            //
+            // + t: Text, start: Z, before: Z, count: N
+            //     -->
+            //         onTextChanged() --x
+            //
+            // ----------------------------------------------------------------
             public void onTextChanged(CharSequence t, int start, int before, int count) { filter.run(); }
+            // ----------------------------------------------------------------
+            //
+            // + t: Editable
+            //     -->
+            //         afterTextChanged() --x
+            //
+            // ----------------------------------------------------------------
             public void afterTextChanged(android.text.Editable t) {}
         });
         activity.bindDraft("assign:" + address, form);
@@ -867,10 +972,13 @@ public final class WorkScreens {
         dialog.show();
     }
 
-    /**
-     * Diseño lógico: body: Text --> services()
-     * Descripción: Procesa services y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // + body: Vista
+    //     -->
+    //         services() <--
+    //
+    // ----------------------------------------------------------------
     public void services(LinearLayout body) {
         // Ayuda primero: lo que se busca al tocar «Ayuda y contacto».
         LinearLayout help = section(body, "¿Cómo funciona la app?", "Vuelve a ver la introducción: el mapa, tu cuenta, el sensor y los permisos.");
@@ -895,15 +1003,28 @@ public final class WorkScreens {
         ui.note(body, "Los presupuestos se preparan al revisar las necesidades.");
     }
 
+    // ----------------------------------------------------------------
+    //
+    // # effects: accede a la red
+    // - body: Vista, title: Text, description: Text, kind: Text
+    //     -->
+    //         service() <--
+    //
+    // ----------------------------------------------------------------
     private void service(LinearLayout body, String title, String description, String kind) {
         LinearLayout card = section(body, title, description);
         ui.button(card, "Solicitar información", () -> activity.open(ApiRoutes.BASE + "solicitar.html?service=" + kind));
     }
 
-    /**
-     * Diseño lógico: body: Text, title: Text, description: Text --> section() --> Text
-     * Descripción: Procesa section y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - body: Vista, title: Text, description: Text
+    //     -->
+    //         section() <--
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     private LinearLayout section(LinearLayout body, String title, String description) {
         LinearLayout card = ui.card(body);
         ui.label(card, title, 19, true, INK);

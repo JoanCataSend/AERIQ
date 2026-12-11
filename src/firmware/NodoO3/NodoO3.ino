@@ -1,7 +1,7 @@
 /*
  * Fichero: NodoO3.ino
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/firmware/NodoO3.
+ * Descripción: Programa del sensor: máquina de estados que mide y emite los anuncios BLE (sin delay()).
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -37,24 +37,33 @@ bool extrasAlgunaVez = false;
 
 // Bateria que se muestra en los LED y se anuncia: la del MAX17048 si esta conectado; si no, la
 // estimada por tiempo de uso (100 h de autonomia medida), marcada con el bit BATERIA_ESTIMADA.
-/**
- * Diseño lógico: porcentajeBateria() --> Z
- * Descripción: Porcentaje de bateria medido o, sin medidor, estimado.
- */
+// ----------------------------------------------------------------
+//
+// porcentajeBateria() --> Z
+//
+// Porcentaje de bateria medido o, sin medidor, estimado.
+//
+// ----------------------------------------------------------------
 int16_t porcentajeBateria() { return bateria.conocida() ? bateria.porcentaje() : estimada.porcentaje(); }
-/**
- * Diseño lógico: valorAnuncioBateria() --> N
- * Descripción: Valor del anuncio de bateria (tipo 16): el % y, si es estimado, el bit BATERIA_ESTIMADA.
- */
+// ----------------------------------------------------------------
+//
+// valorAnuncioBateria() --> N
+//
+// Valor del anuncio de bateria (tipo 16): el % y, si es estimado, el bit BATERIA_ESTIMADA.
+//
+// ----------------------------------------------------------------
 uint16_t valorAnuncioBateria() {
   return bateria.conocida() ? aeriq::valorBateria(static_cast<uint8_t>(bateria.porcentaje()), false)
                             : aeriq::valorBateria(estimada.porcentaje(), true);
 }
 
-/**
- * Diseño lógico: diagnosticar()
- * Descripción: Emite el estado y las medidas de diagnóstico disponibles..
- */
+// ----------------------------------------------------------------
+//
+// diagnosticar()
+//
+// Emite el estado y las medidas de diagnóstico disponibles..
+//
+// ----------------------------------------------------------------
 void diagnosticar() {
   static uint32_t ultimo = 0;
   const uint32_t ahora = millis();
@@ -88,10 +97,13 @@ void diagnosticar() {
   }
 }
 
-/**
- * Diseño lógico: tipo: N, valor: N --> publicar() --> B
- * Descripción: Codifica y publica la medida en el canal configurado.
- */
+// ----------------------------------------------------------------
+//
+// tipo: N, valor: N --> publicar() --> B
+//
+// Codifica y publica la medida en el canal configurado.
+//
+// ----------------------------------------------------------------
 bool publicar(uint8_t tipo, uint16_t valor) {
   Bluefruit.Advertising.stop();
   Bluefruit.Advertising.clearData();
@@ -106,10 +118,13 @@ bool publicar(uint8_t tipo, uint16_t valor) {
   return Bluefruit.Advertising.start(0);
 }
 
-/**
- * Diseño lógico: setup()
- * Descripción: Inicializa el hardware y los servicios del firmware..
- */
+// ----------------------------------------------------------------
+//
+// setup()
+//
+// Inicializa el hardware y los servicios del firmware..
+//
+// ----------------------------------------------------------------
 void setup() {
   Serial.begin(115200);
   // LED y medidor de bateria funcionan aunque falle la radio.
@@ -130,10 +145,13 @@ void setup() {
   medidor.iniciar();
 }
 
-/**
- * Diseño lógico: loop()
- * Descripción: Ejecuta un ciclo de la máquina de estados y atiende las tareas pendientes..
- */
+// ----------------------------------------------------------------
+//
+// loop()
+//
+// Ejecuta un ciclo de la máquina de estados y atiende las tareas pendientes..
+//
+// ----------------------------------------------------------------
 void loop() {
   consola.atender(medidor.calibrado());
   diagnosticar();
@@ -209,10 +227,11 @@ void loop() {
 }
 
 // Vuelve a medir. La publicidad ya esta parada: el ADC adquiere siempre con la radio en silencio.
-/**
- * Diseño lógico: siguienteCiclo()
- * Descripción: Procesa siguiente ciclo y devuelve el resultado correspondiente..
- */
+// ----------------------------------------------------------------
+//
+// siguienteCiclo()
+//
+// ----------------------------------------------------------------
 void siguienteCiclo() {
   medidor.iniciar(); fase = Fase::LEER;
 }

@@ -2,16 +2,18 @@ package com.aeriq.app.data;
 /*
  * Fichero: ApiRoutes.java
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/android/app/src/main/java/com/aeriq/app/data.
+ * Descripción: Único lugar con el origen del servidor y las rutas de la API.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
 public final class ApiRoutes {
 
-    /**
-     * Diseño lógico: ApiRoutes() --> Text
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         ApiRoutes() -->
+    //
+    // ----------------------------------------------------------------
     private ApiRoutes() {}
     public static final String BASE = "https://jcatsen.upv.edu.es/AERIQ/";
     public static final String AUTH = BASE + "mobile-auth.php";

@@ -2,7 +2,7 @@ package com.aeriq.app;
 /*
  * Fichero: ExampleInstrumentedTest.java
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/android/app/src/androidTest/java/com/aeriq/app.
+ * Descripción: Prueba instrumentada mínima: comprueba el paquete de la app en un dispositivo.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -25,25 +25,27 @@ import static androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom;
 
 @RunWith(AndroidJUnit4.class)
 public final class ExampleInstrumentedTest {
-    /**
-     * Diseño lógico: applicationId()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         applicationId() <--
+    //
+    // ----------------------------------------------------------------
     @Test public void applicationId() {
         assertEquals("com.aeriq.app", InstrumentationRegistry.getInstrumentation()
             .getTargetContext().getPackageName());
     }
 
-    /**
-     * Diseño lógico: opensPublicMapAndKeepsAccountBehindLogin()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         opensPublicMapAndKeepsAccountBehindLogin() <--
+    //     <--
+    // 0 | RuntimeException
+    //
+    // ----------------------------------------------------------------
     @Test public void opensPublicMapAndKeepsAccountBehindLogin() {
 
-      /**
-       * Diseño lógico: scenario: Text --> try() --> Text
-       * Descripción: Procesa try y devuelve el resultado correspondiente.
-       */
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             try { Thread.sleep(2500); } catch (InterruptedException e) { throw new RuntimeException(e); }
             onView(withText("Iniciar sesión")).check(matches(isDisplayed()));

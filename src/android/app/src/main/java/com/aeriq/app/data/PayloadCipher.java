@@ -14,6 +14,15 @@ import javax.crypto.spec.GCMParameterSpec;
 public final class PayloadCipher {
     private static final String ALIAS = "aeriq_local_payload_v2";
     private static SecretKey cached;
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee o escribe las preferencias guardadas
+    // -
+    //         key() --x
+    //     <--
+    // SecretKey | Exception
+    //
+    // ----------------------------------------------------------------
     private static synchronized SecretKey key() throws Exception {
         if (cached != null) return cached;
         KeyStore store = KeyStore.getInstance("AndroidKeyStore"); store.load(null);
@@ -25,6 +34,15 @@ public final class PayloadCipher {
         }
         return cached = (SecretKey) store.getKey(ALIAS, null);
     }
+    // ----------------------------------------------------------------
+    //
+    // + value: Text
+    //     -->
+    //         seal() --x
+    //     <--
+    // Text | IllegalStateException
+    //
+    // ----------------------------------------------------------------
     public static String seal(String value) {
         try {
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding"); cipher.init(Cipher.ENCRYPT_MODE, key());
@@ -32,6 +50,15 @@ public final class PayloadCipher {
                 + Base64.encodeToString(cipher.doFinal(value.getBytes(StandardCharsets.UTF_8)), Base64.NO_WRAP);
         } catch (Exception error) { throw new IllegalStateException("No se pudo proteger el almacenamiento local", error); }
     }
+    // ----------------------------------------------------------------
+    //
+    // + value: Text
+    //     -->
+    //         open() --x
+    //     <--
+    // Text | IllegalStateException
+    //
+    // ----------------------------------------------------------------
     public static String open(String value) {
         if (!value.startsWith("v2:")) return value; // legacy payload, migrated on next write
         try {

@@ -10,6 +10,15 @@ import java.util.*;
 /** Application-scoped capture owner. Only a foreground listener may reference the currently started Activity. */
 public final class CaptureRuntime {
     private static CaptureRuntime instance;
+    // ----------------------------------------------------------------
+    //
+    // + context: Contexto
+    //     -->
+    //         get() --x
+    //     <--
+    // CaptureRuntime
+    //
+    // ----------------------------------------------------------------
     public static synchronized CaptureRuntime get(Context context) {
         if (instance == null) instance = new CaptureRuntime(context.getApplicationContext());
         return instance;
@@ -28,6 +37,14 @@ public final class CaptureRuntime {
     private long batteryAt;
     private int battery = -1;
     private String batteryAddress = "";
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee o escribe las preferencias guardadas
+    // - context: Contexto
+    //     -->
+    //         CaptureRuntime() -->
+    //
+    // ----------------------------------------------------------------
     private CaptureRuntime(Context context) {
         this.context = context;
         prefs = context.getSharedPreferences("aeriq_capture", Context.MODE_PRIVATE);
@@ -49,14 +66,57 @@ public final class CaptureRuntime {
             else if (enabled && selected() != null && !selected().simulated) setEnabled(true);
         };
     }
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         attach() -->
+    //
+    // ----------------------------------------------------------------
     public void attach(Runnable selection) { autoSelection = selection; }
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         detach() -->
+    //
+    // ----------------------------------------------------------------
     public void detach() { autoSelection = null; }
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         assignments() <--
+    //     <--
+    // [ OrbAssignment ]
+    //
+    // ----------------------------------------------------------------
     public List<OrbAssignment> assignments() { return new ArrayList<>(assignments); }
+    // ----------------------------------------------------------------
+    //
+    // + values: [ OrbAssignment ]
+    //     -->
+    //         assignments() -->
+    //
+    // ----------------------------------------------------------------
     public void assignments(List<OrbAssignment> values) { assignments = new ArrayList<>(values); }
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         selected() <--
+    //     <--
+    // OrbAssignment
+    //
+    // ----------------------------------------------------------------
     public OrbAssignment selected() {
         for (OrbAssignment value : assignments) if (value.address.equalsIgnoreCase(ble.selectedAddress)) return value;
         return null;
     }
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee o escribe las preferencias guardadas
+    // + value: B
+    //     -->
+    //         setEnabled() -->
+    //
+    // ----------------------------------------------------------------
     public void setEnabled(boolean value) {
         enabled = value && selected() != null && !selected().simulated && auth.sessionToken() != null;
         if (enabled) {
@@ -69,6 +129,14 @@ public final class CaptureRuntime {
             location.stop(); prefs.edit().putBoolean("active", false).apply();
         }
     }
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         recover() -->
+    //     <--
+    // B
+    //
+    // ----------------------------------------------------------------
     public boolean recover() {
         if (enabled) return true;
         if (!prefs.getBoolean("active", false) || auth.sessionToken() == null
@@ -83,16 +151,43 @@ public final class CaptureRuntime {
             return enabled;
         } catch (Exception error) { status = "No se pudo recuperar la medición. Abre Mi sensor."; return false; }
     }
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa el Bluetooth
+    // +
+    //         stop() -->
+    //
+    // ----------------------------------------------------------------
     public void stop() {
         setEnabled(false); ble.stopScan(); main.removeCallbacks(sync);
     }
+    // ----------------------------------------------------------------
+    //
+    // - reading: LiveMeasurement
+    //     -->
+    //         receive() -->
+    //
+    // ----------------------------------------------------------------
     private void receive(LiveMeasurement reading) {
         OrbAssignment assignment = selected();
         if (!enabled || assignment == null || !assignment.address.equalsIgnoreCase(reading.address)) return;
         field.upload(reading, assignment, location.at(reading.receivedAtMillis), text -> status = text);
     }
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         retry() -->
+    //
+    // ----------------------------------------------------------------
     public void retry() { field.retryPending(text -> status = text); }
     private final Runnable sync = new Runnable() {
+        // ----------------------------------------------------------------
+        //
+        // # effects: usa el Bluetooth, usa otros hilos o temporizadores
+        // +
+        //         run() -->
+        //
+        // ----------------------------------------------------------------
         public void run() {
             if (!enabled) return;
             if (!ble.hasScanPermissions() || !ble.bluetoothEnabled()) {
@@ -109,8 +204,27 @@ public final class CaptureRuntime {
             main.postDelayed(this, 15_000);
         }
     };
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         serviceStarted() <--
+    //
+    // ----------------------------------------------------------------
     public void serviceStarted() { main.removeCallbacks(sync); if (enabled) sync.run(); }
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         serviceRejected() -->
+    //
+    // ----------------------------------------------------------------
     public void serviceRejected() { status = "Segundo plano no disponible. Mantén la app abierta y revisa permisos."; }
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa el Bluetooth
+    // +
+    //         serviceDestroyed() -->
+    //
+    // ----------------------------------------------------------------
     public void serviceDestroyed() {
         main.removeCallbacks(sync);
         if (enabled) {

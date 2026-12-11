@@ -14,13 +14,28 @@
 (()=>{
   const $=s=>document.querySelector(s);
   const params=new URLSearchParams(location.search),n=params.get('n')||'',k=params.get('k')||'';
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // tag: Text, text: Text, cls: Text --> el() --> Elemento
+  //
+  // ----------------------------------------------------------------
   const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;};
+  // ----------------------------------------------------------------
+  //
+  // v: R --> when() --> Datos
+  //
+  // ----------------------------------------------------------------
   const when=v=>window.AeriqDomain?.when?AeriqDomain.when(v):String(v||'').slice(0,16);
   const host=$('#thread');
-  /**
-   * Diseño lógico: t: Conversación --> render() --> Nodo
-   * Descripción: pinta el estado (pasos), los mensajes y la caja para escribir.
-   */
+  // ----------------------------------------------------------------
+  //
+  // # effects: accede a la red, modifica la página (DOM)
+  // t: R --> render()
+  //
+  // Pinta el estado (pasos), los mensajes y la caja para escribir.
+  //
+  // ----------------------------------------------------------------
   function render(t){
     $('#thread-title').textContent=`Solicitud n.º ${t.id}`;
     $('#thread-sub').textContent=`${t.entidad} · ${t.servicio}`;
@@ -33,6 +48,12 @@
     const chat=el('section',null,'request-chat');chat.setAttribute('aria-label','Conversación con Código Norte');
     chat.append(el('h4','Conversación con Código Norte'));
     const log=el('ol',null,'notice-thread');
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la página (DOM)
+    // mine: Datos, who: Datos, text: Text, meta: Datos --> bubble()
+    //
+    // ----------------------------------------------------------------
     const bubble=(mine,who,text,meta)=>{const li=el('li',null,'notice-message'+(mine?' is-mine':''));li.append(el('strong',who),el('p',text),el('small',meta));log.append(li);};
     const items=[{t:t.recibida_en,k:'first'},...t.mensajes.map(m=>({t:m.enviada_en,k:'msg',m}))]
       .sort((x,y)=>String(x.t).localeCompare(String(y.t)));

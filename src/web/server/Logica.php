@@ -2,7 +2,7 @@
 /*
  * Fichero: Logica.php
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/web/server.
+ * Descripción: Conexión MySQLi a la base de datos en UTF-8 y UTC.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -10,21 +10,18 @@
  * Archivo: Logica.php
 
  *              MariaDB y devuelve datos de dominio sin depender de ninguna capa de transporte ni de la GUI.
- * Copyright: 2026 Joan Catala Sendra (uso académico PBIO - UPV)
 
  * Aportación: adaptación de la lógica a la persistencia simplificada de Sprint 0.
  */
 
 declare(strict_types=1);
 
-/**
- * Diseño lógico: conexionBD() --> conexion: ConexionBD
- * Descripción: Describe la operación realizada y su resultado.
- */
-/**
- * Diseño lógico: conexionBD() --> Text
- * Descripción: Describe la operación realizada y su resultado.
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// conexionBD() --> mysqli | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function conexionBD(): mysqli
 {
     static $conexion = null;

@@ -37,9 +37,29 @@ const PANELS=[
   {dir:[.8,.3,.5],w:.9,h:1.1,top:S.soft*.5,bottom:S.soft*.08,fade:.8},      // relleno suave a la derecha
 ];
 
+// ----------------------------------------------------------------
+//
+// v: R --> norm() --> [ Datos ]
+//
+// ----------------------------------------------------------------
 const norm=v=>{const l=Math.hypot(...v);return v.map(x=>x/l);};
+// ----------------------------------------------------------------
+//
+// a: Datos, b: Datos --> cross() --> [ Datos ]
+//
+// ----------------------------------------------------------------
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+// ----------------------------------------------------------------
+//
+// a: Datos, b: Datos --> dot() --> Datos
+//
+// ----------------------------------------------------------------
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+// ----------------------------------------------------------------
+//
+// a: Datos, b: Datos, x: R --> smooth() --> Datos
+//
+// ----------------------------------------------------------------
 const smooth=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);};
 for(const p of PANELS){
   p.dir=norm(p.dir);
@@ -47,6 +67,11 @@ for(const p of PANELS){
   p.up=cross(p.dir,p.right);
 }
 
+// ----------------------------------------------------------------
+//
+// d: Datos --> radiance() --> Datos
+//
+// ----------------------------------------------------------------
 function radiance(d){
   // Fondo: negro arriba, banda clara en el horizonte y suelo gris (las caras verticales lo reflejan).
   const y=d[1];let v=y>0?S.horizon*Math.pow(1-y,6):S.floor+(S.horizon-S.floor)*Math.pow(1+y,3);
@@ -75,6 +100,11 @@ for(let j=0;j<H;j++){
   rows.push(row);
 }
 
+// ----------------------------------------------------------------
+//
+// row: Fila --> rle() --> Datos
+//
+// ----------------------------------------------------------------
 /* RLE de Radiance («new style»): cabecera de línea 2,2,ancho y cada canal por separado. */
 function rle(row){
   const out=[2,2,W>>8,W&255];

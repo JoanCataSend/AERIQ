@@ -1,7 +1,7 @@
 /*
  * Fichero: stdint.h
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/firmware/tests/wasm.
+ * Descripción: Sustituto mínimo de stdint.h para compilar las pruebas del firmware a WebAssembly.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */

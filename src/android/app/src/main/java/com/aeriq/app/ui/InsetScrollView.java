@@ -7,8 +7,24 @@ import android.widget.ScrollView;
 
 /** Keeps focused controls above the floating navigation or the keyboard. */
 public final class InsetScrollView extends ScrollView {
+    // ----------------------------------------------------------------
+    //
+    // + context: Contexto, attributes: AttributeSet
+    //     -->
+    //         InsetScrollView() -->
+    //
+    // ----------------------------------------------------------------
     public InsetScrollView(Context context, AttributeSet attributes) { super(context, attributes); }
 
+    // ----------------------------------------------------------------
+    //
+    // + rect: Rect
+    //     -->
+    //         computeScrollDeltaToGetChildRectOnScreen() <--
+    //     <--
+    // Z
+    //
+    // ----------------------------------------------------------------
     @Override protected int computeScrollDeltaToGetChildRectOnScreen(Rect rect) {
         if (getChildCount() == 0) return 0;
         int top = getScrollY() + getPaddingTop();

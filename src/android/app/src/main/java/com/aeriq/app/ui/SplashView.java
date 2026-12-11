@@ -2,7 +2,7 @@ package com.aeriq.app.ui;
 /*
  * Fichero: SplashView.java
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/android/app/src/main/java/com/aeriq/app/ui.
+ * Descripción: Animación de arranque con el logotipo.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -64,10 +64,13 @@ public final class SplashView extends View {
     private Runnable done;
     private boolean finished;
 
-    /**
-     * Diseño lógico: context: Text --> SplashView() --> Text
-     * Descripción: Procesa splash view y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + context: Contexto
+    //     -->
+    //         SplashView() -->
+    //
+    // ----------------------------------------------------------------
     public SplashView(Context context) {
         super(context);
         setBackgroundColor(Views.BACKGROUND);
@@ -85,10 +88,12 @@ public final class SplashView extends View {
         setOnClickListener(view -> finish());
     }
 
-    /**
-     * Diseño lógico: onDone: Text --> start()
-     * Descripción: Procesa start y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         start() -->
+    //
+    // ----------------------------------------------------------------
     public void start(Runnable onDone) {
         done = onDone;
         if (logo == null) { post(this::finish); return; }
@@ -107,10 +112,13 @@ public final class SplashView extends View {
             invalidate();
         });
         animator.addListener(new android.animation.AnimatorListenerAdapter() {
-            /**
-             * Diseño lógico: (android.animation.Animator animation) --> onAnimationEnd()
-             * Descripción: Describe la operación realizada y su resultado.
-             */
+            // ----------------------------------------------------------------
+            //
+            // + animation: Animator
+            //     -->
+            //         onAnimationEnd() <--
+            //
+            // ----------------------------------------------------------------
             @Override public void onAnimationEnd(android.animation.Animator animation) { finish(); }
         });
         animator.start();
@@ -120,18 +128,25 @@ public final class SplashView extends View {
      * Ángulo del logo según el avance: {@link #TURNS} vueltas con frenado fuerte. Termina en un múltiplo de 360°,
      * es decir, en la orientación original del logo, con un aspa hacia arriba.
      */
-    /**
-     * Diseño lógico: t: R --> angleAt() --> R
-     * Descripción: Procesa angle at y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - t: R
+    //     -->
+    //         angleAt() --x
+    //     <--
+    // R
+    //
+    // ----------------------------------------------------------------
     private static float angleAt(float t) {
         return 360f * TURNS * SPIN.getInterpolation(Math.max(0f, Math.min(1f, t)));
     }
 
-    /**
-     * Diseño lógico: step()
-     * Descripción: Procesa step y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         step() -->
+    //
+    // ----------------------------------------------------------------
     private void step() {
         rotation = angleAt(progress);
         // Unas pocas partículas salen mientras el ventilador coge velocidad.
@@ -151,10 +166,14 @@ public final class SplashView extends View {
         }
     }
 
-    /**
-     * Diseño lógico: (Canvas canvas) --> onDraw()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // + canvas: Lienzo
+    //     -->
+    //         onDraw() -->
+    //
+    // ----------------------------------------------------------------
     @Override protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
         float w = getWidth(), h = getHeight(), cx = w / 2f, cy = h * 0.44f;
@@ -204,10 +223,12 @@ public final class SplashView extends View {
         }
     }
 
-    /**
-     * Diseño lógico: finish()
-     * Descripción: Procesa finish y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         finish() -->
+    //
+    // ----------------------------------------------------------------
     private void finish() {
         if (finished) return;
         finished = true;
@@ -215,10 +236,12 @@ public final class SplashView extends View {
         animate().alpha(0f).setDuration(reduced ? 0 : 300).withEndAction(() -> { if (done != null) done.run(); }).start();
     }
 
-    /**
-     * Diseño lógico: onDetachedFromWindow()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         onDetachedFromWindow() <--
+    //
+    // ----------------------------------------------------------------
     @Override protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         if (animator != null) animator.cancel();

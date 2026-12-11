@@ -2,7 +2,7 @@ package com.aeriq.app.ui;
 /*
  * Fichero: DesignScreens.java
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/android/app/src/main/java/com/aeriq/app/ui.
+ * Descripción: Pantallas Aprende y Cuenta, y piezas visuales compartidas del diseño de la app.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -25,26 +25,38 @@ import java.util.concurrent.ExecutorService;
 
 import static com.aeriq.app.ui.Views.*;
 
-/**
- * Diseño lógico: activity: Text, ui: Text --> DesignScreens() --> Text
- * Descripción: Procesa design screens y devuelve el resultado correspondiente.
- */
 public final class DesignScreens {
     private static final Locale ES = new Locale("es", "ES");
     private static final int FIELD = 0xfff1f4f3, PANEL_SOFT = 0xffe6efec, CHIP = 0xffeef1f0;
     private final MainActivity activity;
     private final Views ui;
+    // ----------------------------------------------------------------
+    //
+    // + activity: MainActivity, ui: Views
+    //     -->
+    //         DesignScreens() -->
+    //
+    // ----------------------------------------------------------------
     public DesignScreens(MainActivity activity, Views ui) {
         this.activity = activity;
         this.ui = ui;
     }
 
-    // ================================================================= utilidades comunes
+    // ================================================================
+    // BLOQUE · Piezas visuales compartidas
+    // Este bloque: paneles, textos, fichas, chips, pestañas y selectores con el estilo de la app.
+    // ================================================================
 
-    /**
-     * Diseño lógico: body: Text, padding: Z --> panel() --> Text
-     * Descripción: Procesa panel y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - body: Vista, padding: Z
+    //     -->
+    //         panel() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     private LinearLayout panel(LinearLayout body, int padding) {
         LinearLayout panel = ui.column();
         ui.surface(panel, 30);
@@ -55,10 +67,16 @@ public final class DesignScreens {
         return panel;
     }
 
-    /**
-     * Diseño lógico: parent: Text, value: Text, size: Z, bold: B, color: Z, top: Z --> text() --> Text
-     * Descripción: Procesa text y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - parent: Vista, value: Text, size: N, bold: B, color: Z, top: Z
+    //     -->
+    //         text() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     private TextView text(LinearLayout parent, String value, int size, boolean bold, int color, int top) {
         TextView view = ui.text(value, size, bold, color);
         view.setPadding(0, ui.dp(top), 0, 0);
@@ -66,10 +84,16 @@ public final class DesignScreens {
         return view;
     }
 
-    /**
-     * Diseño lógico: icon: Z, size: Z, background: Z, tint: Z --> tile() --> Text
-     * Descripción: Procesa tile y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - icon: Z, size: N, background: Z, tint: Z
+    //     -->
+    //         tile() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     private ImageView tile(int icon, int size, int background, int tint) {
         ImageView image = ui.image(icon, size, size);
         int pad = Math.round(size * .26f);
@@ -79,30 +103,42 @@ public final class DesignScreens {
         return image;
     }
 
-    /**
-     * Diseño lógico: divider() --> Text
-     * Descripción: Procesa divider y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // -
+    //         divider() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     private View divider() {
         View line = new View(activity);
         line.setBackgroundColor(LINE);
         return line;
     }
 
-    /**
-     * Diseño lógico: parent: Text, top: Z, bottom: Z --> addDivider()
-     * Descripción: Procesa add divider y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - parent: Vista, top: Z, bottom: Z
+    //     -->
+    //         addDivider() -->
+    //
+    // ----------------------------------------------------------------
     private void addDivider(LinearLayout parent, int top, int bottom) {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, ui.dp(1));
         params.setMargins(0, ui.dp(top), 0, ui.dp(bottom));
         parent.addView(divider(), params);
     }
 
-    /**
-     * Diseño lógico: label: Text, background: Z, color: Z --> chip() --> Text
-     * Descripción: Procesa chip y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - view: Vista, color: Z
+    //     -->
+    //         statusDot() <--
+    //
+    // ----------------------------------------------------------------
     /** Punto de estado dibujado (no un carácter): color 0 lo quita. */
     private void statusDot(TextView view, int color) {
         if (color == 0) { view.setCompoundDrawablesRelative(null, null, null, null); return; }
@@ -115,6 +151,16 @@ public final class DesignScreens {
         view.setCompoundDrawablePadding(ui.dp(6));
     }
 
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - label: Text, background: Z, color: Z
+    //     -->
+    //         chip() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     private TextView chip(String label, int background, int color) {
         TextView chip = ui.text(label, 13, true, color);
         chip.setPadding(ui.dp(12), ui.dp(5), ui.dp(12), ui.dp(5));
@@ -122,20 +168,31 @@ public final class DesignScreens {
         return chip;
     }
 
-    /**
-     * Diseño lógico: value: Text --> underline() --> Text
-     * Descripción: Procesa underline y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - value: Text
+    //     -->
+    //         underline() --x
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     private CharSequence underline(String value) {
         SpannableString text = new SpannableString(value);
         text.setSpan(new UnderlineSpan(), 0, value.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         return text;
     }
 
-    /**
-     * Diseño lógico: body: Text, labels: Text, initial: Z, selected: Text --> tabs() --> [ Text ]
-     * Descripción: Procesa tabs y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - body: Vista, labels: [ Text ], initial: Z, selected: IntConsumer
+    //     -->
+    //         tabs() -->
+    //     <--
+    // [ Vista ]
+    //
+    // ----------------------------------------------------------------
     private TextView[] tabs(LinearLayout body, String[] labels, int initial, java.util.function.IntConsumer selected) {
         LinearLayout strip = ui.row();
         strip.setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4));
@@ -161,10 +218,14 @@ public final class DesignScreens {
         return items;
     }
 
-    /**
-     * Diseño lógico: items: [ Text ], active: Z --> select()
-     * Descripción: Procesa select y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - items: [ Vista ], active: Z
+    //     -->
+    //         select() -->
+    //
+    // ----------------------------------------------------------------
     private void select(TextView[] items, int active) {
         for (int i = 0; i < items.length; i++) {
             items[i].setSelected(i == active);
@@ -174,10 +235,16 @@ public final class DesignScreens {
         }
     }
 
-    /**
-     * Diseño lógico: parent: Text, icon: Z, tint: Z, background: Z, title: Text, titleColor: Z, subtitle: Text, trailing: Text, click: Text --> menuRow() --> Text
-     * Descripción: Procesa menu row y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - parent: Vista, icon: Z, tint: Z, background: Z, title: Text, title_color: Z, subtitle: Text, trailing: Vista
+    //     -->
+    //         menuRow() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     private LinearLayout menuRow(LinearLayout parent, int icon, int tint, int background, String title, int titleColor,
                                  String subtitle, View trailing, Runnable click) {
         LinearLayout row = ui.row();
@@ -201,10 +268,14 @@ public final class DesignScreens {
         return row;
     }
 
-    /**
-     * Diseño lógico: chevron() --> Text
-     * Descripción: Procesa chevron y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         chevron() <--
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     private ImageView chevron() {
         ImageView image = ui.image(R.drawable.ic_chevron, 18, 18);
         image.setColorFilter(MUTED);
@@ -212,10 +283,16 @@ public final class DesignScreens {
         return image;
     }
 
-    /**
-     * Diseño lógico: body: Text, title: Text, subtitle: Text, click: Text --> darkPromo() --> Text
-     * Descripción: Procesa dark promo y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - body: Vista, title: Text, subtitle: Text
+    //     -->
+    //         darkPromo() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     private LinearLayout darkPromo(LinearLayout body, String title, String subtitle, Runnable click) {
         LinearLayout card = ui.row();
         card.setBackground(ui.shape(GREEN, 28, 0));
@@ -238,10 +315,14 @@ public final class DesignScreens {
         return card;
     }
 
-    /**
-     * Diseño lógico: body: Text, value: Text --> footer()
-     * Descripción: Procesa footer y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - body: Vista, value: Text
+    //     -->
+    //         footer() -->
+    //
+    // ----------------------------------------------------------------
     private void footer(LinearLayout body, String value) {
         TextView note = ui.text(value, 12, false, MUTED);
         note.setGravity(Gravity.CENTER);
@@ -249,12 +330,19 @@ public final class DesignScreens {
         body.addView(note, new LinearLayout.LayoutParams(-1, -2));
     }
 
-    // ================================================================= Aprende
+    // ================================================================
+    // BLOQUE · Aprende
+    // Este bloque: pantalla educativa sobre el ozono, el sensor y cómo medir.
+    // ================================================================
 
-    /**
-     * Diseño lógico: body: Text --> learn()
-     * Descripción: Procesa learn y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // + body: Vista
+    //     -->
+    //         learn() -->
+    //
+    // ----------------------------------------------------------------
     public void learn(LinearLayout body) {
         LinearLayout hero = panel(body, 20);
         LinearLayout heroHeading = ui.row();
@@ -325,10 +413,16 @@ public final class DesignScreens {
             + "oficiales ni constituyen un diagnóstico de exposición personal.");
     }
 
-    /**
-     * Diseño lógico: body: Text, icon: Z, title: Text, description: Text, bullets: Text --> infoCard() --> Text
-     * Descripción: Procesa info card y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - body: Vista, icon: Z, title: Text, description: Text, bullets: [ Text ]
+    //     -->
+    //         infoCard() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     private LinearLayout infoCard(LinearLayout body, int icon, String title, String description, String[] bullets) {
         LinearLayout card = panel(body, 18);
         LinearLayout head = ui.row();
@@ -361,12 +455,19 @@ public final class DesignScreens {
         return card;
     }
 
-    // ================================================================= Historial
+    // ================================================================
+    // BLOQUE · Historial
+    // Este bloque: mediciones guardadas por día, con leyenda y estadísticas.
+    // ================================================================
 
-    /**
-     * Diseño lógico: body: Text, history: [ Text ], status: Text, sensor: Text --> history()
-     * Descripción: Procesa history y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // + body: Vista, history: [ StoredReading ], status: Text, sensor: OrbAssignment
+    //     -->
+    //         history() -->
+    //
+    // ----------------------------------------------------------------
     public void history(LinearLayout body, List<StoredReading> history, String status, OrbAssignment sensor) {
         double medium = sensor == null ? 60 : sensor.medium, high = sensor == null ? 100 : sensor.high;
         List<StoredReading> ozone = new ArrayList<>();
@@ -383,10 +484,14 @@ public final class DesignScreens {
         showHistory(content, ozone, selectedPeriod, medium, high, status);
     }
 
-    /**
-     * Diseño lógico: content: Text, all: [ Text ], period: Z, medium: R, high: R, status: Text --> showHistory()
-     * Descripción: Procesa show history y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - content: Vista, all: [ StoredReading ], period: Z, medium: R, high: R, status: Text
+    //     -->
+    //         showHistory() -->
+    //
+    // ----------------------------------------------------------------
     private void showHistory(LinearLayout content, List<StoredReading> all, int period, double medium, double high, String status) {
         content.removeAllViews();
         long now = System.currentTimeMillis();
@@ -542,10 +647,16 @@ public final class DesignScreens {
             () -> activity.go(Screen.COMPARE));
     }
 
-    /**
-     * Diseño lógico: name: Text, color: Z --> legendItem() --> Text
-     * Descripción: Procesa legend item y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - name: Text, color: Z
+    //     -->
+    //         legendItem() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     private View legendItem(String name, int color) {
         LinearLayout item = ui.row();
         item.setPadding(0, 0, ui.dp(16), 0);
@@ -561,10 +672,14 @@ public final class DesignScreens {
         return item;
     }
 
-    /**
-     * Diseño lógico: row: Text, label: Text, value: Text, gap: B --> statTile()
-     * Descripción: Procesa stat tile y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - row: Vista, label: Text, value: Text, gap: B
+    //     -->
+    //         statTile() -->
+    //
+    // ----------------------------------------------------------------
     private void statTile(LinearLayout row, String label, String value, boolean gap) {
         LinearLayout tile = ui.column();
         tile.setBackground(ui.shape(SOFT, 24, 0));
@@ -578,13 +693,20 @@ public final class DesignScreens {
         row.addView(tile, params);
     }
 
-    // ================================================================= Detalles del sensor
+    // ================================================================
+    // BLOQUE · Detalles del sensor
+    // Este bloque: hoja con el estado, la batería y los ajustes de medición en segundo plano.
+    // ================================================================
 
-    /**
-     * Diseño lógico: backgroundSheet()
-     * Descripción: Aviso de que el ahorro de batería del móvil puede cortar la medición en segundo plano y
-     * acceso directo a los ajustes para quitar la restricción.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // +
+    //         backgroundSheet() -->
+    //
+    // Aviso de que el ahorro de batería del móvil puede cortar la medición en segundo plano y.
+    //
+    // ----------------------------------------------------------------
     public void backgroundSheet() {
         AppSheet sheet = new AppSheet(activity, ui, "Medir con el móvil bloqueado",
             "El ahorro de batería puede cortar la medición");
@@ -605,10 +727,14 @@ public final class DesignScreens {
      * Detalles del sensor para el operador: solo consulta. El nombre del sensor, su campaña y si se publica los
      * gestiona el admin de campaña en el panel web; el envío y la posición van siempre. Reconectar sí se ofrece.
      */
-    /**
-     * Diseño lógico: body: Text, ble: Text, sensor: Text, locationAllowed: B, backgroundAllowed: B --> details()
-     * Descripción: Procesa details y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa el Bluetooth, modifica la interfaz
+    // + body: Vista, ble: AeriqBleController, sensor: OrbAssignment, location_allowed: B, background_allowed: B
+    //     -->
+    //         details() -->
+    //
+    // ----------------------------------------------------------------
     public void details(LinearLayout body, AeriqBleController ble, OrbAssignment sensor, boolean locationAllowed,
                         boolean backgroundAllowed) {
         LinearLayout state = panel(body, 18);
@@ -680,10 +806,16 @@ public final class DesignScreens {
         });
     }
 
-    /**
-     * Diseño lógico: parent: Text, label: Text, value: Text, line: B --> infoRow() --> Text
-     * Descripción: Procesa info row y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - parent: Vista, label: Text, value: Text, line: B
+    //     -->
+    //         infoRow() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     private TextView infoRow(LinearLayout parent, String label, String value, boolean line) {
         LinearLayout row = ui.row();
         boolean stacked = activity.getResources().getConfiguration().fontScale >= 1.5f;
@@ -697,10 +829,16 @@ public final class DesignScreens {
         return view;
     }
 
-    /**
-     * Diseño lógico: icon: Z, label: Text, color: Z, background: Z, border: Z --> wideButton() --> Text
-     * Descripción: Procesa wide button y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - icon: Z, label: Text, color: Z, background: Z, border: Z
+    //     -->
+    //         wideButton() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     private LinearLayout wideButton(int icon, String label, int color, int background, int border) {
         LinearLayout button = ui.row();
         button.setGravity(Gravity.CENTER);
@@ -716,12 +854,19 @@ public final class DesignScreens {
         return button;
     }
 
-    // ================================================================= Comparar zonas
+    // ================================================================
+    // BLOQUE · Comparar zonas
+    // Este bloque: compara el ozono medido en dos zonas o periodos.
+    // ================================================================
 
-    /**
-     * Diseño lógico: body: Text, worker: Text --> compare()
-     * Descripción: Procesa compare y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz, usa otros hilos o temporizadores
+    // + body: Vista, worker: ExecutorService
+    //     -->
+    //         compare() -->
+    //
+    // ----------------------------------------------------------------
     public void compare(LinearLayout body, ExecutorService worker) {
         ui.note(body, "Compara dos zonas con la misma unidad. Las medias describen las observaciones disponibles, no exposición personal ni cobertura continua.");
         LinearLayout results = ui.column();
@@ -776,7 +921,21 @@ public final class DesignScreens {
                         spinner.setAdapter(new ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, options));
                         spinner.setSelection(Math.max(0, options.indexOf(selected[index])));
                         spinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+                            // ----------------------------------------------------------------
+                            //
+                            // + parent: AdapterView
+                            //     -->
+                            //         onNothingSelected() --x
+                            //
+                            // ----------------------------------------------------------------
                             public void onNothingSelected(android.widget.AdapterView<?> parent) {}
+                            // ----------------------------------------------------------------
+                            //
+                            // + parent: AdapterView, view: Vista, position: Z, id: N
+                            //     -->
+                            //         onItemSelected() <--
+                            //
+                            // ----------------------------------------------------------------
                             public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
                                 selected[index] = position == 0 ? "" : options.get(position);
                                 state.putString(index == 0 ? "compare_a" : "compare_b", selected[index]); render.run();
@@ -791,6 +950,15 @@ public final class DesignScreens {
             }); }
         });
     }
+    // ----------------------------------------------------------------
+    //
+    // - row: Reading
+    //     -->
+    //         compareKey() --x
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     private static String compareKey(PublicReadings.Reading row) {
         return row.zone + " · campaña " + row.campaign + " · " + row.unit + (row.simulated ? " · simulada" : " · real");
     }
@@ -801,29 +969,44 @@ public final class DesignScreens {
         final Set<String> points = new HashSet<>();
         double sum;
 
-      /**
-       * Diseño lógico: name: Text --> Zone() --> Text
-       * Descripción: Procesa zone y devuelve el resultado correspondiente.
-       */
+        // ----------------------------------------------------------------
+        //
+        // + name: Text
+        //     -->
+        //         Zone() -->
+        //
+        // ----------------------------------------------------------------
         Zone(String name) { this.name = name; }
 
-        /**
-         * Diseño lógico: enough() --> B
-         * Descripción: Procesa enough y devuelve el resultado correspondiente.
-         */
+        // ----------------------------------------------------------------
+        //
+        // +
+        //         enough() <--
+        //     <--
+        // B
+        //
+        // ----------------------------------------------------------------
         boolean enough() { return points.size() >= 3 && rows.size() >= 3; }
 
-        /**
-         * Diseño lógico: average() --> R
-         * Descripción: Procesa average y devuelve el resultado correspondiente.
-         */
+        // ----------------------------------------------------------------
+        //
+        // +
+        //         average() <--
+        //     <--
+        // R
+        //
+        // ----------------------------------------------------------------
         double average() { return sum / Math.max(1, rows.size()); }
     }
 
-    /**
-     * Diseño lógico: results: Text, all: [ Text ], period: Z --> renderCompare()
-     * Descripción: Procesa render compare y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - results: Vista, all: [ Reading ], period: Z
+    //     -->
+    //         renderCompare() -->
+    //
+    // ----------------------------------------------------------------
     private void renderCompare(LinearLayout results, List<PublicReadings.Reading> all, int period) {
         if (all == null) return;
         results.removeAllViews();
@@ -919,20 +1102,32 @@ public final class DesignScreens {
         footer(results, "Solo se comparan zonas con datos suficientes (al menos 3 puntos de medida).");
     }
 
-    /**
-     * Diseño lógico: value: Text --> capitalize() --> Text
-     * Descripción: Procesa capitalize y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - value: Text
+    //     -->
+    //         capitalize() --x
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     private static String capitalize(String value) {
         return value.isEmpty() ? value : value.substring(0, 1).toUpperCase(ES) + value.substring(1);
     }
 
-    // ================================================================= Cuenta
+    // ================================================================
+    // BLOQUE · Cuenta
+    // Este bloque: datos de la cuenta, acceso con huella, ajustes y cierre de sesión.
+    // ================================================================
 
-    /**
-     * Diseño lógico: body: Text, user: Text, sensor: Text, sharing: B, prefs: Text --> account()
-     * Descripción: Procesa account y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // + body: Vista, user: User, sensor: OrbAssignment, sharing: B, prefs: AppPrefs
+    //     -->
+    //         account() -->
+    //
+    // ----------------------------------------------------------------
     public void account(LinearLayout body, AeriqAuthManager.User user, OrbAssignment sensor, boolean sharing, AppPrefs prefs) {
         LinearLayout profile = panel(body, 24);
         profile.setBackground(ui.shape(SOFT, 36, 0));
@@ -1041,10 +1236,15 @@ public final class DesignScreens {
         ui.add(body, logout);
     }
 
-    /**
-     * Diseño lógico: name: Text --> initial() --> Text
-     * Descripción: Procesa initial y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - name: Text
+    //     -->
+    //         initial() <--
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     private String initial(String name) {
         return name == null || name.isEmpty() ? "" : name.substring(0, 1).toUpperCase(ES);
     }

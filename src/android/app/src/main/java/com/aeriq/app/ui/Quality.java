@@ -2,56 +2,92 @@ package com.aeriq.app.ui;
 /*
  * Fichero: Quality.java
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/android/app/src/main/java/com/aeriq/app/ui.
+ * Descripción: Clasificación del ozono por umbrales y formato de fechas para la interfaz.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
 import java.text.SimpleDateFormat;
 import java.util.*;
 
-/**
- * Diseño lógico: Quality() --> Text
- * Descripción: Describe la operación realizada y su resultado.
- */
 public final class Quality {
     public static final int LOW = 0xff219c72, MEDIUM = 0xffa96308, HIGH = 0xffe35b5d, NONE = 0xffd5dcd9;
     public static final int LOW_SOFT = 0xffdcefe8, MEDIUM_SOFT = 0xfffbe8cc, HIGH_SOFT = 0xfff9dcdc;
     public static final int LOW_TEXT = 0xff0e6b5e, MEDIUM_TEXT = 0xff94580a, HIGH_TEXT = 0xffb3302f;
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         Quality() -->
+    //
+    // ----------------------------------------------------------------
     private Quality() {}
 
-    /**
-     * Diseño lógico: value: R, medium: R, high: R --> level() --> Z
-     * Descripción: Clasifica el valor según los umbrales medio y alto.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + value: R, medium: R, high: R
+    //     -->
+    //         level() --x
+    //     <--
+    // Z
+    //
+    // Clasifica el valor según los umbrales medio y alto.
+    //
+    // ----------------------------------------------------------------
     public static int level(double value, double medium, double high) {
         return value >= high ? 2 : value >= medium ? 1 : 0;
     }
 
-    /**
-     * Diseño lógico: level: Z --> color() --> Z
-     * Descripción: Procesa color y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + level: Z
+    //     -->
+    //         color() --x
+    //     <--
+    // Z
+    //
+    // ----------------------------------------------------------------
     public static int color(int level) { return level == 2 ? HIGH : level == 1 ? MEDIUM : LOW; }
-    /**
-     * Diseño lógico: level: Z --> soft() --> Z
-     * Descripción: Procesa soft y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + level: Z
+    //     -->
+    //         soft() --x
+    //     <--
+    // Z
+    //
+    // ----------------------------------------------------------------
     public static int soft(int level) { return level == 2 ? HIGH_SOFT : level == 1 ? MEDIUM_SOFT : LOW_SOFT; }
-    /**
-     * Diseño lógico: level: Z --> text() --> Z
-     * Descripción: Procesa text y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + level: Z
+    //     -->
+    //         text() --x
+    //     <--
+    // Z
+    //
+    // ----------------------------------------------------------------
     public static int text(int level) { return level == 2 ? HIGH_TEXT : level == 1 ? MEDIUM_TEXT : LOW_TEXT; }
-    /**
-     * Diseño lógico: level: Z --> label() --> Text
-     * Descripción: Procesa label y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + level: Z
+    //     -->
+    //         label() --x
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     public static String label(int level) { return level == 2 ? "Mala" : level == 1 ? "Moderada" : "Buena"; }
 
-    /**
-     * Diseño lógico: date: Text --> utc() --> Z
-     * Descripción: Convierte una fecha UTC en milisegundos desde el epoch.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + date: Text
+    //     -->
+    //         utc() --x
+    //     <--
+    // Z
+    //
+    // Convierte una fecha UTC en milisegundos desde el epoch.
+    //
+    // ----------------------------------------------------------------
     public static long utc(String date) {
         if (date == null) return 0;
         try {
@@ -64,10 +100,17 @@ public final class Quality {
         }
     }
 
-    /**
-     * Diseño lógico: millis: Z --> when() --> Text
-     * Descripción: Formatea una fecha como hora local relativa al día actual.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + millis: N
+    //     -->
+    //         when() --x
+    //     <--
+    // Text
+    //
+    // Formatea una fecha como hora local relativa al día actual.
+    //
+    // ----------------------------------------------------------------
     public static String when(long millis) {
         if (millis <= 0) return "—";
         Calendar today = Calendar.getInstance();
@@ -80,10 +123,17 @@ public final class Quality {
         return new SimpleDateFormat("d MMM", new Locale("es", "ES")).format(new Date(millis)) + ", " + time;
     }
 
-    /**
-     * Diseño lógico: millis: Z --> ago() --> Text
-     * Descripción: Formatea una duración como segundos, minutos, horas o días.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + millis: N
+    //     -->
+    //         ago() --x
+    //     <--
+    // Text
+    //
+    // Formatea una duración como segundos, minutos, horas o días.
+    //
+    // ----------------------------------------------------------------
     public static String ago(long millis) {
         long seconds = Math.max(0, millis / 1000);
         if (seconds < 60) return seconds + " s";
@@ -95,10 +145,14 @@ public final class Quality {
         return days + (days == 1 ? " día" : " días");
     }
 
-    /**
-     * Diseño lógico: startOfToday() --> Z
-     * Descripción: Procesa start of today y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         startOfToday() --x
+    //     <--
+    // Z
+    //
+    // ----------------------------------------------------------------
     public static long startOfToday() {
         Calendar day = Calendar.getInstance();
         day.set(Calendar.HOUR_OF_DAY, 0);
@@ -108,18 +162,28 @@ public final class Quality {
         return day.getTimeInMillis();
     }
 
-    /**
-     * Diseño lógico: a: Text, b: Text --> sameDay() --> B
-     * Descripción: Procesa same day y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - a: Calendar, b: Calendar
+    //     -->
+    //         sameDay() --x
+    //     <--
+    // B
+    //
+    // ----------------------------------------------------------------
     private static boolean sameDay(Calendar a, Calendar b) {
         return a.get(Calendar.YEAR) == b.get(Calendar.YEAR) && a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR);
     }
 
-    /**
-     * Diseño lógico: value: R --> number() --> Text
-     * Descripción: Procesa number y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + value: R
+    //     -->
+    //         number() --x
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     public static String number(double value) {
         return Math.abs(value - Math.rint(value)) < 0.05
             ? String.valueOf(Math.round(value))

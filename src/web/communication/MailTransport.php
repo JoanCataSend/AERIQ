@@ -2,7 +2,7 @@
 /*
  * Fichero: MailTransport.php
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/web/communication.
+ * Descripción: Envío de correo (SMTP con PHPMailer o mail() de PHP).
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -14,10 +14,11 @@ require_once __DIR__.'/../business_logic/DomainError.php';
  * Adaptador de correo. Resuelve la configuración y encapsula SMTP, PHPMailer y mail()
  * para que los servicios solo dependan de la operación de envío.
  */
-/**
- * Diseño lógico: socket: Text, expected: Text --> auth_smtp_read() --> Text
- * Descripción: Describe la operación realizada y su resultado.
- */
+// ----------------------------------------------------------------
+//
+// socket: Datos, expected: Datos --> auth_smtp_read() --> Text | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function auth_smtp_read($socket,array $expected): string {
     $response='';$code=null;
     do {
@@ -30,10 +31,11 @@ function auth_smtp_read($socket,array $expected): string {
     return $response;
 }
 
-/**
- * Diseño lógico: socket: Text, data: Text --> auth_smtp_write()
- * Descripción: Procesa auth smtp write y devuelve el resultado correspondiente..
- */
+// ----------------------------------------------------------------
+//
+// socket: Datos, data: Text --> auth_smtp_write() --> 0 | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function auth_smtp_write($socket,string $data): void {
     $offset=0;$length=strlen($data);
     while ($offset<$length) {
@@ -43,19 +45,26 @@ function auth_smtp_write($socket,string $data): void {
     }
 }
 
-/**
- * Diseño lógico: socket: Text, command: Text, expected: Text --> auth_smtp_command() --> Text
- * Descripción: Procesa auth smtp command y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// socket: Datos, command: Text, expected: Datos --> auth_smtp_command() --> Text
+//
+// ----------------------------------------------------------------
 function auth_smtp_command($socket,string $command,array $expected): string {
     auth_smtp_write($socket,$command."\r\n");
     return auth_smtp_read($socket,$expected);
 }
 
-/**
- * Diseño lógico: smtp: Text, recipient: Text, subject: Text, body: Text, replyTo: Text, html: Text --> auth_smtp_send()
- * Descripción: Procesa auth smtp send y devuelve el resultado correspondiente..
- */
+// ----------------------------------------------------------------
+//
+// # effects: envía correo
+// smtp: Datos, recipient: Text, subject: Text, body: Text, reply_to: None | Text, html: None | Text
+//     -->
+//         auth_smtp_send()
+//     <--
+// 0 | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function auth_smtp_send(array $smtp,string $recipient,string $subject,string $body,?string $replyTo=null,?string $html=null): void {
     $host=(string)$smtp['host'];$port=(int)$smtp['port'];$encryption=(string)($smtp['encryption']??'tls');
     $endpoint=($encryption==='ssl'?'ssl://':'').$host.':'.$port;
@@ -94,10 +103,12 @@ function auth_smtp_send(array $smtp,string $recipient,string $subject,string $bo
     } finally { fclose($socket); }
 }
 
-/**
- * Diseño lógico: auth_mail_config_ok() --> Text
- * Descripción: Procesa auth mail config ok y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// auth_mail_config_ok() --> Datos | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function auth_mail_config_ok(): array {
     $server=dirname(__DIR__).'/server';
     $smtpFile=$server.'/SMTPConfig.php';
@@ -131,18 +142,25 @@ function auth_mail_config_ok(): array {
     return ['transport'=>'php_mail','from_email'=>$from,'from_name'=>$fromName!==''?$fromName:'AERIQ'];
 }
 
-/**
- * Diseño lógico: aeriq_mailer_ready()
- * Descripción: Procesa aeriq mailer ready y devuelve el resultado correspondiente..
- */
+// ----------------------------------------------------------------
+//
+// aeriq_mailer_ready()
+//
+// ----------------------------------------------------------------
 function aeriq_mailer_ready(): void {
     auth_mail_config_ok();
 }
 
-/**
- * Diseño lógico: recipient: Text, subject: Text, text: Text, replyTo: Text, html: Text --> aeriq_mail()
- * Descripción: Procesa aeriq mail y devuelve el resultado correspondiente..
- */
+// ----------------------------------------------------------------
+//
+// # effects: envía correo, escribe en el registro de errores
+// recipient: Text, subject: Text, text: Text, reply_to: None | Text, html: None | Text
+//     -->
+//         aeriq_mail()
+//     <--
+// 0 | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function aeriq_mail(string $recipient,string $subject,string $text,?string $replyTo=null,?string $html=null): void {
     $cfg=auth_mail_config_ok();
     if ($replyTo!==null && !filter_var($replyTo,FILTER_VALIDATE_EMAIL)) $replyTo=null;
@@ -174,10 +192,11 @@ function aeriq_mail(string $recipient,string $subject,string $text,?string $repl
     if (!@mail($recipient,'=?UTF-8?B?'.base64_encode($subject).'?=',$body,implode("\r\n",$headers))) throw new AeriqError('El servidor no ha aceptado el correo. Comprueba que PHP mail() esté habilitado en Plesk.','unavailable');
 }
 
-/**
- * Diseño lógico: text: Text, html: Text --> aeriq_mail_body() --> Text
- * Descripción: Procesa aeriq mail body y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// text: Text, html: None | Text --> aeriq_mail_body() --> Datos
+//
+// ----------------------------------------------------------------
 function aeriq_mail_body(string $text,?string $html): array {
     $text=str_replace(["\r\n","\r"],"\n",$text);
     if ($html===null) return ['text/plain; charset=UTF-8',str_replace("\n","\r\n",$text)];

@@ -1,6 +1,6 @@
 # Fichero: build-google-plesk-zip.py
 # Autor: Codigo Norte
-# Descripción: Archivo fuente de scripts.
+# Descripción: Empaqueta la web con el acceso con Google listo para subir a Plesk.
 # Fecha: 2026-09-25
 # Copyright (c) 2026 Codigo Norte
 
@@ -38,9 +38,13 @@ FILES = [
     "server/.htaccess",
 ]
 
-# Diseño lógico: main() --> Text
-# Descripción: Coordina la ejecución del programa y devuelve su código de salida.
-
+# ----------------------------------------------------------------
+#
+# main() --> Text
+#
+# Coordina la ejecución del programa y devuelve su código de salida.
+#
+# ----------------------------------------------------------------
 def main() -> None:
     missing = [path for path in FILES if not (WEB / path).is_file()]
     if missing:

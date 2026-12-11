@@ -1,7 +1,7 @@
 /*
  * Fichero: PublicInterpolationTest.java
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/android/app/src/test/java/com/aeriq/app/ui.
+ * Descripción: Pruebas unitarias de la interpolación IDW del mapa público (mismas reglas que la web).
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -26,34 +26,54 @@ public final class PublicInterpolationTest {
     private static final double[] A = {38.9966, -0.1662};
     private static final int[] O3 = {38, 42, 47, 51, 56, 61, 66, 72, 78, 84, 91, 97, 103, 108, 114};
 
-    /**
-     * Diseño lógico: lat: R, lon: R, value: R, simulated: B --> reading() --> Text
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - lat: R, lon: R, value: R, simulated: B
+    //     -->
+    //         reading() --x
+    //     <--
+    // Reading
+    //
+    // ----------------------------------------------------------------
     private static Reading reading(double lat, double lon, double value, boolean simulated) {
         return reading("campaign", "ppb", lat, lon, value, "2026-11-02", simulated);
     }
 
-    /**
-     * Diseño lógico: campaign: Text, unit: Text, lat: R, lon: R, value: R, date: Text, simulated: B --> reading() --> Text
-     * Descripción: Procesa reading y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - campaign: Text, unit: Text, lat: R, lon: R, value: R, date: Text, simulated: B
+    //     -->
+    //         reading() --x
+    //     <--
+    // Reading
+    //
+    // ----------------------------------------------------------------
     private static Reading reading(String campaign, String unit, double lat, double lon, double value, String date, boolean simulated) {
         return new Reading("1", campaign, "UPV", lat, lon, value, unit, date, simulated, 30, 60, 100);
     }
 
-    /**
-     * Diseño lógico: minutes: Z --> stamp() --> Text
-     * Descripción: Procesa stamp y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - minutes: Z
+    //     -->
+    //         stamp() --x
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     private static String stamp(int minutes) {
         return String.format(Locale.ROOT, "2026-11-10 %02d:%02d:00.000", 12 + minutes / 60, minutes % 60);
     }
 
-    /**
-     * Diseño lógico: simulated: B --> dense() --> [ Text ]
-     * Descripción: Procesa dense y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - simulated: B
+    //     -->
+    //         dense() --x
+    //     <--
+    // [ Reading ]
+    //
+    // ----------------------------------------------------------------
     private static List<Reading> dense(boolean simulated) {
         List<Reading> rows = new ArrayList<>();
         for (int i = 0; i < 3; i++) for (int j = 0; j < 5; j++) {
@@ -68,10 +88,15 @@ public final class PublicInterpolationTest {
         double min = Double.POSITIVE_INFINITY, max = Double.NEGATIVE_INFINITY, sum;
     }
 
-    /**
-     * Diseño lógico: rows: [ Text ], radius: Z --> sweep() --> Text
-     * Descripción: Procesa sweep y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - rows: [ Reading ], radius: Z
+    //     -->
+    //         sweep() --x
+    //     <--
+    // Sweep
+    //
+    // ----------------------------------------------------------------
     private static Sweep sweep(List<Reading> rows, int radius) {
         List<Reading> support = PublicReadings.support(rows);
         Sweep result = new Sweep();
@@ -95,10 +120,12 @@ public final class PublicInterpolationTest {
         return result;
     }
 
-    /**
-     * Diseño lógico: parametersMatchTheWeb()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         parametersMatchTheWeb() <--
+    //
+    // ----------------------------------------------------------------
     @Test public void parametersMatchTheWeb() {
         assertEquals(20, PublicReadings.RADIUS_MIN);
         assertEquals(50, PublicReadings.RADIUS_MAX);
@@ -112,10 +139,12 @@ public final class PublicInterpolationTest {
         assertEquals(10, PublicReadings.CELL, 0);
     }
 
-    /**
-     * Diseño lógico: noCoverageOrRepeatedLocationStaysWithoutData()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         noCoverageOrRepeatedLocationStaysWithoutData() <--
+    //
+    // ----------------------------------------------------------------
     @Test public void noCoverageOrRepeatedLocationStaysWithoutData() {
         Reading row = reading(38.99665, -.166, 50, false);
         assertNull(PublicReadings.interpolate(38.99665, -.166, Arrays.asList(row, row, row), 30));
@@ -125,10 +154,12 @@ public final class PublicInterpolationTest {
         assertTrue(Double.isInfinite(empty.nearest));
     }
 
-    /**
-     * Diseño lógico: compatibleNearbyPositionsInterpolateWithoutMixingSimulated()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         compatibleNearbyPositionsInterpolateWithoutMixingSimulated() <--
+    //
+    // ----------------------------------------------------------------
     @Test public void compatibleNearbyPositionsInterpolateWithoutMixingSimulated() {
         Reading first = reading(38.99665, -.166, 50, false);
         Reading second = reading(38.99670, -.166, 70, false);
@@ -141,10 +172,12 @@ public final class PublicInterpolationTest {
         assertNull(PublicReadings.interpolate(38.99666, -.16599, rows, 51));
     }
 
-    /**
-     * Diseño lógico: denseCaseColoursOnlyWhatIsCovered()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         denseCaseColoursOnlyWhatIsCovered() <--
+    //
+    // ----------------------------------------------------------------
     @Test public void denseCaseColoursOnlyWhatIsCovered() {
         List<Reading> rows = dense(false);
         List<Reading> support = PublicReadings.support(rows);
@@ -175,10 +208,12 @@ public final class PublicInterpolationTest {
         assertEquals(8, estimate.positions);
     }
 
-    /**
-     * Diseño lógico: coverageGrowsWithTheConfiguredRadiusAndStopsAtItsLimits()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         coverageGrowsWithTheConfiguredRadiusAndStopsAtItsLimits() <--
+    //
+    // ----------------------------------------------------------------
     @Test public void coverageGrowsWithTheConfiguredRadiusAndStopsAtItsLimits() {
         List<Reading> rows = dense(false);
         int[] expected = {30, 53, 87, 126}, radii = {20, 30, 40, 50};
@@ -198,10 +233,12 @@ public final class PublicInterpolationTest {
         }
     }
 
-    /**
-     * Diseño lógico: sparseCasesStayWithoutData()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         sparseCasesStayWithoutData() <--
+    //
+    // ----------------------------------------------------------------
     @Test public void sparseCasesStayWithoutData() {
         // Tres puntos a ~90 m no se unen con ningún radio admitido.
         List<Reading> sparse = Arrays.asList(reading(A[0], A[1], 50, false),
@@ -221,10 +258,12 @@ public final class PublicInterpolationTest {
         }
     }
 
-    /**
-     * Diseño lógico: gpsDriftCountsAsOnePosition()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         gpsDriftCountsAsOnePosition() <--
+    //
+    // ----------------------------------------------------------------
     @Test public void gpsDriftCountsAsOnePosition() {
         // Tres lecturas a menos de 5 m son una sola posición (la más reciente).
         List<Reading> jitter = Arrays.asList(
@@ -240,10 +279,12 @@ public final class PublicInterpolationTest {
         assertNotNull(PublicReadings.estimate(A[0], A[1], PublicReadings.support(jitter, 1), 30).value);
     }
 
-    /**
-     * Diseño lógico: simulatedInterpolatesAloneAndNeverMixed()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         simulatedInterpolatesAloneAndNeverMixed() <--
+    //
+    // ----------------------------------------------------------------
     @Test public void simulatedInterpolatesAloneAndNeverMixed() {
         assertEquals(3932.380126722633, sweep(dense(true), 30).sum, TOLERANCE);
         List<Reading> simulated = dense(true), real = dense(false);
@@ -259,10 +300,12 @@ public final class PublicInterpolationTest {
         assertEquals(Reason.MIXED, PublicReadings.estimate(38.99682, -0.16552, PublicReadings.support(campaigns), 30).reason);
     }
 
-    /**
-     * Diseño lógico: repeatedReadingsUseTheMostRecentWhateverTheOrder()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         repeatedReadingsUseTheMostRecentWhateverTheOrder() <--
+    //
+    // ----------------------------------------------------------------
     @Test public void repeatedReadingsUseTheMostRecentWhateverTheOrder() {
         List<Reading> rows = Arrays.asList(
             reading("campaign", "ppb", A[0], A[1], 10, stamp(0), false),
@@ -278,10 +321,12 @@ public final class PublicInterpolationTest {
         assertEquals(99, PublicReadings.interpolate(lat, lon, reversed, 30), TOLERANCE);
     }
 
-    /**
-     * Diseño lógico: pointQueryExplainsValueOrLackOfData()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         pointQueryExplainsValueOrLackOfData() <--
+    //
+    // ----------------------------------------------------------------
     @Test public void pointQueryExplainsValueOrLackOfData() {
         List<Reading> support = PublicReadings.support(dense(true));
         String[] text = PublicReadings.describe(PublicReadings.estimate(38.9967, -0.1658, support, 30), 30, "ppb", 60, 100, true);
@@ -300,48 +345,68 @@ public final class PublicInterpolationTest {
 
     // ---- Rejilla de pintado (zonas redondas): mismos casos y recuentos que aeriq-domain.test.js ----
 
-    /**
-     * Diseño lógico: gridLats() --> R
-     * Descripción: Procesa grid lats y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         gridLats() --x
+    //     <--
+    // [ R ]
+    //
+    // ----------------------------------------------------------------
     private static double[] gridLats() {
         double[] lats = new double[ROWS];
         for (int i = 0; i < ROWS; i++) lats[i] = LAT0 + (i + .5) * LAT_STEP;
         return lats;
     }
 
-    /**
-     * Diseño lógico: gridLons() --> R
-     * Descripción: Procesa grid lons y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         gridLons() --x
+    //     <--
+    // [ R ]
+    //
+    // ----------------------------------------------------------------
     private static double[] gridLons() {
         double[] lons = new double[COLS];
         for (int j = 0; j < COLS; j++) lons[j] = LON0 + (j + .5) * LON_STEP;
         return lons;
     }
 
-    /**
-     * Diseño lógico: raster: Text --> tally() --> Z
-     * Descripción: Procesa tally y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - raster: Raster
+    //     -->
+    //         tally() --x
+    //     <--
+    // [ Z ]
+    //
+    // ----------------------------------------------------------------
     private static int[] tally(PublicReadings.Raster raster) {
         int[] counts = new int[5];
         for (byte state : raster.states) counts[state]++;
         return counts;
     }
 
-    /**
-     * Diseño lógico: rows: [ Text ], radius: Z, lats: R, lons: R, max: Z --> raster() --> Text
-     * Descripción: Procesa raster y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - rows: [ Reading ], radius: Z, lats: [ R ], lons: [ R ], max: Z
+    //     -->
+    //         raster() --x
+    //     <--
+    // Raster
+    //
+    // ----------------------------------------------------------------
     private static PublicReadings.Raster raster(List<Reading> rows, int radius, double[] lats, double[] lons, int max) {
         return PublicReadings.raster(Collections.singletonList(PublicReadings.support(rows)), new int[]{radius}, lats, lons, max);
     }
 
-    /**
-     * Diseño lógico: rasterMatchesThePointEstimateEverywhere()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         rasterMatchesThePointEstimateEverywhere() <--
+    //
+    // ----------------------------------------------------------------
     @Test public void rasterMatchesThePointEstimateEverywhere() {
         double[] lats = gridLats(), lons = gridLons();
         List<Reading> rows = dense(false), support = PublicReadings.support(rows);
@@ -371,10 +436,12 @@ public final class PublicInterpolationTest {
         }
     }
 
-    /**
-     * Diseño lógico: rasterWorksTopDownLimitsRadiusAndReportsClipping()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         rasterWorksTopDownLimitsRadiusAndReportsClipping() <--
+    //
+    // ----------------------------------------------------------------
     @Test public void rasterWorksTopDownLimitsRadiusAndReportsClipping() {
         double[] lats = gridLats(), lons = gridLons(), topDown = new double[ROWS];
         for (int i = 0; i < ROWS; i++) topDown[i] = lats[ROWS - 1 - i];
@@ -394,10 +461,12 @@ public final class PublicInterpolationTest {
         assertTrue(clipped.clipped);
     }
 
-    /**
-     * Diseño lógico: aSingleMeasurementPaintsACircleOfTheRadiusNotASquare()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         aSingleMeasurementPaintsACircleOfTheRadiusNotASquare() <--
+    //
+    // ----------------------------------------------------------------
     @Test public void aSingleMeasurementPaintsACircleOfTheRadiusNotASquare() {
         // Rejilla de ~4 m alrededor de un punto: lo pintado es un disco de 30 m (un cuadrado llegaría a ~42 m).
         int n = 41;
@@ -423,10 +492,15 @@ public final class PublicInterpolationTest {
 
     // ---- T46: el color junto a cada punto coincide con su medición (mismos casos que aeriq-domain.test.js) ----
 
-    /**
-     * Diseño lógico: grid: Text, lats: R, lons: R, lat: R, lon: R --> levelAt() --> N
-     * Descripción: Procesa level at y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - grid: Raster, lats: [ R ], lons: [ R ], lat: R, lon: R
+    //     -->
+    //         levelAt() --x
+    //     <--
+    // Z
+    //
+    // ----------------------------------------------------------------
     private static byte levelAt(PublicReadings.Raster grid, double[] lats, double[] lons, double lat, double lon) {
         int i = 0, j = 0;
         for (int k = 1; k < lats.length; k++) if (Math.abs(lats[k] - lat) < Math.abs(lats[i] - lat)) i = k;
@@ -434,10 +508,15 @@ public final class PublicInterpolationTest {
         return grid.states[i * lons.length + j];
     }
 
-    /**
-     * Diseño lógico: from: R, to: R, step: R --> range() --> R
-     * Descripción: Procesa range y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - from: R, to: R, step: R
+    //     -->
+    //         range() --x
+    //     <--
+    // [ R ]
+    //
+    // ----------------------------------------------------------------
     private static double[] range(double from, double to, double step) {
         int n = (int) Math.floor((to - from) / step) + 1;
         double[] out = new double[n];
@@ -445,18 +524,25 @@ public final class PublicInterpolationTest {
         return out;
     }
 
-    /**
-     * Diseño lógico: value: R --> zoneOf() --> N
-     * Descripción: Procesa zone of y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - value: R
+    //     -->
+    //         zoneOf() --x
+    //     <--
+    // Z
+    //
+    // ----------------------------------------------------------------
     private static byte zoneOf(double value) {
         return value >= 100 ? PublicReadings.ZONE_HIGH : value >= 60 ? PublicReadings.ZONE_MEDIUM : PublicReadings.ZONE_LOW;
     }
 
-    /**
-     * Diseño lógico: redPointIsNotSurroundedByYellow()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         redPointIsNotSurroundedByYellow() <--
+    //
+    // ----------------------------------------------------------------
     @Test public void redPointIsNotSurroundedByYellow() {
         List<Reading> ring = new ArrayList<>();
         ring.add(reading("campaign", "ppb", A[0], A[1], 110, stamp(0), false));
@@ -474,10 +560,12 @@ public final class PublicInterpolationTest {
         for (Reading r : ring) assertEquals(zoneOf(r.value), levelAt(grid, lats, lons, r.latitude, r.longitude));
     }
 
-    /**
-     * Diseño lógico: simulatedProfilesKeepTheColourOfEachPoint()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         simulatedProfilesKeepTheColourOfEachPoint() <--
+    //
+    // ----------------------------------------------------------------
     @Test public void simulatedProfilesKeepTheColourOfEachPoint() {
         int[][] profiles = {
             {24, 22, 21, 20, 20, 22, 26, 30, 34, 38, 41, 44, 47, 49, 51, 52, 50, 46, 41, 36, 32, 29, 27, 25},
@@ -498,10 +586,12 @@ public final class PublicInterpolationTest {
 
     // ---- T47: donde se solapan dos campañas no gana la primera ----
 
-    /**
-     * Diseño lógico: overlappingCampaignsAreInterpolatedTogether()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         overlappingCampaignsAreInterpolatedTogether() <--
+    //
+    // ----------------------------------------------------------------
     @Test public void overlappingCampaignsAreInterpolatedTogether() {
         List<Reading> left = new ArrayList<>(), right = new ArrayList<>();
         for (int k = 0; k < 4; k++) {
@@ -521,6 +611,12 @@ public final class PublicInterpolationTest {
         assertTrue(low && high);
     }
 
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         coverageGroupsReadingsByPlace() <--
+    //
+    // ----------------------------------------------------------------
     /** T53: lugares separados por más de 1 km son zonas distintas; los mismos casos que aeriq-domain.test.js. */
     @Test public void coverageGroupsReadingsByPlace() {
         List<Reading> rows = Arrays.asList(
@@ -542,6 +638,12 @@ public final class PublicInterpolationTest {
             new Reading("6", "c", " ", 38.99, -0.16, 40, "ppb", "d", false, 30, 60, 100)), 1000).get(0).name);
     }
 
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         softenFadesEdgesWithoutDarkening() <--
+    //
+    // ----------------------------------------------------------------
     /** T54: el difuminado suaviza el borde hacia transparente sin cambiar el color ni oscurecerlo. */
     @Test public void softenFadesEdgesWithoutDarkening() {
         int size = 11, green = 0x5c219c72;

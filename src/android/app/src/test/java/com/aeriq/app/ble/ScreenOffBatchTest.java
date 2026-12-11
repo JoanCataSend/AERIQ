@@ -16,16 +16,34 @@ public class ScreenOffBatchTest {
     private static final long NOW_MS = 1_796_000_000_000L;
     private static final long NOW_NS = 20_000_000_000_000L; // reloj desde el arranque del móvil (~5,5 h)
 
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         loteEntregadoMinutosDespuesConservaLaHoraDeRecepcion() <--
+    //
+    // ----------------------------------------------------------------
     @Test public void loteEntregadoMinutosDespuesConservaLaHoraDeRecepcion() {
         long recibido = NOW_NS - 180_000_000_000L; // llegó al chip hace 3 min
         assertEquals(NOW_MS - 180_000, AeriqBleController.receivedAt(recibido, NOW_NS, NOW_MS));
     }
 
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         marcaDeTiempoImposibleUsaLaHoraActual() <--
+    //
+    // ----------------------------------------------------------------
     @Test public void marcaDeTiempoImposibleUsaLaHoraActual() {
         assertEquals(NOW_MS, AeriqBleController.receivedAt(NOW_NS + 5_000_000L, NOW_NS, NOW_MS)); // en el futuro
         assertEquals(NOW_MS, AeriqBleController.receivedAt(NOW_NS - 7_200_000_000_000L, NOW_NS, NOW_MS)); // hace dos horas
     }
 
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         copiasDelMismoAnuncioSeAceptanUnaVez() <--
+    //
+    // ----------------------------------------------------------------
     @Test public void copiasDelMismoAnuncioSeAceptanUnaVez() {
         Map<String, Long> seen = new HashMap<>();
         assertFalse(AeriqBleController.duplicate(seen, "AA/14/7", NOW_MS));
@@ -35,6 +53,12 @@ public class ScreenOffBatchTest {
         assertFalse(AeriqBleController.duplicate(seen, "AA/14/8", NOW_MS + 1_600));
     }
 
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         lecturasAntiguasDeUnLoteNoSeDescartanPorQueHayaLlegadoOtraMasNueva() <--
+    //
+    // ----------------------------------------------------------------
     @Test public void lecturasAntiguasDeUnLoteNoSeDescartanPorQueHayaLlegadoOtraMasNueva() {
         Map<String, Long> seen = new HashMap<>();
         assertFalse(AeriqBleController.duplicate(seen, "AA/14/50", NOW_MS));
@@ -42,6 +66,12 @@ public class ScreenOffBatchTest {
         assertFalse(AeriqBleController.duplicate(seen, "AA/14/49", NOW_MS - 1_600));
     }
 
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         contadorQueDaLaVueltaEsUnaLecturaNueva() <--
+    //
+    // ----------------------------------------------------------------
     @Test public void contadorQueDaLaVueltaEsUnaLecturaNueva() {
         Map<String, Long> seen = new HashMap<>();
         assertFalse(AeriqBleController.duplicate(seen, "AA/14/7", NOW_MS));

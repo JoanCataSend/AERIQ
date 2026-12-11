@@ -1,6 +1,6 @@
 # Fichero: audit-repository.py
 # Autor: Codigo Norte
-# Descripción: Archivo fuente de scripts.
+# Descripción: Auditoría del repositorio: estructura, enlaces de la documentación, secretos, sintaxis JS/PHP y huellas de los recursos originales.
 # Fecha: 2026-09-25
 # Copyright (c) 2026 Codigo Norte
 
@@ -20,26 +20,37 @@ WEB = ROOT / "src" / "web"
 failures = []
 skipped = []
 
-# Diseño lógico: condition: B, message: Text --> check()
-# Descripción: Registra un fallo con su mensaje cuando la condición evaluada es falsa.
-
+# ----------------------------------------------------------------
+#
+# condition: B, message: Text --> check()
+#
+# ----------------------------------------------------------------
 def check(condition, message):
     if not condition:
         failures.append(message)
 
 class References(HTMLParser):
 
-    # Diseño lógico: __init__()
-    # Descripción: Inicializa las listas donde el analizador HTML guarda enlaces y scripts.
-
+    # ----------------------------------------------------------------
+    #
+    # +
+    #         __init__() -->
+    #
+    # ----------------------------------------------------------------
     def __init__(self):
         super().__init__()
         self.refs = []
         self.scripts = []
 
-    # Diseño lógico: tag: Text, attrs: [ (Text, Text) ] --> handle_starttag()
-    # Descripción: Recoge los atributos href y src, y registra las etiquetas script con origen.
-
+    # ----------------------------------------------------------------
+    #
+    # + tag: Text, attrs: [ (Text, Text) ]
+    #     -->
+    #         handle_starttag() -->
+    #
+    # Recoge los atributos href y src, y registra las etiquetas script con origen.
+    #
+    # ----------------------------------------------------------------
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
         for key in ("src", "href"):
@@ -48,9 +59,13 @@ class References(HTMLParser):
         if tag == "script" and attrs.get("src"):
             self.scripts.append(attrs["src"])
 
-# Diseño lógico: source: Text, reference: Text --> check_reference() --> Text
-# Descripción: Comprueba que la referencia local resuelve a un archivo existente.
-
+# ----------------------------------------------------------------
+#
+# source: Text, reference: Text --> check_reference() --> Text
+#
+# Comprueba que la referencia local resuelve a un archivo existente.
+#
+# ----------------------------------------------------------------
 def check_reference(source, reference):
     link = urlsplit(reference)
     if link.scheme or link.netloc or not link.path or link.path.startswith("/"):
@@ -58,9 +73,13 @@ def check_reference(source, reference):
     target = (source.parent / unquote(link.path)).resolve()
     check(target.exists(), f"Referencia inexistente: {source.relative_to(ROOT)} -> {reference}")
 
-# Diseño lógico: binary: Text, paths: [ Text ], flag: Text --> run_syntax()
-# Descripción: Ejecuta el comprobador de sintaxis disponible para el lenguaje de los archivos.
-
+# ----------------------------------------------------------------
+#
+# binary: Text, paths: [ Text ], flag: Text --> run_syntax()
+#
+# Ejecuta el comprobador de sintaxis disponible para el lenguaje de los archivos.
+#
+# ----------------------------------------------------------------
 def run_syntax(binary, paths, flag):
     executable = shutil.which(binary)
     if binary == "php" and not executable and Path("C:/xampp/php/php.exe").is_file():
@@ -75,9 +94,13 @@ def run_syntax(binary, paths, flag):
         )
         check(result.returncode == 0, f"Sintaxis: {path.relative_to(ROOT)}\n{result.stderr or result.stdout}")
 
-# Diseño lógico: main() --> N
-# Descripción: Audita la estructura, las referencias y la sintaxis del repositorio; devuelve un código de salida según el resultado.
-
+# ----------------------------------------------------------------
+#
+# main() --> N
+#
+# Audita la estructura, las referencias y la sintaxis del repositorio; devuelve un código de salida según el resultado.
+#
+# ----------------------------------------------------------------
 def main():
     required = [
         "README.md", "src/README.md", "src/android/README.md",

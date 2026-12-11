@@ -26,18 +26,27 @@ ROOT=Path(__file__).resolve().parents[2]
 FLAGS=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0
 FAKE={'meteo':[],'intent':{},'reply':'Respuesta de prueba.','prompts':[],'auth':[],'url':''}
 
-# Diseño lógico: free_port() --> N
-# Descripción: Devuelve un puerto local libre.
-
+# ----------------------------------------------------------------
+#
+# free_port() --> N
+#
+# Devuelve un puerto local libre.
+#
+# ----------------------------------------------------------------
 def free_port():
     with socket.socket() as s:
         s.bind(('127.0.0.1',0));return s.getsockname()[1]
 
 class FakeOllama(http.server.BaseHTTPRequestHandler):
 
-    # Diseño lógico: do_POST()
-    # Descripción: Responde como Ollama: la intención preparada si piden JSON, o el texto preparado.
-
+    # ----------------------------------------------------------------
+    #
+    # +
+    #         do_POST() <--
+    #
+    # Responde como Ollama: la intención preparada si piden JSON, o el texto preparado.
+    #
+    # ----------------------------------------------------------------
     def do_POST(self):
         body=json.loads(self.rfile.read(int(self.headers['Content-Length'])));FAKE['prompts'].append(json.dumps(body,ensure_ascii=False))
         FAKE['auth'].append(self.headers.get('Authorization',''))
@@ -50,15 +59,25 @@ class FakeOllama(http.server.BaseHTTPRequestHandler):
             raw=json.dumps({'message':{'role':'assistant','content':content}}).encode()
         self.send_response(200);self.send_header('Content-Length',str(len(raw)));self.end_headers();self.wfile.write(raw)
 
-    # Diseño lógico: log_message()
-    # Descripción: Silencia el registro del servidor falso.
-
+    # ----------------------------------------------------------------
+    #
+    # +
+    #         log_message() <--
+    #
+    # Silencia el registro del servidor falso.
+    #
+    # ----------------------------------------------------------------
     def log_message(self,*_):
         pass
 
-    # Diseño lógico: do_GET()
-    # Descripción: Responde como Open-Meteo (/v1/forecast): tiempo ahora y de 3 días; con FAKE['meteo_caido'], un 503.
-
+    # ----------------------------------------------------------------
+    #
+    # +
+    #         do_GET() <--
+    #
+    # Responde como Open-Meteo (/v1/forecast): tiempo ahora y de 3 días; con FAKE['meteo_caido'], un 503.
+    #
+    # ----------------------------------------------------------------
     def do_GET(self):
         FAKE['meteo'].append(self.path)
         if FAKE.get('meteo_caido') or not self.path.startswith('/v1/forecast'):
@@ -69,9 +88,13 @@ class FakeOllama(http.server.BaseHTTPRequestHandler):
                      'precipitation_sum':[0,6.2,0],'uv_index_max':[3.1,1.5,4.0]}}).encode()
         self.send_response(200);self.send_header('Content-Length',str(len(raw)));self.end_headers();self.wfile.write(raw)
 
-# Diseño lógico: main()
-# Descripción: Prepara el entorno temporal, ejecuta las comprobaciones y lo detiene.
-
+# ----------------------------------------------------------------
+#
+# main()
+#
+# Prepara el entorno temporal, ejecuta las comprobaciones y lo detiene.
+#
+# ----------------------------------------------------------------
 def main():
     args=argparse.ArgumentParser(description=__doc__)
     args.add_argument('--php',default='C:/xampp/php/php.exe')
@@ -88,9 +111,13 @@ def main():
     subprocess.run([str(binary/'mysql_install_db.exe'),f'--datadir={folder/"db"}',f'--port={dbport}','--silent'],check=True,capture_output=True,creationflags=FLAGS)
     client=[str(binary/'mysql.exe'),'--no-defaults','--default-character-set=utf8mb4','--host=127.0.0.1',f'--port={dbport}','--user=root','--batch','--skip-column-names']
 
-    # Diseño lógico: text: Text --> sql() --> Text
-    # Descripción: Ejecuta SQL en la base temporal.
-
+    # ----------------------------------------------------------------
+    #
+    # text: Text --> sql() --> Text
+    #
+    # Ejecuta SQL en la base temporal.
+    #
+    # ----------------------------------------------------------------
     def sql(text):
         r=subprocess.run(client,input=text,text=True,encoding='utf-8',capture_output=True,creationflags=FLAGS)
         if r.returncode:raise RuntimeError(r.stderr)
@@ -154,9 +181,13 @@ def main():
             if process:process.terminate();process.wait(20)
         log.close()
 
-# Diseño lógico: folder: Text, web: Text, apache: Text, php: Text, port: N --> apache_conf() --> Text
-# Descripción: Escribe una configuración mínima de Apache, sin tocar la de XAMPP, y devuelve su ruta.
-
+# ----------------------------------------------------------------
+#
+# folder: Text, web: Text, apache: Text, php: Text, port: N --> apache_conf() --> Text
+#
+# Escribe una configuración mínima de Apache, sin tocar la de XAMPP, y devuelve su ruta.
+#
+# ----------------------------------------------------------------
 def apache_conf(folder,web,apache,php,port):
     modules='\n'.join(f'LoadModule {m}_module modules/mod_{m}.so' for m in ['authz_core','dir','mime','headers'])
     conf=folder/'httpd.conf';conf.write_text(f'''ServerRoot "{apache.as_posix()}"
@@ -182,9 +213,13 @@ SetHandler application/x-httpd-php
 </FilesMatch>
 ''',encoding='utf-8');return conf
 
-# Diseño lógico: web: Text, private: [Text] --> sync()
-# Descripción: Copia a la demostración los archivos de src/web que hayan cambiado.
-
+# ----------------------------------------------------------------
+#
+# web: Text, private: [Text] --> sync()
+#
+# Copia a la demostración los archivos de src/web que hayan cambiado.
+#
+# ----------------------------------------------------------------
 def sync(web,private):
     source=ROOT/'src/web'
     for f in source.rglob('*'):
@@ -192,9 +227,13 @@ def sync(web,private):
         if f.is_file() and f.name not in private and (not target.exists() or f.stat().st_mtime>target.stat().st_mtime):
             target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(f,target)
 
-# Diseño lógico: sql: Text, base: Text, web: Text, php: Text --> check()
-# Descripción: Comprueba aislamiento entre organizaciones, visitante, formato de los datos y errores HTTP.
-
+# ----------------------------------------------------------------
+#
+# sql: Text, base: Text, web: Text, php: Text --> check()
+#
+# Comprueba aislamiento entre organizaciones, visitante, formato de los datos y errores HTTP.
+#
+# ----------------------------------------------------------------
 def check(sql,base,web,php):
     hashed=subprocess.check_output([php,'-r','echo password_hash("Prueba-2026!", PASSWORD_DEFAULT);'],text=True).strip()
     sql(f"""USE aeriq; DELETE FROM usuarios; DELETE FROM organizaciones;
@@ -208,27 +247,39 @@ def check(sql,base,web,php):
     INSERT INTO dispositivos(id,organizacion_id,nombre) VALUES(1,101,'D1'),(2,101,'D2'),(3,102,'D3'),(4,101,'D4');
     INSERT INTO asignaciones(id,organizacion_id,dispositivo_id,trabajador_id,campana_id) VALUES(1,101,1,14,1),(2,101,2,14,2),(3,102,3,12,3),(4,101,4,14,4);""")
 
-    # Diseño lógico: assignment: N, value: R, lat?: R, simulated: B, hours: N, valid: N --> reading()
-    # Descripción: Inserta una medición de ozono.
-
+    # ----------------------------------------------------------------
+    #
+    # assignment: N, value: R, lat?: R, simulated: B, hours: N, valid: N --> reading()
+    #
+    # Inserta una medición de ozono.
+    #
+    # ----------------------------------------------------------------
     def reading(assignment,value,lat=None,simulated=0,hours=1,valid=1):
         gps=f'{lat},-0.1,5' if lat else 'NULL,NULL,NULL'
         sql(f"USE aeriq; INSERT INTO mediciones(evento,asignacion_id,magnitud_id,valor,capturada_en,latitud,longitud,precision_m,simulado,valida) VALUES('{uuid.uuid4()}',{assignment},14,{value},DATE_SUB(UTC_TIMESTAMP(3),INTERVAL {hours} HOUR),{gps},{simulated},{valid})")
     reading(1,130,39.0,1);reading(1,20,39.001,1);reading(1,499,39.001,1,1,0)
     reading(2,71,39.5);reading(3,72,39.6);reading(4,73,39.7)
 
-    # Diseño lógico: body: Text, headers: Text, path: Text --> call() --> (N, Text)
-    # Descripción: Envía JSON y devuelve estado y respuesta.
-
+    # ----------------------------------------------------------------
+    #
+    # body: Text, headers: Text, path: Text --> call() --> (N, Text)
+    #
+    # Envía JSON y devuelve estado y respuesta.
+    #
+    # ----------------------------------------------------------------
     def call(body,headers=None,path='assistant.php'):
         data=body if isinstance(body,bytes) else json.dumps(body).encode()
         try:r=urllib.request.urlopen(urllib.request.Request(base+path,data=data,headers={'Content-Type':'application/json',**(headers or {})}),timeout=30)
         except urllib.error.HTTPError as e:r=e
         return r.status,json.loads(r.read().decode('utf-8-sig'))
 
-    # Diseño lógico: place: Text, headers?: Text, intent: Text --> ask() --> Text
-    # Descripción: Pregunta por un lugar con la intención indicada y exige un 200.
-
+    # ----------------------------------------------------------------
+    #
+    # place: Text, headers?: Text, intent: Text --> ask() --> Text
+    #
+    # Pregunta por un lugar con la intención indicada y exige un 200.
+    #
+    # ----------------------------------------------------------------
     def ask(place,headers=None,**intent):
         sql('USE aeriq; DELETE FROM limites_acceso');FAKE['prompts'].clear();FAKE['intent']={'lugar':place,**intent}
         status,data=call({'message':'Pregunta'},headers);assert status==200,(status,data)

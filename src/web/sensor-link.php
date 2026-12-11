@@ -2,7 +2,7 @@
 /*
  * Fichero: sensor-link.php
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/web.
+ * Descripción: Endpoint antiguo de autoasignación del sensor: ahora responde que la asignación la hace el admin de campaña.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */

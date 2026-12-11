@@ -25,10 +25,15 @@ public final class AssistantChat {
         public final boolean mine;
         public final String text;
 
-        /**
-         * Diseño lógico: mine: B, text: Text --> Message() --> Message
-         * Descripción: Un mensaje de la persona (mine) o del asistente.
-         */
+        // ----------------------------------------------------------------
+        //
+        // + mine: B, text: Text
+        //     -->
+        //         Message() -->
+        //
+        // Un mensaje de la persona (mine) o del asistente.
+        //
+        // ----------------------------------------------------------------
         Message(boolean mine, String text) { this.mine = mine; this.text = text; }
     }
 
@@ -42,26 +47,39 @@ public final class AssistantChat {
     // Cambia al vaciar la conversación: una respuesta que llega tarde se descarta.
     private int session;
 
-    /**
-     * Diseño lógico: listener?: Runnable --> listen()
-     * Descripción: Avisa a la pantalla abierta cuando cambia la conversación.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         listen() -->
+    //
+    // Avisa a la pantalla abierta cuando cambia la conversación.
+    //
+    // ----------------------------------------------------------------
     public void listen(Runnable listener) { this.listener = listener; }
 
-    /**
-     * Diseño lógico: account: Z --> claim()
-     * Descripción: Vacía la conversación si era de otra cuenta (0 = sin cuenta).
-     */
+    // ----------------------------------------------------------------
+    //
+    // + account: N
+    //     -->
+    //         claim() -->
+    //
+    // Vacía la conversación si era de otra cuenta (0 = sin cuenta).
+    //
+    // ----------------------------------------------------------------
     public void claim(long account) {
         if (owner == account) return;
         clear();
         owner = account;
     }
 
-    /**
-     * Diseño lógico: clear()
-     * Descripción: Empieza una conversación nueva.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         clear() -->
+    //
+    // Empieza una conversación nueva.
+    //
+    // ----------------------------------------------------------------
     public void clear() {
         session++;
         messages.clear();
@@ -69,10 +87,17 @@ public final class AssistantChat {
         error = null;
     }
 
-    /**
-     * Diseño lógico: text: Text, token?: Text --> ask() --> B
-     * Descripción: Envía una pregunta nueva. Falso si está vacía o ya hay otra en curso.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + text: Text, token: Text
+    //     -->
+    //         ask() -->
+    //     <--
+    // B
+    //
+    // Envía una pregunta nueva. Falso si está vacía o ya hay otra en curso.
+    //
+    // ----------------------------------------------------------------
     public boolean ask(String text, String token) {
         String question = text.trim();
         if (busy || question.isEmpty()) return false;
@@ -81,18 +106,29 @@ public final class AssistantChat {
         return true;
     }
 
-    /**
-     * Diseño lógico: token?: Text --> retry()
-     * Descripción: Reenvía tal cual la última pregunta, que ha fallado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + token: Text
+    //     -->
+    //         retry() <--
+    //
+    // Reenvía tal cual la última pregunta, que ha fallado.
+    //
+    // ----------------------------------------------------------------
     public void retry(String token) {
         if (!busy && error != null) send(token);
     }
 
-    /**
-     * Diseño lógico: token?: Text --> send()
-     * Descripción: Pide respuesta a la última pregunta con los 6 mensajes anteriores como contexto.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: accede a la red, usa otros hilos o temporizadores
+    // - token: Text
+    //     -->
+    //         send() -->
+    //
+    // Pide respuesta a la última pregunta con los 6 mensajes anteriores como contexto.
+    //
+    // ----------------------------------------------------------------
     private void send(String token) {
         busy = true;
         error = null;

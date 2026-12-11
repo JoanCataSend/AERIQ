@@ -9,46 +9,50 @@
 ### Tipos lógicos
 
 ```text
-Acceso = (usuario_id: N, organizacion_id: N?, campana_id: N?, rol: Text, permisos: [Text])
-Procedencia = { real, simulada }
-TipoMagnitud = { ozono, temperatura, todas }
-AmbitoMapa = { publico, organizacion, propio }
-FiltrosPanel = (type: {12, 14, all}, campaign: Text?, devices: Text?, zone: Text?, from: Text?, to: Text?, export: B)
-Lectura = (id: N, evento: Text, asignacion_id: N, magnitud_id: N, valor: R, capturada_en: Text, latitud: R?, longitud: R?, precision_m: R?, simulado: B, valida: B, motivo_descarte: Text?)
-LecturaInforme = (id: N, evento: Text, dispositivo_id: N, campana_id: N, tipo: N, valor: R, unidad: Text, capturada_en: Text, latitud: R?, longitud: R?, simulado: B, dispositivo: Text, campana: Text, zona: Text, umbral_medio: R?, umbral_alto: R?)
-LecturaDescartada = (id: N, tipo: N, valor: R, unidad: Text, valor_minimo: R, valor_maximo: R, salto_maximo: R, capturada_en: Text, simulado: B, motivo_descarte: Text, dispositivo: Text, campana: Text)
-MedicionMapa = (id: N, valor: R, unidad: Text, capturada_en: Text, latitud: R, longitud: R, simulado: B, zona: Text, campaignId: N, radio_m: N, umbral_medio: R?, umbral_alto: R?, dispositivo_id: N?, dispositivo: Text?)
-ResultadoMapa = (measurements: [MedicionMapa], mode: Text, hours: N, truncated: B)
-DatosSolicitud = (interest: Text, orgType: Text, entity: Text, contact: Text, email: Text, phone: Text?, municipality: Text, province: Text, zone: Text, objectives: [Text], needs: Text, duration: Text?, surface: R?, startMonth: Text?, consent: B, website: Text?)
-ConfirmacionSolicitud = (ok: B, id: N, mailed: B, message: Text)
-Servicio = (codigo: Text, nombre: Text, descripcion: Text, mide_superficie: B)
-TipoOrganizacion = (codigo: Text, nombre: Text)
-ObjetivoMedicion = (codigo: Text, nombre: Text)
-CatalogosSolicitud = (services: [Servicio], orgTypes: [TipoOrganizacion], objectives: [ObjetivoMedicion], provinces: [Text], durations: [Text])
-AccionPanel = { resumen, lecturas, solicitudes }
-Trabajador = (id: N, nombre: Text, apellidos: Text, email: Text, telefono: Text, campana_id: N?, rol: Text, rol_nombre: Text, puede_medir: B, activo: B)
-Campana = (id: N, nombre: Text, zona: Text, inicio: Text, fin: Text, activa: B, publicar: B, radio_m: N)
-Dispositivo = (id: N, nombre: Text, modelo: Text, activo: B, simulado: B)
-Zona = (id: N, nombre: Text)
-Rol = (codigo: Text, nombre: Text, descripcion: Text)
-EstadoSolicitud = (codigo: Text, nombre: Text, orden: N)
-Solicitud = (id: N, contacto: Text, email: Text, servicio: Text, estado: Text, recibida_en: Text)
-Umbrales = (umbral_medio: R, umbral_alto: R)
-ResumenPanel = (workers: [Trabajador], campaigns: [Campana], devices: [Dispositivo], zones: [Zona], roles: [Rol], thresholds: Umbrales)
-InformePanel = (readings: [LecturaInforme], discarded: [LecturaDescartada])
-SolicitudesPanel = (requests: [Solicitud], states: [EstadoSolicitud])
+Acceso = { usuario_id: N, organizacion_id: None | N, campana_id: None | N, rol: Text, permisos: [ Text ] }
+Procedencia = { real | simulada }
+TipoMagnitud = { ozono | temperatura | todas }
+AmbitoMapa = { publico | organizacion | propio }
+FiltrosPanel = { type: { 12 | 14 | all }, campaign: None | Text, devices: None | Text, zone: None | Text, from: None | Date, to: None | Date, export: B }
+Lectura = { id: N, evento: Text, asignacion_id: N, magnitud_id: N, valor: R, capturada_en: DateTime, latitud: None | R, longitud: None | R, precision_m: None | R, simulado: B, valida: B, motivo_descarte: None | Text }
+LecturaInforme = { id: N, evento: Text, dispositivo_id: N, campana_id: N, tipo: N, valor: R, unidad: Text, capturada_en: DateTime, latitud: None | R, longitud: None | R, simulado: B, dispositivo: Text, campana: Text, zona: Text, umbral_medio: None | R, umbral_alto: None | R }
+LecturaDescartada = { id: N, tipo: N, valor: R, unidad: Text, valor_minimo: R, valor_maximo: R, salto_maximo: R, capturada_en: DateTime, simulado: B, motivo_descarte: Text, dispositivo: Text, campana: Text }
+MedicionMapa = { id: N, valor: R, unidad: Text, capturada_en: DateTime, latitud: R, longitud: R, simulado: B, zona: Text, campaignId: N, radio_m: N, umbral_medio: None | R, umbral_alto: None | R, dispositivo_id: None | N, dispositivo: None | Text }
+ResultadoMapa = { measurements: [ MedicionMapa ], mode: Text, hours: N, truncated: B }
+DatosSolicitud = { interest: Text, orgType: Text, entity: Text, contact: Text, email: Text, phone: None | Text, municipality: Text, province: Text, zone: Text, objectives: [ Text ], needs: Text, duration: None | Text, surface: None | R, startMonth: None | Text, consent: B, website: None | Text }
+ConfirmacionSolicitud = { ok: B, id: N, mailed: B, message: Text }
+Servicio = { codigo: Text, nombre: Text, descripcion: Text, mide_superficie: B }
+TipoOrganizacion = { codigo: Text, nombre: Text }
+ObjetivoMedicion = { codigo: Text, nombre: Text }
+CatalogosSolicitud = { services: [ Servicio ], orgTypes: [ TipoOrganizacion ], objectives: [ ObjetivoMedicion ], provinces: [ Text ], durations: [ Text ] }
+AccionPanel = { resumen | lecturas | solicitudes }
+Trabajador = { id: N, nombre: Text, apellidos: Text, email: Text, telefono: Text, campana_id: None | N, rol: Text, rol_nombre: Text, puede_medir: B, activo: B }
+Campana = { id: N, nombre: Text, zona: Text, inicio: Date, fin: Date, activa: B, publicar: B, radio_m: N }
+Dispositivo = { id: N, nombre: Text, modelo: Text, activo: B, simulado: B }
+Zona = { id: N, nombre: Text }
+Rol = { codigo: Text, nombre: Text, descripcion: Text }
+EstadoSolicitud = { codigo: Text, nombre: Text, orden: N }
+Solicitud = { id: N, contacto: Text, email: Text, servicio: Text, estado: Text, recibida_en: DateTime }
+Umbrales = { umbral_medio: R, umbral_alto: R }
+ResumenPanel = { workers: [ Trabajador ], campaigns: [ Campana ], devices: [ Dispositivo ], zones: [ Zona ], roles: [ Rol ], thresholds: Umbrales }
+InformePanel = { readings: [ LecturaInforme ], discarded: [ LecturaDescartada ] }
+SolicitudesPanel = { requests: [ Solicitud ], states: [ EstadoSolicitud ] }
 ResultadoPanel = ResumenPanel | InformePanel | SolicitudesPanel
 ```
 
-`ResultadoPanel` es un tipo suma: cada variante devuelve la estructura indicada para la acción elegida. Los códigos de magnitud del contrato (`14`, `12`, `all`) corresponden a ozono, temperatura y todas. Las rutas actuales devuelven estructuras JSON concretas descritas en `doc/api.md`. Los campos opcionales se marcan con `?`. Las fechas son texto ISO-8601/UTC salvo filtros de calendario `YYYY-MM-DD`.
+`ResultadoPanel` es un tipo suma: cada variante devuelve la estructura indicada para la acción elegida. Los códigos de magnitud del contrato (`14`, `12`, `all`) corresponden a ozono, temperatura y todas. Las rutas actuales devuelven estructuras JSON concretas descritas en `doc/api.md`. La notación sigue la guía de notación del curso: agregados `{ campo: Tipo }`, enumeraciones `{ A | B }`, listas `[ T ]`, valores opcionales `None | T` y errores `T | Error{ msg: Text }`. `DateTime` es una fecha y hora ISO-8601 en UTC; `Date` es un filtro de calendario `YYYY-MM-DD`.
 
 ### Operaciones de dominio compartidas con el proxy
 
 ```text
-accion: AccionPanel, filtros: FiltrosPanel --> consultar_panel() --> resultado: ResultadoPanel
-ambito: AmbitoMapa, procedencia: Procedencia, horas: N --> consultar_mapa() --> resultado: ResultadoMapa
-solicitud: DatosSolicitud --> enviar_solicitud() --> confirmacion: ConfirmacionSolicitud
---> consultar_servicios() --> catalogos: CatalogosSolicitud
+# effects: lee la base de datos
+accion: AccionPanel, filtros: FiltrosPanel --> consultar_panel() --> resultado: ResultadoPanel | Error{ msg: Text }
+# effects: lee la base de datos
+ambito: AmbitoMapa, procedencia: Procedencia, horas: N --> consultar_mapa() --> resultado: ResultadoMapa | Error{ msg: Text }
+# effects: escribe en la base de datos, envía correo
+solicitud: DatosSolicitud --> enviar_solicitud() --> confirmacion: ConfirmacionSolicitud | Error{ msg: Text }
+# effects: lee la base de datos
+consultar_servicios() --> catalogos: CatalogosSolicitud
 ```
 
 El contexto `Acceso` se obtiene en servidor desde la sesión/token y se inyecta en las operaciones protegidas; el cliente no lo envía ni lo usa como autoridad. `consultar_panel` vuelve a comprobar rol, organización y campaña en servidor. `consultar_mapa` aplica publicación autorizada y límites de periodo según el ámbito. `enviar_solicitud` valida el catálogo, persiste solicitud, objetivos e historial, y devuelve una confirmación aunque falle el correo posterior. `LecturaInforme.evento`, `tipo`, `dispositivo_id` y `campana_id` corresponden a `mediciones.evento`, `mediciones.magnitud_id`, `asignaciones.dispositivo_id` y `asignaciones.campana_id`, respectivamente; los nombres expuestos los fija la consulta de `aeriq_readings()`.
@@ -75,10 +79,10 @@ La definición exhaustiva de campos y restricciones está en `doc/database_desig
 
 ## General Rules
 
-- **Programming Language:** PHP 8.1+; firmas lógicas independientes del lenguaje conforme a `Software_Engineering_Spec.md`.
+- **Programming Language:** PHP 8.1+; firmas lógicas independientes del lenguaje conforme a la guía de notación (ver `doc/convenciones-codigo.md`).
 - La lógica de negocio no depende de rutas, solicitudes/respuestas HTTP, sesiones PHP ni códigos de estado HTTP.
 - El acceso SQL se parametriza; las operaciones que cambian varias entidades se ejecutan en una transacción.
 - La persistencia se invoca mediante `AeriqRepository.php` y `AuthRepository.php`; ambos usan `AeriqQueryCatalog.php` y `SqlGateway.php`. El correo se envía mediante `MailTransport.php`. Los servicios no ejecutan SQL ni configuran SMTP.
-- **Function/Method Headers:** cada función o método debe tener antes un comentario con su responsabilidad y diseño lógico `entradas → función → salida`; conservar el formato delimitado por líneas `--------------------` cuando se documenten contratos de dominio.
+- **Function/Method Headers:** cada función o método empieza con un comentario en caja con su firma lógica en la notación de la guía (línea `# effects:` si tiene efectos, forma multilínea con `+`/`-` y flecha interna para métodos) y, cuando aporta, una frase de descripción. Los grupos de funciones de un mismo tema se abren con un comentario `BLOQUE · …`. Formato y ejemplos en `doc/convenciones-codigo.md`.
 - **Code Readability:** código claro y autoexplicativo, con comentarios para reglas no obvias.
 - **Automated Testing:** generar pruebas para autorización entre organizaciones, idempotencia, límites, fechas, procedencia de datos y transacciones.

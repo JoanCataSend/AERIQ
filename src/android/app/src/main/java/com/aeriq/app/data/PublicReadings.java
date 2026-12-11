@@ -1,7 +1,7 @@
 /*
  * Fichero: PublicReadings.java
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/android/app/src/main/java/com/aeriq/app/data.
+ * Descripción: Mediciones del mapa público e interpolación IDW local (mismas reglas que aeriq-domain.js).
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -25,10 +25,13 @@ public final class PublicReadings {
                        double medium, double high) → Implementa la operación Reading del módulo.
 
          */
-        /**
-         * Diseño lógico: id: Text, campaign: Text, zone: Text, latitude: R, longitude: R, value: R, unit: Text, date: Text, simulated: B, radius: Z, medium: R, high: R --> Reading() --> Text
-         * Descripción: Describe la operación realizada y su resultado.
-         */
+        // ----------------------------------------------------------------
+        //
+        // + id: Text, campaign: Text, zone: Text, latitude: R, longitude: R, value: R, unit: Text, date: Text, simulated: B, radius: Z, medium: R, high: R
+        //     -->
+        //         Reading() -->
+        //
+        // ----------------------------------------------------------------
         public Reading(String id, String campaign, String zone, double latitude, double longitude,
                        double value, String unit, String date, boolean simulated, int radius,
                        double medium, double high) {
@@ -46,15 +49,24 @@ public final class PublicReadings {
             this.high = high;
         }
 
-        /**
-         * Diseño lógico: position() --> Text
-         * Descripción: Procesa position y devuelve el resultado correspondiente.
-         */
+        // ----------------------------------------------------------------
+        //
+        // +
+        //         position() --x
+        //     <--
+        // GeoPoint
+        //
+        // ----------------------------------------------------------------
         public GeoPoint position() { return new GeoPoint(latitude, longitude); }
-        /**
-         * Diseño lógico: level: R --> color() --> Z
-         * Descripción: Procesa color y devuelve el resultado correspondiente.
-         */
+        // ----------------------------------------------------------------
+        //
+        // + level: R
+        //     -->
+        //         color() <--
+        //     <--
+        // Z
+        //
+        // ----------------------------------------------------------------
         public int color(double level) { return level >= high ? 0xffe35b5d : level >= medium ? 0xffa96308 : 0xff219c72; }
     }
 
@@ -64,30 +76,48 @@ public final class PublicReadings {
         public long fetchedAt = System.currentTimeMillis();
         public boolean fromCache;
 
-      /**
-       * Diseño lógico: rows: [ Text ], truncated: B --> Result() --> Text
-       * Descripción: Procesa result y devuelve el resultado correspondiente.
-       */
+        // ----------------------------------------------------------------
+        //
+        // + rows: [ Reading ], truncated: B
+        //     -->
+        //         Result() -->
+        //
+        // ----------------------------------------------------------------
         Result(List<Reading> rows, boolean truncated) {
             this.rows = rows;
             this.truncated = truncated;
         }
     }
 
-    /**
-     * Diseño lógico: simulated: B --> fetch() --> Text
-     * Descripción: Procesa fetch y devuelve el resultado correspondiente.
-     */
+    // ================================================================
+    // BLOQUE · Carga de mediciones
+    // Este bloque: pide el mapa público al servidor y guarda una copia para usarla sin conexión.
+    // ================================================================
+    // ----------------------------------------------------------------
+    //
+    // + simulated: B
+    //     -->
+    //         fetch() --x
+    //     <--
+    // Result | Exception
+    //
+    // ----------------------------------------------------------------
     public static Result fetch(boolean simulated) throws Exception { return fetch(simulated, 24); }
 
     /**
      * hours: 24 (último día), 168 (última semana) o 0 (histórico, las 10.000 más recientes). Sin este parámetro el
      * servidor devuelve solo las últimas 24 h, y una comparación de 7 o 30 días quedaba vacía.
      */
-    /**
-     * Diseño lógico: simulated: B, hours: Z --> fetch() --> Text
-     * Descripción: Procesa fetch y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: accede a la red
+    // + simulated: B, hours: Z
+    //     -->
+    //         fetch() --x
+    //     <--
+    // Result | Exception | IllegalArgumentException | IllegalStateException
+    //
+    // ----------------------------------------------------------------
     public static Result fetch(boolean simulated, int hours) throws Exception {
         if (hours != 0 && hours != 24 && hours != 168) throw new IllegalArgumentException("Periodo no admitido: " + hours);
         JsonHttp.Response response = JsonHttp.request(ApiRoutes.PUBLIC_MAP + "?action=map&mode="
@@ -105,6 +135,16 @@ public final class PublicReadings {
         return new Result(rows, response.json.optBoolean("truncated"));
     }
 
+    // ----------------------------------------------------------------
+    //
+    // # effects: escribe archivos
+    // + context: Contexto, simulated: B, hours: Z
+    //     -->
+    //         fetchCached() --x
+    //     <--
+    // Result | Exception
+    //
+    // ----------------------------------------------------------------
     public static Result fetchCached(android.content.Context context, boolean simulated, int hours) throws Exception {
         String key = "public-" + simulated + "-" + hours;
         try {
@@ -175,16 +215,22 @@ public final class PublicReadings {
         public final double weight;
         /** true si el punto cae en la zona propia de la posición más cercana y el valor es el medido (T46). */
         public final boolean own;
-    /**
-     * Diseño lógico: value: Text, positions: Z, nearest: R, reason: Text --> Estimate() --> Text
-     * Descripción: Procesa estimate y devuelve el resultado correspondiente.
-     */
+        // ----------------------------------------------------------------
+        //
+        // + value: R, positions: Z, nearest: R, reason: Reason
+        //     -->
+        //         Estimate() -->
+        //
+        // ----------------------------------------------------------------
         Estimate(Double value, int positions, double nearest, Reason reason) { this(value, positions, nearest, reason, 0, false); }
 
-      /**
-       * Diseño lógico: value: Text, positions: Z, nearest: R, reason: Text, weight: R, own: B --> Estimate() --> Text
-       * Descripción: Procesa estimate y devuelve el resultado correspondiente.
-       */
+        // ----------------------------------------------------------------
+        //
+        // + value: R, positions: Z, nearest: R, reason: Reason, weight: R, own: B
+        //     -->
+        //         Estimate() -->
+        //
+        // ----------------------------------------------------------------
         Estimate(Double value, int positions, double nearest, Reason reason, double weight, boolean own) {
             this.value = value;
             this.positions = positions;
@@ -195,18 +241,33 @@ public final class PublicReadings {
         }
     }
 
-    /**
-     * Diseño lógico: reading: Text --> groupKey() --> Text
-     * Descripción: Procesa group key y devuelve el resultado correspondiente.
-     */
+    // ================================================================
+    // BLOQUE · Interpolación IDW local
+    // Este bloque: mismas reglas que aeriq-domain.js: soporte por campaña y unidad, radios propios y
+    // estimación acotada.
+    // ================================================================
+    // ----------------------------------------------------------------
+    //
+    // + reading: Reading
+    //     -->
+    //         groupKey() --x
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     public static String groupKey(Reading reading) {
         return reading.campaign + "|" + reading.unit + "|" + (reading.simulated ? 1 : 0);
     }
 
-    /**
-     * Diseño lógico: lat1: R, lon1: R, lat2: R, lon2: R --> distance() --> R
-     * Descripción: Procesa distance y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + lat1: R, lon1: R, lat2: R, lon2: R
+    //     -->
+    //         distance() --x
+    //     <--
+    // R
+    //
+    // ----------------------------------------------------------------
     public static double distance(double lat1, double lon1, double lat2, double lon2) {
         double rad = Math.PI / 180, dlat = (lat1 - lat2) * rad, dlon = (lon1 - lon2) * rad;
         double h = Math.pow(Math.sin(dlat / 2), 2)
@@ -214,20 +275,30 @@ public final class PublicReadings {
         return 6371000 * 2 * Math.asin(Math.min(1, Math.sqrt(h)));
     }
 
-    /**
-     * Diseño lógico: rows: [ Text ] --> support() --> [ Text ]
-     * Descripción: Procesa support y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + rows: [ Reading ]
+    //     -->
+    //         support() --x
+    //     <--
+    // [ Reading ]
+    //
+    // ----------------------------------------------------------------
     public static List<Reading> support(List<Reading> rows) { return support(rows, MIN_SEPARATION); }
 
     /**
      * Posiciones de soporte: una lectura (la más reciente) por cada posición separada al menos
      * {@code separation} metros de las demás de su grupo.
      */
-    /**
-     * Diseño lógico: rows: [ Text ], separation: R --> support() --> [ Text ]
-     * Descripción: Procesa support y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + rows: [ Reading ], separation: R
+    //     -->
+    //         support() --x
+    //     <--
+    // [ Reading ]
+    //
+    // ----------------------------------------------------------------
     public static List<Reading> support(List<Reading> rows, double separation) {
         List<Reading> sorted = new ArrayList<>(), out = new ArrayList<>();
         for (Reading reading : rows) {
@@ -270,10 +341,15 @@ public final class PublicReadings {
      * Zona propia de cada posición de soporte (T46): la mitad de la distancia a su vecina más cercana del mismo grupo,
      * como mucho {@link #OWN_MAX} metros. Mismo cálculo que ownRadii() de aeriq-domain.js.
      */
-    /**
-     * Diseño lógico: samples: [ Text ] --> ownRadii() --> Map
-     * Descripción: Procesa own radii y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + samples: [ Reading ]
+    //     -->
+    //         ownRadii() --x
+    //     <--
+    // Map[ Reading, R ]
+    //
+    // ----------------------------------------------------------------
     public static Map<Reading, Double> ownRadii(List<Reading> samples) {
         Map<Reading, Double> out = new java.util.IdentityHashMap<>();
         if (samples.isEmpty()) return out;
@@ -299,18 +375,28 @@ public final class PublicReadings {
         return out;
     }
 
-    /**
-     * Diseño lógico: latitude: R, longitude: R, samples: [ Text ], radius: Z --> estimate() --> Text
-     * Descripción: Procesa estimate y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + latitude: R, longitude: R, samples: [ Reading ], radius: Z
+    //     -->
+    //         estimate() --x
+    //     <--
+    // Estimate
+    //
+    // ----------------------------------------------------------------
     public static Estimate estimate(double latitude, double longitude, List<Reading> samples, int radius) {
         return estimate(latitude, longitude, samples, radius, ownRadii(samples));
     }
 
-    /**
-     * Diseño lógico: latitude: R, longitude: R, samples: [ Text ], radius: Z, Map<Reading: Text, own: Text --> estimate() --> Text
-     * Descripción: Procesa estimate y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + latitude: R, longitude: R, samples: [ Reading ], radius: Z, own: Map[ Reading, R ]
+    //     -->
+    //         estimate() --x
+    //     <--
+    // Estimate
+    //
+    // ----------------------------------------------------------------
     static Estimate estimate(double latitude, double longitude, List<Reading> samples, int radius, Map<Reading, Double> own) {
         if (radius < RADIUS_MIN || radius > RADIUS_MAX) return new Estimate(null, 0, Double.POSITIVE_INFINITY, Reason.RADIUS);
         Reading first = null, closest = null;
@@ -337,10 +423,15 @@ public final class PublicReadings {
         return new Estimate(sum / weights, count, nearest, Reason.NONE, weights, false);
     }
 
-    /**
-     * Diseño lógico: latitude: R, longitude: R, rows: [ Text ], radius: Z --> interpolate() --> Text
-     * Descripción: Procesa interpolate y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + latitude: R, longitude: R, rows: [ Reading ], radius: Z
+    //     -->
+    //         interpolate() --x
+    //     <--
+    // R
+    //
+    // ----------------------------------------------------------------
     public static Double interpolate(double latitude, double longitude, List<Reading> rows, int radius) {
         return estimate(latitude, longitude, support(rows), radius).value;
     }
@@ -350,10 +441,13 @@ public final class PublicReadings {
         public final int rows, columns, evaluated;
         public final byte[] states;
         public final boolean clipped;
-    /**
-     * Diseño lógico: rows: Z, columns: Z, states: N, evaluated: Z, clipped: B --> Raster() --> Text
-     * Descripción: Procesa raster y devuelve el resultado correspondiente.
-     */
+        // ----------------------------------------------------------------
+        //
+        // + rows: Z, columns: Z, states: [ N ], evaluated: Z, clipped: B
+        //     -->
+        //         Raster() -->
+        //
+        // ----------------------------------------------------------------
         Raster(int rows, int columns, byte[] states, int evaluated, boolean clipped) {
             this.rows = rows;
             this.columns = columns;
@@ -363,10 +457,15 @@ public final class PublicReadings {
         }
     }
 
-    /**
-     * Diseño lógico: values: R, min: R, max: R --> span() --> Z
-     * Descripción: Procesa span y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + values: [ R ], min: R, max: R
+    //     -->
+    //         span() --x
+    //     <--
+    // [ Z ]
+    //
+    // ----------------------------------------------------------------
     static int[] span(double[] values, double min, double max) {
         int n = values.length;
         boolean ascending = n < 2 || values[0] <= values[n - 1];
@@ -379,14 +478,23 @@ public final class PublicReadings {
         return ascending ? new int[]{a, b} : new int[]{n - 1 - b, n - 1 - a};
     }
 
-    /**
-     * Diseño lógico: values: R, ascending: B, index: Z --> at() --> R
-     * Descripción: Procesa at y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - values: [ R ], ascending: B, index: N
+    //     -->
+    //         at() --x
+    //     <--
+    // R
+    //
+    // ----------------------------------------------------------------
     private static double at(double[] values, boolean ascending, int index) {
         return ascending ? values[index] : values[values.length - 1 - index];
     }
 
+    // ================================================================
+    // BLOQUE · Rejilla, cobertura y suavizado
+    // Este bloque: convierte las estimaciones en celdas para dibujar y suaviza sus bordes.
+    // ================================================================
     /**
      * Rejilla para pintar las zonas sin celdas cuadradas: evalúa {@link #estimate} en cada punto de una rejilla
      * fina (la pantalla, cada pocos píxeles), así el borde de cada zona sigue el radio y sale redondo.
@@ -395,10 +503,15 @@ public final class PublicReadings {
      * puntos cercanos a alguna posición. Si varios grupos alcanzan un punto, sus estimaciones se combinan (T47) y un
      * valor estimado gana a «datos insuficientes».
      */
-    /**
-     * Diseño lógico: groups: [ Text ], radii: Z, lats: R, lons: R, maxEvaluations: Z --> raster() --> Text
-     * Descripción: Procesa raster y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + groups: [ [ Reading ] ], radii: [ Z ], lats: [ R ], lons: [ R ], max_evaluations: Z
+    //     -->
+    //         raster() --x
+    //     <--
+    // Raster
+    //
+    // ----------------------------------------------------------------
     public static Raster raster(List<List<Reading>> groups, int[] radii, double[] lats, double[] lons, int maxEvaluations) {
         int rows = lats.length, columns = lons.length, evaluated = 0, cells = rows * columns;
         byte[] states = new byte[cells];
@@ -474,10 +587,15 @@ public final class PublicReadings {
      * Texto de la consulta de un punto del mapa: título y detalle. Con valor indica que es interpolado;
      * sin él, por qué no se asigna nivel. El mismo criterio que public-map.js.
      */
-    /**
-     * Diseño lógico: estimate: Text, radius: Z, unit: Text, medium: R, high: R, simulated: B --> describe() --> Text
-     * Descripción: Procesa describe y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + estimate: Estimate, radius: Z, unit: Text, medium: R, high: R, simulated: B
+    //     -->
+    //         describe() --x
+    //     <--
+    // [ Text ]
+    //
+    // ----------------------------------------------------------------
     public static String[] describe(Estimate estimate, int radius, String unit, double medium, double high, boolean simulated) {
         String positions = estimate.positions + (estimate.positions == 1 ? " posición" : " posiciones") + " en " + radius + " m";
         if (estimate.value != null) {
@@ -507,6 +625,13 @@ public final class PublicReadings {
         public final int count;
         public final String name;
 
+        // ----------------------------------------------------------------
+        //
+        // + latitude: R, longitude: R, south: R, north: R, west: R, east: R, count: N, name: Text
+        //     -->
+        //         Place() -->
+        //
+        // ----------------------------------------------------------------
         Place(double latitude, double longitude, double south, double north, double west, double east, int count, String name) {
             this.latitude = latitude;
             this.longitude = longitude;
@@ -524,10 +649,17 @@ public final class PublicReadings {
      * separados por más de join metros. Cada lugar lleva su centro (media de las posiciones), sus límites, el
      * número de mediciones y el nombre de zona más repetido. De más a menos mediciones.
      */
-    /**
-     * Diseño lógico: rows: [ Reading ], join: R --> coverage() --> [ Place ]
-     * Descripción: Agrupa las mediciones por cercanía y devuelve un resumen de cada lugar con datos.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + rows: [ Reading ], join: R
+    //     -->
+    //         coverage() --x
+    //     <--
+    // [ Place ]
+    //
+    // Agrupa las mediciones por cercanía y devuelve un resumen de cada lugar con datos.
+    //
+    // ----------------------------------------------------------------
     public static List<Place> coverage(List<Reading> rows, double join) {
         final class Acc {
             double lat, lon, sumLat, sumLon, south, north, west, east;
@@ -580,10 +712,17 @@ public final class PublicReadings {
      * y en vertical (casi una gaussiana) sobre los colores premultiplicados, así el borde se desvanece hacia
      * transparente sin oscurecerse. Fuera de la imagen cuenta como transparente. Devuelve una imagen nueva.
      */
-    /**
-     * Diseño lógico: argb: [ Z ], width: Z, height: Z, radius: Z --> soften() --> [ Z ]
-     * Descripción: Difumina una imagen ARGB con un radio en píxeles y devuelve el resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + argb: [ Z ], width: Z, height: Z, radius: Z
+    //     -->
+    //         soften() --x
+    //     <--
+    // [ Z ]
+    //
+    // Difumina una imagen ARGB con un radio en píxeles y devuelve el resultado.
+    //
+    // ----------------------------------------------------------------
     public static int[] soften(int[] argb, int width, int height, int radius) {
         int n = width * height;
         if (radius <= 0 || width <= 0 || height <= 0 || argb.length < n) return argb.clone();
@@ -613,6 +752,13 @@ public final class PublicReadings {
         return out;
     }
 
+    // ----------------------------------------------------------------
+    //
+    // - data: [ R ], start: Z, stride: Z, length: Z, radius: Z, line: [ R ]
+    //     -->
+    //         boxBlur() --x
+    //
+    // ----------------------------------------------------------------
     /** Media móvil de 2·radius+1 valores sobre una fila o columna (start, stride, length) de data. */
     private static void boxBlur(float[] data, int start, int stride, int length, int radius, float[] line) {
         for (int i = 0; i < length; i++) line[i] = data[start + i * stride];
@@ -626,9 +772,14 @@ public final class PublicReadings {
         }
     }
 
-    /**
-     * Diseño lógico: value: R --> isFinite() --> B
-     * Descripción: Procesa is finite y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - value: R
+    //     -->
+    //         isFinite() --x
+    //     <--
+    // B
+    //
+    // ----------------------------------------------------------------
     private static boolean isFinite(double value) { return !Double.isNaN(value) && !Double.isInfinite(value); }
 }

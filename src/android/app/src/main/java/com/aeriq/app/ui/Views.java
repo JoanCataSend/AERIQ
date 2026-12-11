@@ -1,7 +1,7 @@
 /*
  * Fichero: Views.java
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/android/app/src/main/java/com/aeriq/app/ui.
+ * Descripción: Utilidades para construir vistas (textos, botones, tarjetas, medidas en dp).
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -25,10 +25,13 @@ public final class Views {
     private final Context context;
     private final Typeface regular, medium, bold;
 
-    /**
-     * Diseño lógico: context: Text --> Views() --> Text
-     * Descripción: Procesa views y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + context: Contexto
+    //     -->
+    //         Views() -->
+    //
+    // ----------------------------------------------------------------
     public Views(Context context) {
         this.context = context;
         regular = androidx.core.content.res.ResourcesCompat.getFont(context, com.aeriq.app.R.font.hanken_regular);
@@ -36,8 +39,24 @@ public final class Views {
         bold = androidx.core.content.res.ResourcesCompat.getFont(context, com.aeriq.app.R.font.hanken_bold);
     }
 
+    // ----------------------------------------------------------------
+    //
+    // + strong: B
+    //     -->
+    //         font() <--
+    //     <--
+    // Typeface
+    //
+    // ----------------------------------------------------------------
     public Typeface font(boolean strong) { return strong ? bold : regular; }
 
+    // ----------------------------------------------------------------
+    //
+    // + view: Vista
+    //     -->
+    //         heading() <--
+    //
+    // ----------------------------------------------------------------
     public void heading(TextView view) {
         view.setTypeface(bold);
         androidx.core.view.ViewCompat.setAccessibilityHeading(view, true);
@@ -45,6 +64,14 @@ public final class Views {
         view.setLineSpacing(0, 1f);
     }
 
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // + view: Vista, radius: Z
+    //     -->
+    //         surface() -->
+    //
+    // ----------------------------------------------------------------
     public void surface(View view, int radius) {
         view.setBackground(shape(WHITE, radius, LINE));
         view.setElevation(dp(1));
@@ -53,16 +80,26 @@ public final class Views {
             view.setOutlineSpotShadowColor(0xff174a38);
         }
     }
-    /**
-     * Diseño lógico: value: R --> dp() --> Z
-     * Descripción: Procesa dp y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + value: R
+    //     -->
+    //         dp() <--
+    //     <--
+    // Z
+    //
+    // ----------------------------------------------------------------
     public int dp(float value) { return Math.round(value * context.getResources().getDisplayMetrics().density); }
 
-    /**
-     * Diseño lógico: color: Z, radius: Z, border: Z --> shape() --> Text
-     * Descripción: Procesa shape y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + color: Z, radius: Z, border: Z
+    //     -->
+    //         shape() <--
+    //     <--
+    // GradientDrawable
+    //
+    // ----------------------------------------------------------------
     public GradientDrawable shape(int color, int radius, int border) {
         GradientDrawable background = new GradientDrawable();
         background.setColor(color);
@@ -71,48 +108,70 @@ public final class Views {
         return background;
     }
 
-    /**
-     * Diseño lógico: column() --> Text
-     * Descripción: Procesa column y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         column() <--
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     public LinearLayout column() {
         LinearLayout column = new LinearLayout(context);
         column.setOrientation(LinearLayout.VERTICAL);
         return column;
     }
 
-    /**
-     * Diseño lógico: row() --> Text
-     * Descripción: Procesa row y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         row() <--
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     public LinearLayout row() {
         LinearLayout row = new LinearLayout(context);
         row.setGravity(Gravity.CENTER_VERTICAL);
         return row;
     }
 
-    /**
-     * Diseño lógico: parent: Text, view: Text --> add()
-     * Descripción: Procesa add y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // + parent: Vista, view: Vista
+    //     -->
+    //         add() -->
+    //
+    // ----------------------------------------------------------------
     public void add(LinearLayout parent, View view) {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
         params.bottomMargin = dp(16);
         parent.addView(view, params);
     }
 
-    /**
-     * Diseño lógico: parent: Text, view: Text --> weighted()
-     * Descripción: Procesa weighted y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // + parent: Vista, view: Vista
+    //     -->
+    //         weighted() --x
+    //
+    // ----------------------------------------------------------------
     public void weighted(LinearLayout parent, View view) {
         parent.addView(view, new LinearLayout.LayoutParams(0, -2, 1));
     }
 
-    /**
-     * Diseño lógico: value: Text, size: Z, bold: B, color: Z --> text() --> Text
-     * Descripción: Procesa text y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // + value: Text, size: N, bold: B, color: Z
+    //     -->
+    //         text() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     public TextView text(String value, int size, boolean bold, int color) {
         TextView text = new TextView(context);
         text.setText(value);
@@ -123,26 +182,39 @@ public final class Views {
         return text;
     }
 
-    /**
-     * Diseño lógico: parent: Text, value: Text, size: Z, bold: B, color: Z --> label() --> Text
-     * Descripción: Procesa label y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + parent: Vista, value: Text, size: N, bold: B, color: Z
+    //     -->
+    //         label() <--
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     public TextView label(LinearLayout parent, String value, int size, boolean bold, int color) {
         TextView text = text(value, size, bold, color);
         add(parent, text);
         return text;
     }
 
-    /**
-     * Diseño lógico: parent: Text, value: Text --> note()
-     * Descripción: Procesa note y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // + parent: Vista, value: Text
+    //     -->
+    //         note() <--
+    //
+    // ----------------------------------------------------------------
     public void note(LinearLayout parent, String value) { label(parent, value, 13, false, MUTED); }
 
-    /**
-     * Diseño lógico: parent: Text --> card() --> Text
-     * Descripción: Procesa card y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + parent: Vista
+    //     -->
+    //         card() <--
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     public LinearLayout card(LinearLayout parent) {
         LinearLayout card = column();
         surface(card, 30);
@@ -151,10 +223,16 @@ public final class Views {
         return card;
     }
 
-    /**
-     * Diseño lógico: parent: Text, bg: Z --> banner() --> Text
-     * Descripción: Procesa banner y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // + parent: Vista, bg: Z
+    //     -->
+    //         banner() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     public LinearLayout banner(LinearLayout parent, int bg) {
         LinearLayout card = column();
         card.setBackground(shape(bg, 26, 0));
@@ -163,18 +241,29 @@ public final class Views {
         return card;
     }
 
-    /**
-     * Diseño lógico: label: Text, background: Z, foreground: Z, click: Text --> action() --> Text
-     * Descripción: Procesa action y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + label: Text, background: Z, foreground: Z
+    //     -->
+    //         action() <--
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     public Button action(String label, int background, int foreground, Runnable click) {
         return action(label, background, foreground, 28, click);
     }
 
-    /**
-     * Diseño lógico: label: Text, background: Z, foreground: Z, radius: Z, click: Text --> action() --> Text
-     * Descripción: Procesa action y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // + label: Text, background: Z, foreground: Z, radius: Z
+    //     -->
+    //         action() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     public Button action(String label, int background, int foreground, int radius, Runnable click) {
         Button button = new Button(context);
         button.setText(label);
@@ -196,29 +285,44 @@ public final class Views {
         return button;
     }
 
-    /**
-     * Diseño lógico: button: Text, background: Z --> pill()
-     * Descripción: Procesa pill y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // + button: Vista, background: Z
+    //     -->
+    //         pill() -->
+    //
+    // ----------------------------------------------------------------
     public void pill(Button button, int background) {
         button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x220e6b5e),
             shape(background, 26, 0), null));
     }
 
-    /**
-     * Diseño lógico: parent: Text, label: Text, click: Text --> button() --> Text
-     * Descripción: Procesa button y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + parent: Vista, label: Text
+    //     -->
+    //         button() <--
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     public Button button(LinearLayout parent, String label, Runnable click) {
         Button button = action(label, GREEN, WHITE, click);
         add(parent, button);
         return button;
     }
 
-    /**
-     * Diseño lógico: parent: Text, label: Text, iconRes: Z, background: Z, foreground: Z, click: Text --> buttonWithIcon() --> Text
-     * Descripción: Procesa button with icon y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // + parent: Vista, label: Text, icon_res: Z, background: Z, foreground: Z
+    //     -->
+    //         buttonWithIcon() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     public Button buttonWithIcon(LinearLayout parent, String label, int iconRes, int background, int foreground, Runnable click) {
         Button button = new Button(context);
         button.setText(label);
@@ -248,26 +352,42 @@ public final class Views {
         return button;
     }
 
-    /**
-     * Diseño lógico: label: Text, iconRes: Z, click: Text --> socialButton() --> Text
-     * Descripción: Procesa social button y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + label: Text, icon_res: Z
+    //     -->
+    //         socialButton() <--
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     public LinearLayout socialButton(String label, int iconRes, Runnable click) {
         return socialButton(label, iconRes, WHITE, INK, 28, click);
     }
 
-    /**
-     * Diseño lógico: label: Text, iconRes: Z, background: Z, foreground: Z, click: Text --> socialButton() --> Text
-     * Descripción: Procesa social button y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + label: Text, icon_res: Z, background: Z, foreground: Z
+    //     -->
+    //         socialButton() <--
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     public LinearLayout socialButton(String label, int iconRes, int background, int foreground, Runnable click) {
         return socialButton(label, iconRes, background, foreground, 28, click);
     }
 
-    /**
-     * Diseño lógico: label: Text, iconRes: Z, background: Z, foreground: Z, radius: Z, click: Text --> socialButton() --> Text
-     * Descripción: Procesa social button y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // + label: Text, icon_res: Z, background: Z, foreground: Z, radius: Z
+    //     -->
+    //         socialButton() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     public LinearLayout socialButton(String label, int iconRes, int background, int foreground, int radius, Runnable click) {
         LinearLayout button = row();
         button.setGravity(Gravity.CENTER);
@@ -290,10 +410,14 @@ public final class Views {
         return button;
     }
 
-    /**
-     * Diseño lógico: parent: Text, text: Text --> dividerWithText()
-     * Descripción: Procesa divider with text y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // + parent: Vista, text: Text
+    //     -->
+    //         dividerWithText() -->
+    //
+    // ----------------------------------------------------------------
     public void dividerWithText(LinearLayout parent, String text) {
         LinearLayout row = row();
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -318,18 +442,25 @@ public final class Views {
         parent.addView(row);
     }
 
-    /**
-     * Diseño lógico: parent: Text, label: Text, click: Text --> outline()
-     * Descripción: Procesa outline y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // + parent: Vista, label: Text
+    //     -->
+    //         outline() <--
+    //
+    // ----------------------------------------------------------------
     public void outline(LinearLayout parent, String label, Runnable click) {
         add(parent, action(label, WHITE, INK, click));
     }
 
-    /**
-     * Diseño lógico: parent: Text, label: Text, click: Text --> link()
-     * Descripción: Procesa link y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // + parent: Vista, label: Text
+    //     -->
+    //         link() -->
+    //
+    // ----------------------------------------------------------------
     public void link(LinearLayout parent, String label, Runnable click) {
         TextView link = text(label, 13, true, GREEN);
         link.setPadding(0, dp(8), 0, dp(8));
@@ -340,10 +471,16 @@ public final class Views {
         add(parent, link);
     }
 
-    /**
-     * Diseño lógico: parent: Text, label: Text, value: Text, type: Z --> field() --> Text
-     * Descripción: Procesa field y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // + parent: Vista, label: Text, value: Text, type: Z
+    //     -->
+    //         field() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     public EditText field(LinearLayout parent, String label, String value, int type) {
         TextView caption = text(label, 14, true, INK);
         caption.setPadding(0, 0, 0, dp(10));
@@ -402,10 +539,14 @@ public final class Views {
         return input;
     }
 
-    /**
-     * Diseño lógico: parent: Text, labels: Text, initial: Z, selected: Text --> segments()
-     * Descripción: Procesa segments y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // + parent: Vista, labels: [ Text ], initial: Z, selected: IntConsumer
+    //     -->
+    //         segments() -->
+    //
+    // ----------------------------------------------------------------
     public void segments(LinearLayout parent, String[] labels, int initial,
                          java.util.function.IntConsumer selected) {
         LinearLayout strip = row();
@@ -430,10 +571,14 @@ public final class Views {
         add(parent, strip);
     }
 
-    /**
-     * Diseño lógico: items: [ Text ], active: Z --> selectSegment()
-     * Descripción: Procesa select segment y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - items: [ Vista ], active: Z
+    //     -->
+    //         selectSegment() -->
+    //
+    // ----------------------------------------------------------------
     private void selectSegment(TextView[] items, int active) {
         for (int i = 0; i < items.length; i++) {
             items[i].setSelected(i == active);
@@ -442,10 +587,13 @@ public final class Views {
         }
     }
 
-    /**
-     * Diseño lógico: parent: Text, label: Text, value: Text --> info()
-     * Descripción: Procesa info y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // + parent: Vista, label: Text, value: Text
+    //     -->
+    //         info() <--
+    //
+    // ----------------------------------------------------------------
     public void info(LinearLayout parent, String label, String value) {
         LinearLayout line = row();
         weighted(line, text(label, 13, false, MUTED));
@@ -453,10 +601,14 @@ public final class Views {
         add(parent, line);
     }
 
-    /**
-     * Diseño lógico: parent: Text, icon: Z, title: Text, color: Z, click: Text --> menu()
-     * Descripción: Procesa menu y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // + parent: Vista, icon: Z, title: Text, color: Z
+    //     -->
+    //         menu() -->
+    //
+    // ----------------------------------------------------------------
     public void menu(LinearLayout parent, int icon, String title, int color, Runnable click) {
         LinearLayout item = row();
         item.setMinimumHeight(dp(60));
@@ -477,10 +629,16 @@ public final class Views {
         parent.addView(divider, new LinearLayout.LayoutParams(-1, dp(1)));
     }
 
-    /**
-     * Diseño lógico: checked: B --> toggle() --> Text
-     * Descripción: Procesa toggle y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // + checked: B
+    //     -->
+    //         toggle() -->
+    //     <--
+    // Switch
+    //
+    // ----------------------------------------------------------------
     public Switch toggle(boolean checked) {
         Switch toggle = new Switch(context);
         int[][] states = {{android.R.attr.state_checked}, {}};
@@ -500,10 +658,16 @@ public final class Views {
         return toggle;
     }
 
-    /**
-     * Diseño lógico: resource: Z, radius: Z --> photo() --> Text
-     * Descripción: Procesa photo y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // + resource: Z, radius: Z
+    //     -->
+    //         photo() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     public ImageView photo(int resource, int radius) {
         ImageView image = new ImageView(context);
         image.setImageResource(resource);
@@ -513,10 +677,16 @@ public final class Views {
         return image;
     }
 
-    /**
-     * Diseño lógico: resource: Z, width: Z, height: Z --> image() --> Text
-     * Descripción: Procesa image y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // + resource: Z, width: Z, height: Z
+    //     -->
+    //         image() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     public ImageView image(int resource, int width, int height) {
         ImageView image = new ImageView(context);
         image.setImageResource(resource);

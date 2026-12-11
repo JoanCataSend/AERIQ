@@ -2,14 +2,13 @@
 /*
  * Fichero: SDBaseDatos.example.php
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/web/server.
+ * Descripción: Plantilla de las credenciales de la base de datos (copiar a SDBaseDatos.php).
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
 /*
  * Archivo: SDBaseDatos.example.php
 
- * Copyright: 2026 Joan Catala Sendra (uso académico PBIO - UPV)
 
  * Aportación: ejemplo sin credenciales reales para despliegue reproducible.
  *

@@ -34,10 +34,17 @@ class BateriaEstimada {
   bool montado = false, pendiente = false, usb = false;
   uint32_t ultimoSegundo = 0, ultimoGuardado = 0, gastadoGuardado = 0;
 
-  /**
-   * Diseño lógico: x: Guardado --> control() --> N
-   * Descripción: Suma de control FNV-1a de todo lo guardado salvo el propio campo de control.
-   */
+  // ----------------------------------------------------------------
+  //
+  // + x: Guardado
+  //     -->
+  //         control() --x
+  //     <--
+  // N
+  //
+  // Suma de control FNV-1a de todo lo guardado salvo el propio campo de control.
+  //
+  // ----------------------------------------------------------------
   static uint32_t control(const Guardado &x) {
     const uint8_t *p = reinterpret_cast<const uint8_t*>(&x);
     uint32_t h = 2166136261u;
@@ -45,10 +52,17 @@ class BateriaEstimada {
     return h;
   }
 
-  /**
-   * Diseño lógico: i: N --> leer() --> (exito: B, x: Guardado)
-   * Descripción: Lee uno de los dos archivos y comprueba la marca y el control.
-   */
+  // ----------------------------------------------------------------
+  //
+  // + i: N
+  //     -->
+  //         leer() -->
+  //     <--
+  // (exito: B, x: Guardado)
+  //
+  // Lee uno de los dos archivos y comprueba la marca y el control.
+  //
+  // ----------------------------------------------------------------
   bool leer(uint8_t i, Guardado &x) {
     Adafruit_LittleFS_Namespace::File f(InternalFS);
     if (!f.open(ruta(i), Adafruit_LittleFS_Namespace::FILE_O_READ)) return false;
@@ -57,10 +71,16 @@ class BateriaEstimada {
     return ok && x.magia == MAGIA && x.control == control(x) && x.gastado <= AUTONOMIA_S;
   }
 
-  /**
-   * Diseño lógico: escribir() --> B
-   * Descripción: Guarda el contador en el archivo que no tiene la copia mas reciente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // +
+  //         escribir() -->
+  //     <--
+  // B
+  //
+  // Guarda el contador en el archivo que no tiene la copia mas reciente.
+  //
+  // ----------------------------------------------------------------
   bool escribir() {
     g.magia = MAGIA; ++g.secuencia; g.control = control(g);
     const uint8_t i = g.secuencia & 1;
@@ -73,10 +93,16 @@ class BateriaEstimada {
     return ok;
   }
 
-  /**
-   * Diseño lógico: hayUsb() --> B
-   * Descripción: Indica si hay tension en VBUS (USB conectado, la bateria se esta cargando).
-   */
+  // ----------------------------------------------------------------
+  //
+  // +
+  //         hayUsb() --x
+  //     <--
+  // B
+  //
+  // Indica si hay tension en VBUS (USB conectado, la bateria se esta cargando).
+  //
+  // ----------------------------------------------------------------
   static bool hayUsb() {
     uint8_t sd = 0; uint32_t reg = 0;
     sd_softdevice_is_enabled(&sd);
@@ -85,10 +111,15 @@ class BateriaEstimada {
   }
 
  public:
-  /**
-   * Diseño lógico: ahora: N --> begin()
-   * Descripción: Monta la flash y recupera el contador mas reciente; sin archivo, bateria llena.
-   */
+  // ----------------------------------------------------------------
+  //
+  // + ahora: N
+  //     -->
+  //         begin() -->
+  //
+  // Monta la flash y recupera el contador mas reciente; sin archivo, bateria llena.
+  //
+  // ----------------------------------------------------------------
   void begin(uint32_t ahora) {
     ultimoSegundo = ultimoGuardado = ahora;
     usb = hayUsb();
@@ -104,10 +135,15 @@ class BateriaEstimada {
   }
 
   // puedeEscribir: false mientras el ADC mide, para no retrasar la adquisicion con la flash.
-  /**
-   * Diseño lógico: ahora: N, puedeEscribir: B --> actualizar()
-   * Descripción: Suma o resta los segundos transcurridos y guarda el contador cuando toca.
-   */
+  // ----------------------------------------------------------------
+  //
+  // + ahora: N, puedeEscribir: B
+  //     -->
+  //         actualizar() -->
+  //
+  // Suma o resta los segundos transcurridos y guarda el contador cuando toca.
+  //
+  // ----------------------------------------------------------------
   void actualizar(uint32_t ahora, bool puedeEscribir) {
     const uint32_t segundos = (ahora - ultimoSegundo) / 1000UL;
     if (segundos) {
@@ -123,34 +159,64 @@ class BateriaEstimada {
     if (pendiente && puedeEscribir && montado) pendiente = !escribir();
   }
 
-  /**
-   * Diseño lógico: llena() --> B
-   * Descripción: Marca la bateria como llena (100 %) y lo guarda. Devuelve si se pudo guardar.
-   */
+  // ----------------------------------------------------------------
+  //
+  // +
+  //         llena() -->
+  //     <--
+  // B
+  //
+  // Marca la bateria como llena (100 %) y lo guarda. Devuelve si se pudo guardar.
+  //
+  // ----------------------------------------------------------------
   bool llena() {
     g.gastado = 0;
     return montado && escribir();
   }
 
-  /**
-   * Diseño lógico: porcentaje() --> N
-   * Descripción: Porcentaje restante estimado (0..100).
-   */
+  // ----------------------------------------------------------------
+  //
+  // +
+  //         porcentaje() <--
+  //     <--
+  // N
+  //
+  // Porcentaje restante estimado (0..100).
+  //
+  // ----------------------------------------------------------------
   uint8_t porcentaje() const { return porcentajeEstimado(g.gastado); }
-  /**
-   * Diseño lógico: restanteS() --> N
-   * Descripción: Segundos de autonomia que quedan segun la estimacion.
-   */
+  // ----------------------------------------------------------------
+  //
+  // +
+  //         restanteS() <--
+  //     <--
+  // N
+  //
+  // Segundos de autonomia que quedan segun la estimacion.
+  //
+  // ----------------------------------------------------------------
   uint32_t restanteS() const { return AUTONOMIA_S - g.gastado; }
-  /**
-   * Diseño lógico: cargando() --> B
-   * Descripción: Indica si el USB esta conectado (la estimacion esta subiendo).
-   */
+  // ----------------------------------------------------------------
+  //
+  // +
+  //         cargando() <--
+  //     <--
+  // B
+  //
+  // Indica si el USB esta conectado (la estimacion esta subiendo).
+  //
+  // ----------------------------------------------------------------
   bool cargando() const { return usb; }
-  /**
-   * Diseño lógico: guardada() --> B
-   * Descripción: Indica si la flash esta disponible para conservar el contador.
-   */
+  // ----------------------------------------------------------------
+  //
+  // +
+  //         guardada() <--
+  //     <--
+  // B
+  //
+  // Indica si la flash esta disponible para conservar el contador.
+  //
+  // ----------------------------------------------------------------
   bool guardada() const { return montado; }
 };
 }

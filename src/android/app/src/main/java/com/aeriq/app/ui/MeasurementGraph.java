@@ -2,7 +2,7 @@ package com.aeriq.app.ui;
 /*
  * Fichero: MeasurementGraph.java
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/android/app/src/main/java/com/aeriq/app/ui.
+ * Descripción: Gráfica de las lecturas del día dibujada a mano en un View.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -17,18 +17,24 @@ public final class MeasurementGraph extends View {
     private final Path path = new Path();
     private final boolean bars;
 
-    /**
-     * Diseño lógico: context: Text, values: [ Text ] --> MeasurementGraph() --> Text
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + context: Contexto, values: [ R ]
+    //     -->
+    //         MeasurementGraph() -->
+    //
+    // ----------------------------------------------------------------
     public MeasurementGraph(Context context, List<Double> values) {
         this(context, values, false);
     }
 
-    /**
-     * Diseño lógico: context: Text, values: [ Text ], bars: B --> MeasurementGraph() --> Text
-     * Descripción: Procesa measurement graph y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + context: Contexto, values: [ R ], bars: B
+    //     -->
+    //         MeasurementGraph() -->
+    //
+    // ----------------------------------------------------------------
     public MeasurementGraph(Context context, List<Double> values, boolean bars) {
         super(context);
         this.values = new ArrayList<>(values);
@@ -36,10 +42,13 @@ public final class MeasurementGraph extends View {
         setContentDescription("Gráfica de " + values.size() + " mediciones");
     }
 
-    /**
-     * Diseño lógico: (Canvas canvas) --> onDraw()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + canvas: Lienzo
+    //     -->
+    //         onDraw() -->
+    //
+    // ----------------------------------------------------------------
     @Override protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
         float width = getWidth(), height = getHeight();

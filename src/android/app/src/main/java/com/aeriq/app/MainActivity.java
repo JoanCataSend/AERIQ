@@ -2,7 +2,7 @@ package com.aeriq.app;
 /*
  * Fichero: MainActivity.java
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/android/app/src/main/java/com/aeriq/app.
+ * Descripción: Actividad principal: navegación entre pestañas, permisos, sesión y coordinación de la medición.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -29,10 +29,6 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         LOGIN, FORGOT, RESET, MAP, LEARN, SENSOR, LINK, HISTORY,
         CONFIG, COMPARE, SERVICES, ACCOUNT, EDIT_PROFILE, CHANGE_PASSWORD, PANEL, ASSIGN, NOTICES, NOTICE, NOTICE_NEW, PRIVACY, ASSISTANT
     }
-    /**
-     * Diseño lógico: run()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
     private static final EnumSet<Screen> SENSOR_SCREENS = EnumSet.of(Screen.SENSOR, Screen.LINK, Screen.HISTORY, Screen.CONFIG);
     private static final EnumSet<Screen> NOTICE_SCREENS = EnumSet.of(Screen.NOTICES, Screen.NOTICE, Screen.NOTICE_NEW);
     private static final EnumSet<Screen> PUBLIC = EnumSet.of(
@@ -72,6 +68,13 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
     private String exportTitle = "", exportOrganization = "", exportCoverage = "";
     private Runnable updateLive;
     private final Runnable tick = new Runnable() {
+        // ----------------------------------------------------------------
+        //
+        // # effects: usa otros hilos o temporizadores
+        // +
+        //         run() -->
+        //
+        // ----------------------------------------------------------------
         @Override public void run() {
             // Con la app en segundo plano (midiendo) solo se reintentan los envíos: la pantalla no se toca.
             if (started && screenState.map.containsKey("auth_result_screen")) {
@@ -92,10 +95,18 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         }
     };
 
-    /**
-     * Diseño lógico: (Bundle state) --> onCreate()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ================================================================
+    // BLOQUE · Ciclo de vida y navegación
+    // Este bloque: arranque, guardado del estado y cambio entre pestañas.
+    // ================================================================
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // + state: Datos
+    //     -->
+    //         onCreate() -->
+    //
+    // ----------------------------------------------------------------
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         if (Build.VERSION.SDK_INT >= 33) {
@@ -208,10 +219,13 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         });
     }
 
-    /**
-     * Diseño lógico: (Bundle state) --> onSaveInstanceState()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + state: Datos
+    //     -->
+    //         onSaveInstanceState() <--
+    //
+    // ----------------------------------------------------------------
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         state.putString("screen", current.name());
@@ -220,10 +234,14 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         screenState.save(state);
     }
 
-    /**
-     * Diseño lógico: destination: Text --> go()
-     * Descripción: Procesa go y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa el Bluetooth, modifica la interfaz
+    // + destination: Screen
+    //     -->
+    //         go() -->
+    //
+    // ----------------------------------------------------------------
     public void go(Screen destination) {
         if (!discardApproved && destination != current && current == Screen.EDIT_PROFILE && screenState.dirty(draftKey())) {
             final Screen target = destination;
@@ -264,10 +282,17 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         }
     }
 
-    /**
-     * Diseño lógico: render()
-     * Descripción: Construye o actualiza la interfaz con los datos actuales..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // -
+    //         render() -->
+    //     <--
+    // 0 | IllegalStateException
+    //
+    // Construye o actualiza la interfaz con los datos actuales.
+    //
+    // ----------------------------------------------------------------
     private void render() {
         if (restoring || isDestroyed()) return;
         if (mapScreen != null) {
@@ -377,9 +402,35 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         bindScreenState();
     }
 
+    // ================================================================
+    // BLOQUE · Estado de pantalla y márgenes
+    // Este bloque: borradores de formularios, pantallas ocupadas y márgenes con la barra de navegación.
+    // ================================================================
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         screenState() <--
+    //     <--
+    // ScreenState
+    //
+    // ----------------------------------------------------------------
     public ScreenState screenState() { return screenState; }
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         draftKey() <--
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     private String draftKey() { return (auth.user == null ? 0 : auth.user.id) + ":" + current.name()
         + (current == Screen.NOTICE ? ":" + noticeId : ""); }
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         bindScreenState() -->
+    //
+    // ----------------------------------------------------------------
     private void bindScreenState() {
         renderedKey = draftKey();
         renderedBusy = operationBusy();
@@ -390,6 +441,13 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         String status = screenState.messages.get(renderedKey);
         if (status != null && !status.isEmpty()) ui.note(body, status);
     }
+    // ----------------------------------------------------------------
+    //
+    // + action: Text, next: Screen, result: Result
+    //     -->
+    //         authFeedback() <--
+    //
+    // ----------------------------------------------------------------
     public void authFeedback(String action, Screen next, AeriqAuthManager.Result result) {
         Screen destination = result.success && next != null ? next : current;
         String key = (auth.user == null ? 0 : auth.user.id) + ":" + destination.name();
@@ -398,10 +456,37 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         if (isDestroyed()) { screenState.map.putString("auth_result_screen", destination.name()); return; }
         if (result.success && next != null) go(next);
     }
+    // ----------------------------------------------------------------
+    //
+    // + key: Text, form: Vista
+    //     -->
+    //         bindDraft() <--
+    //
+    // ----------------------------------------------------------------
     public void bindDraft(String key, View form) { screenState.bind((auth.user == null ? 0 : auth.user.id) + ":" + key, form); }
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         clearCurrentDraft() -->
+    //
+    // ----------------------------------------------------------------
     public void clearCurrentDraft() { screenState.clear(renderedKey == null ? draftKey() : renderedKey); }
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         operationBusy() <--
+    //     <--
+    // B
+    //
+    // ----------------------------------------------------------------
     public boolean operationBusy() { return screenState.sending.contains(draftKey()); }
 
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         applyShellPadding() <--
+    //
+    // ----------------------------------------------------------------
     /** Espacio seguro para desplazar el contenido por encima de la barra flotante. */
     private void applyShellPadding() {
         int[] inset = root.getTag() instanceof int[] ? (int[]) root.getTag() : new int[]{0,0,0};
@@ -414,11 +499,26 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         body.setLayoutParams(contentParams);
     }
 
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         navigationClearance() <--
+    //     <--
+    // Z
+    //
+    // ----------------------------------------------------------------
     private int navigationClearance() {
         return rail ? systemBottom + ui.dp(16)
             : systemBottom + Math.max(navigation.getHeight(), ui.dp(66)) + ui.dp(24);
     }
 
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // -
+    //         updateContentInsets() -->
+    //
+    // ----------------------------------------------------------------
     private void updateContentInsets() {
         boolean form = navigation.getVisibility() == View.GONE;
         applyShellPadding();
@@ -441,12 +541,23 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         if (mapScreen != null) mapScreen.setNavigationClearance(navigationClearance());
     }
 
+    // ----------------------------------------------------------------
+    //
+    // + title: Text, back: Screen
+    //     -->
+    //         title() <--
+    //
+    // ----------------------------------------------------------------
     public void title(String title, Screen back) { title(title, back, 0, null); }
 
-    /**
-     * Diseño lógico: title: Text, back: Text, rightIcon: Z, rightAction: Text --> title()
-     * Descripción: Procesa title y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // + title: Text, back: Screen, right_icon: Z
+    //     -->
+    //         title() -->
+    //
+    // ----------------------------------------------------------------
     public void title(String title, Screen back, int rightIcon, Runnable rightAction) {
         titleStart(title, back);
         if (rightIcon != 0) {
@@ -461,6 +572,14 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         }
     }
 
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // + title: Text, back: Screen, right_text: Text, description: Text
+    //     -->
+    //         title() -->
+    //
+    // ----------------------------------------------------------------
     /** Cabecera con una acción de texto a la derecha (sin fondo), como «Lista» en el mapa. */
     public void title(String title, Screen back, String rightText, String description, Runnable rightAction) {
         titleStart(title, back);
@@ -479,6 +598,14 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         header.addView(right, new LinearLayout.LayoutParams(-2, ui.dp(48)));
     }
 
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - title: Text, back: Screen
+    //     -->
+    //         titleStart() -->
+    //
+    // ----------------------------------------------------------------
     private void titleStart(String title, Screen back) {
         ImageView left = ui.image(back == null ? R.drawable.aeriq_mark : R.drawable.ic_back, 28, 28);
         left.setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10));
@@ -496,10 +623,13 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         ui.weighted(header, label);
     }
 
-    /**
-     * Diseño lógico: showNavigation()
-     * Descripción: Procesa show navigation y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // -
+    //         showNavigation() -->
+    //
+    // ----------------------------------------------------------------
     private void showNavigation() {
         navigation.setBackground(ui.shape(Views.WHITE, 40, Views.LINE));
         navigation.setElevation(ui.dp(5));
@@ -593,10 +723,20 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         }
     }
 
-    /**
-     * Diseño lógico: action: Text, done: Text, fields: Text --> submit()
-     * Descripción: Procesa submit y devuelve el resultado correspondiente..
-     */
+    // ================================================================
+    // BLOQUE · Sesión y datos del operador
+    // Este bloque: inicio y cierre de sesión, cuenta del operador, asignaciones e historial.
+    // ================================================================
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa otros hilos o temporizadores
+    // + action: Text, fields: [ Datos ]
+    //     -->
+    //         submit() <--
+    //     <--
+    // Result
+    //
+    // ----------------------------------------------------------------
     public void submit(String action, Consumer<AeriqAuthManager.Result> done, Object... fields) {
         auth.submit(action, result -> {
             boolean biometricNeedsReenrollment = result.success && auth.user != null
@@ -630,10 +770,12 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         }, fields);
     }
 
-    /**
-     * Diseño lógico: logout()
-     * Descripción: Procesa logout y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         logout() <--
+    //
+    // ----------------------------------------------------------------
     public void logout() {
         if (auth.busy) {
             message("Espera a que termine la operación.", TONE_WARN);
@@ -647,10 +789,13 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         message("Has cerrado sesión.", TONE_OK);
     }
 
-    /**
-     * Diseño lógico: clearWorker()
-     * Descripción: Procesa clear worker y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa el Bluetooth
+    // -
+    //         clearWorker() -->
+    //
+    // ----------------------------------------------------------------
     private void clearWorker() {
         setSharing(false);
         ble.preferredAddress = null;
@@ -665,28 +810,37 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         capture.assignments(assignments);
     }
 
-    /**
-     * Diseño lógico: workerAccount() --> B
-     * Descripción: Procesa worker account y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         workerAccount() <--
+    //     <--
+    // B
+    //
+    // ----------------------------------------------------------------
     private boolean workerAccount() {
         return auth.user != null && auth.user.can(AeriqAuthManager.User.PERMISSION_COLLECT) && !auth.user.mustChangePassword;
     }
 
-    /**
-     * Diseño lógico: refreshWorker()
-     * Descripción: Procesa refresh worker y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         refreshWorker() <--
+    //
+    // ----------------------------------------------------------------
     private void refreshWorker() {
         refreshNotices();
         refreshAssignments();
         refreshHistory();
     }
 
-    /**
-     * Diseño lógico: refreshAssignments()
-     * Descripción: Procesa refresh assignments y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa el Bluetooth
+    // +
+    //         refreshAssignments() -->
+    //
+    // ----------------------------------------------------------------
     public void refreshAssignments() {
         if (!workerAccount()) {
             assignmentStatus = "Accede con una cuenta de trabajador o administrador";
@@ -710,10 +864,12 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         });
     }
 
-    /**
-     * Diseño lógico: refreshHistory()
-     * Descripción: Procesa refresh history y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         refreshHistory() -->
+    //
+    // ----------------------------------------------------------------
     public void refreshHistory() {
         if (!workerAccount()) return;
         historyStatus = "Consultando historial…";
@@ -724,10 +880,14 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         });
     }
 
-    /**
-     * Diseño lógico: selected() --> Text
-     * Descripción: Procesa selected y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         selected() <--
+    //     <--
+    // OrbAssignment
+    //
+    // ----------------------------------------------------------------
     private OrbAssignment selected() { return assigned(ble.selectedAddress); }
 
     // ---------------------------------------------------------------- Avisos (HU36)
@@ -737,39 +897,59 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
     private String noticeStatus = "";
     private long noticeId;
 
-    /**
-     * Diseño lógico: noticeScreens() --> Text
-     * Descripción: Procesa notice screens y devuelve el resultado correspondiente.
-     */
+    // ================================================================
+    // BLOQUE · Avisos
+    // Este bloque: lista, conversación, creación y respuesta de avisos entre personas.
+    // ================================================================
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         noticeScreens() -->
+    //     <--
+    // NoticeScreens
+    //
+    // ----------------------------------------------------------------
     private NoticeScreens noticeScreens() {
         if (noticeScreens == null) noticeScreens = new NoticeScreens(this, ui);
         return noticeScreens;
     }
 
-    /**
-     * Diseño lógico: noticesAvailable() --> B
-     * Descripción: Procesa notices available y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         noticesAvailable() <--
+    //     <--
+    // B
+    //
+    // ----------------------------------------------------------------
     public boolean noticesAvailable() {
         return auth.user != null && !auth.user.mustChangePassword && !auth.user.organization.isEmpty();
     }
 
-    /**
-     * Diseño lógico: noticesUnread() --> Z
-     * Descripción: Procesa notices unread y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         noticesUnread() <--
+    //     <--
+    // Z
+    //
+    // ----------------------------------------------------------------
     public int noticesUnread() { return noticeInbox.unread; }
 
-    /**
-     * Diseño lógico: renderCurrent()
-     * Descripción: Procesa render current y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         renderCurrent() <--
+    //
+    // ----------------------------------------------------------------
     public void renderCurrent() { render(); }
 
-    /**
-     * Diseño lógico: refreshNotices()
-     * Descripción: Procesa refresh notices y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         refreshNotices() -->
+    //
+    // ----------------------------------------------------------------
     public void refreshNotices() {
         if (!noticesAvailable()) return;
         if (current == Screen.NOTICES && noticeInbox.notices.isEmpty()) noticeStatus = "Consultando tu mensajería…";
@@ -784,10 +964,13 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         });
     }
 
-    /**
-     * Diseño lógico: id: Z --> openNotice()
-     * Descripción: Procesa open notice y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // + id: N
+    //     -->
+    //         openNotice() -->
+    //
+    // ----------------------------------------------------------------
     public void openNotice(long id) {
         noticeId = id;
         noticeConversation = null;
@@ -802,15 +985,26 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         });
     }
 
-    /**
-     * Diseño lógico: to: Z, subject: Text, text: Text --> createNotice()
-     * Descripción: Procesa create notice y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - sending: B
+    //     -->
+    //         setSendingButtons() --x
+    //
+    // ----------------------------------------------------------------
     private void setSendingButtons(boolean sending) {
         ScreenState.visit(body, view -> {
             if (view instanceof Button && String.valueOf(((Button) view).getText()).startsWith("Enviar")) view.setEnabled(!sending);
         });
     }
+    // ----------------------------------------------------------------
+    //
+    // - key: Text, error: Text
+    //     -->
+    //         finishNoticeOperation() -->
+    //
+    // ----------------------------------------------------------------
     private void finishNoticeOperation(String key, String error) {
         screenState.sending.remove(key);
         if (error == null) { screenState.clear(key); screenState.requestConfirmed(key); }
@@ -818,6 +1012,13 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         if (!isDestroyed()) { setSendingButtons(false); if (error != null) render(); }
     }
 
+    // ----------------------------------------------------------------
+    //
+    // + to: Z, subject: Text, text: Text
+    //     -->
+    //         createNotice() -->
+    //
+    // ----------------------------------------------------------------
     public void createNotice(long to, String subject, String text) {
         final String operation = draftKey();
         if (!screenState.sending.add(operation)) return;
@@ -833,10 +1034,13 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         });
     }
 
-    /**
-     * Diseño lógico: id: Z, text: Text --> replyNotice()
-     * Descripción: Procesa reply notice y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // + id: N, text: Text
+    //     -->
+    //         replyNotice() -->
+    //
+    // ----------------------------------------------------------------
     public void replyNotice(long id, String text) {
         final String operation = draftKey();
         if (!screenState.sending.add(operation)) return;
@@ -851,11 +1055,22 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         });
     }
 
-    /**
-     * Diseño lógico: id: Z --> closeNotice()
-     * Descripción: Procesa close notice y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         currentNoticeId() <--
+    //     <--
+    // N
+    //
+    // ----------------------------------------------------------------
     public long currentNoticeId() { return noticeId; }
+    // ----------------------------------------------------------------
+    //
+    // + id: N
+    //     -->
+    //         closeNotice() <--
+    //
+    // ----------------------------------------------------------------
     public void closeNotice(long id) {
         field.closeNotice(id, (result, error) -> {
             if (error != null) { message(error, TONE_ERROR); return; }
@@ -868,10 +1083,16 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
     private CampaignTeam team = CampaignTeam.empty();
     private String teamStatus = "Consultando tu campaña…";
 
-    /**
-     * Diseño lógico: refreshTeam()
-     * Descripción: Procesa refresh team y devuelve el resultado correspondiente..
-     */
+    // ================================================================
+    // BLOQUE · Equipo y asignación del sensor
+    // Este bloque: panel del admin de campaña: operadores y asignación del sensor.
+    // ================================================================
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         refreshTeam() -->
+    //
+    // ----------------------------------------------------------------
     public void refreshTeam() {
         teamStatus = "Consultando tu campaña…";
         field.team((rows, error) -> {
@@ -881,13 +1102,25 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         });
     }
 
-    /**
-     * Diseño lógico: existing: Text, address: Text, name: Text, operator: Text --> assignOrb()
-     * Descripción: Procesa assign sensor y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // + existing: Device, address: Text, name: Text, operator: Operator
+    //     -->
+    //         assignOrb() <--
+    //
+    // ----------------------------------------------------------------
     public void assignOrb(CampaignTeam.Device existing, String address, String name, CampaignTeam.Operator operator) {
         assignOrb(existing, address, name, operator, error -> { if (error != null) message("No asignado: " + error, TONE_ERROR); });
     }
+    // ----------------------------------------------------------------
+    //
+    // + existing: Device, address: Text, name: Text, operator: Operator
+    //     -->
+    //         assignOrb() <--
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     public void assignOrb(CampaignTeam.Device existing, String address, String name, CampaignTeam.Operator operator, Consumer<String> completion) {
         field.assignOrb(existing == null ? null : existing.id, name, address, operator.id,
             existing != null && existing.simulated, error -> {
@@ -896,10 +1129,14 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
             });
     }
 
-    /**
-     * Diseño lógico: onlyRealAssignment() --> Text
-     * Descripción: Procesa only real assignment y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         onlyRealAssignment() <--
+    //     <--
+    // OrbAssignment
+    //
+    // ----------------------------------------------------------------
     private OrbAssignment onlyRealAssignment() {
         OrbAssignment only = null;
         for (OrbAssignment sensor : assignments) {
@@ -910,10 +1147,15 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         return only;
     }
 
-    /**
-     * Diseño lógico: address: Text --> assigned() --> Text
-     * Descripción: Procesa assigned y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - address: Text
+    //     -->
+    //         assigned() <--
+    //     <--
+    // OrbAssignment
+    //
+    // ----------------------------------------------------------------
     private OrbAssignment assigned(String address) {
         for (OrbAssignment assignment : assignments) {
             if (!assignment.address.isEmpty() && assignment.address.equalsIgnoreCase(address)) return assignment;
@@ -921,10 +1163,18 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         return null;
     }
 
-    /**
-     * Diseño lógico: reading: Text --> receive()
-     * Descripción: Procesa receive y devuelve el resultado correspondiente..
-     */
+    // ================================================================
+    // BLOQUE · Lecturas BLE y medición en segundo plano
+    // Este bloque: recibe las lecturas del sensor, las guarda y mantiene el servicio de medición con la
+    // pantalla apagada.
+    // ================================================================
+    // ----------------------------------------------------------------
+    //
+    // - reading: LiveMeasurement
+    //     -->
+    //         receive() -->
+    //
+    // ----------------------------------------------------------------
     private void receive(LiveMeasurement reading) {
         OrbAssignment assignment = assigned(reading.address);
         // También con la app en segundo plano: mientras se mide, MeasurementService la mantiene viva.
@@ -945,10 +1195,13 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
     private int batterySentPercent = -1;
     private long batterySentAt;
 
-    /**
-     * Diseño lógico: address: Text, percent: Z --> receiveBattery()
-     * Descripción: Procesa receive battery y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // - address: Text, percent: Z
+    //     -->
+    //         receiveBattery() -->
+    //
+    // ----------------------------------------------------------------
     private void receiveBattery(String address, int percent) {
         OrbAssignment assignment = assigned(address);
         if (assignment == null || assignment.simulated) return;
@@ -965,10 +1218,14 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
      * Envío a la campaña: las lecturas del sensor seleccionado se envían solas a su campaña. Publicarlas en el mapa
      * público lo decide el administrador de la campaña desde el panel web, no la app.
      */
-    /**
-     * Diseño lógico: enabled: B --> setSharing()
-     * Descripción: Procesa set sharing y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee o escribe las preferencias guardadas, modifica la interfaz
+    // + enabled: B
+    //     -->
+    //         setSharing() -->
+    //
+    // ----------------------------------------------------------------
     public void setSharing(boolean enabled) {
         String infoKey = "capture_explained_" + (auth.user == null ? 0 : auth.user.id);
         android.content.SharedPreferences info = getSharedPreferences("aeriq_capture_info", MODE_PRIVATE);
@@ -998,17 +1255,26 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         syncMeasurementService();
     }
 
-    /**
-     * Diseño lógico: measuring() --> B
-     * Descripción: Indica si se está midiendo con un sensor real (lo que mantiene la app en segundo plano).
-     */
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         measuring() <--
+    //     <--
+    // B
+    //
+    // Indica si se está midiendo con un sensor real (lo que mantiene la app en segundo plano).
+    //
+    // ----------------------------------------------------------------
     private boolean measuring() { return sharing && selected() != null; }
 
-    /**
-     * Diseño lógico: syncMeasurementService()
-     * Descripción: Arranca el servicio en primer plano mientras se mide y lo para al dejar de medir. Solo se
-     * arranca con la app delante (Android no lo permite desde segundo plano); onStart() lo vuelve a intentar.
-     */
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         syncMeasurementService() <--
+    //
+    // Arranca el servicio en primer plano mientras se mide y lo para al dejar de medir. Solo se.
+    //
+    // ----------------------------------------------------------------
     private void syncMeasurementService() {
         if (!measuring()) {
             MeasurementService.stop(this);
@@ -1033,20 +1299,29 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         }
     }
 
-    /**
-     * Diseño lógico: backgroundAllowed() --> B
-     * Descripción: Indica si Android deja la app sin restricciones de batería (no la duerme en segundo plano).
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         backgroundAllowed() <--
+    //     <--
+    // B
+    //
+    // Indica si Android deja la app sin restricciones de batería (no la duerme en segundo plano).
+    //
+    // ----------------------------------------------------------------
     public boolean backgroundAllowed() {
         android.os.PowerManager power = getSystemService(android.os.PowerManager.class);
         return power == null || power.isIgnoringBatteryOptimizations(getPackageName());
     }
 
-    /**
-     * Diseño lógico: openBackgroundSettings()
-     * Descripción: Pide a Android quitar las restricciones de batería a AERIQ; si el móvil no ofrece ese
-     * diálogo, abre la lista de optimización de batería o, en último caso, la ficha de la app.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // +
+    //         openBackgroundSettings() -->
+    //
+    // ----------------------------------------------------------------
+    // Pide a Android quitar las restricciones de batería a AERIQ; si el móvil no ofrece ese.
     @android.annotation.SuppressLint("BatteryLife")
     public void openBackgroundSettings() {
         if (backgroundAllowed()) {
@@ -1067,10 +1342,13 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         message("Quita las restricciones de batería a AERIQ desde los ajustes de Android.", TONE_WARN);
     }
 
-    /**
-     * Diseño lógico: address: Text --> selectOrb()
-     * Descripción: Procesa select sensor y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // + address: Text
+    //     -->
+    //         selectOrb() <--
+    //
+    // ----------------------------------------------------------------
     public void selectOrb(String address) {
         if (assigned(address) == null) {
             message("Tu admin todavía no te ha asignado este sensor.", TONE_WARN);
@@ -1082,20 +1360,25 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         go(Screen.SENSOR);
     }
 
-    /**
-     * Diseño lógico: unlink()
-     * Descripción: Procesa unlink y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         unlink() <--
+    //
+    // ----------------------------------------------------------------
     public void unlink() {
         ble.unlink();
         setSharing(false);
         render();
     }
 
-    /**
-     * Diseño lógico: toggleScan()
-     * Descripción: Procesa toggle scan y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee o escribe las preferencias guardadas, usa el Bluetooth, modifica la interfaz
+    // +
+    //         toggleScan() -->
+    //
+    // ----------------------------------------------------------------
     public void toggleScan() {
         if (ble.scanning) {
             ble.stopScan();
@@ -1113,10 +1396,13 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         else scanWithBluetooth();
     }
 
-    /**
-     * Diseño lógico: scanWithBluetooth()
-     * Descripción: Procesa scan with bluetooth y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa el Bluetooth, modifica la interfaz
+    // -
+    //         scanWithBluetooth() -->
+    //
+    // ----------------------------------------------------------------
     private void scanWithBluetooth() {
         if (ble.bluetoothEnabled()) ble.startScan();
         else {
@@ -1128,43 +1414,80 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         }
     }
 
-    /**
-     * Diseño lógico: serverStatus() --> Text
-     * Descripción: Procesa server status y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         serverStatus() <--
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     public String serverStatus() { return (capture.enabled ? MeasurementService.isRunning() ? "Captura activa en segundo plano. " : "Captura con la app abierta; segundo plano no confirmado. " : "Captura detenida. ") + capture.status; }
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         receivingSensor() <--
+    //     <--
+    // B
+    //
+    // ----------------------------------------------------------------
     public boolean receivingSensor() { return ble.lastAdvertisementAt > 0 && System.currentTimeMillis() - ble.lastAdvertisementAt <= 15_000; }
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         captureActive() <--
+    //     <--
+    // B
+    //
+    // ----------------------------------------------------------------
     public boolean captureActive() { return capture.enabled; }
-    /**
-     * Diseño lógico: retryUploads()
-     * Descripción: Procesa retry uploads y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         retryUploads() -->
+    //
+    // ----------------------------------------------------------------
     public void retryUploads() {
         serverStatus = "Reintentando lecturas pendientes…";
         capture.retry();
     }
-    /**
-     * Diseño lógico: action: Text --> updateLive()
-     * Descripción: Procesa update live y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         updateLive() -->
+    //
+    // ----------------------------------------------------------------
     public void updateLive(Runnable action) { updateLive = action; action.run(); }
 
-    /**
-     * Diseño lógico: locateMap()
-     * Descripción: Procesa locate map y devuelve el resultado correspondiente..
-     */
+    // ================================================================
+    // BLOQUE · Ubicación y permisos
+    // Este bloque: permisos de ubicación y Bluetooth y posición para cada lectura.
+    // ================================================================
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         locateMap() <--
+    //
+    // ----------------------------------------------------------------
     public void locateMap() { requestPermissions(locationPermissions(), GPS_MAP); }
 
-    /**
-     * Diseño lógico: locationAllowed() --> B
-     * Descripción: Procesa location allowed y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         locationAllowed() <--
+    //     <--
+    // B
+    //
+    // ----------------------------------------------------------------
     public boolean locationAllowed() { return location.allowed(); }
 
-    /**
-     * Diseño lógico: toggleLocationPermission()
-     * Descripción: Procesa toggle location permission y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // +
+    //         toggleLocationPermission() -->
+    //
+    // ----------------------------------------------------------------
     public void toggleLocationPermission() {
         if (!location.allowed()) {
             requestPermissions(locationPermissions(), GPS_CAPTURE);
@@ -1179,18 +1502,26 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         }
     }
 
-    /**
-     * Diseño lógico: locationPermissions() --> Text
-     * Descripción: Procesa location permissions y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         locationPermissions() --x
+    //     <--
+    // [ Text ]
+    //
+    // ----------------------------------------------------------------
     private String[] locationPermissions() {
         return new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION};
     }
 
-    /**
-     * Diseño lógico: (int request, String[] permissions, int[] results) --> onRequestPermissionsResult()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa el Bluetooth
+    // + request: Z, permissions: [ Text ], results: [ Z ]
+    //     -->
+    //         onRequestPermissionsResult() -->
+    //
+    // ----------------------------------------------------------------
     @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(request, permissions, results);
         if (request == BLE_PERMISSION) {
@@ -1208,51 +1539,78 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         else if (request == GPS_MAP && mapScreen != null) mapScreen.locate();
     }
 
-    /**
-     * Diseño lógico: sensor: Text --> sensorName() --> Text
-     * Descripción: Procesa sensor name y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + sensor: OrbAssignment
+    //     -->
+    //         sensorName() --x
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     public String sensorName(OrbAssignment sensor) { return sensor == null ? "" : sensor.name; }
 
-    /**
-     * Diseño lógico: requestCaptureLocation()
-     * Descripción: Procesa request capture location y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         requestCaptureLocation() <--
+    //
+    // ----------------------------------------------------------------
     public void requestCaptureLocation() {
         if (location.allowed()) { message("La ubicación ya está permitida.", TONE_OK); return; }
         requestPermissions(locationPermissions(), GPS_CAPTURE);
     }
 
-    /**
-     * Diseño lógico: prefs() --> Text
-     * Descripción: Procesa prefs y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         prefs() <--
+    //     <--
+    // AppPrefs
+    //
+    // ----------------------------------------------------------------
     public AppPrefs prefs() { return prefs; }
 
-    /**
-     * Diseño lógico: reconnectSensor()
-     * Descripción: Procesa reconnect sensor y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa el Bluetooth
+    // +
+    //         reconnectSensor() -->
+    //
+    // ----------------------------------------------------------------
     public void reconnectSensor() {
         ble.stopScan();
         toggleScan();
         message("Buscando de nuevo tu sensor…", TONE_INFO);
     }
 
-    /**
-     * Diseño lógico: biometricAvailable() --> B
-     * Descripción: Procesa biometric available y devuelve el resultado correspondiente.
-     */
+    // ================================================================
+    // BLOQUE · Acceso con huella
+    // Este bloque: activar, usar y revocar el acceso con huella.
+    // ================================================================
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         biometricAvailable() --x
+    //     <--
+    // B
+    //
+    // ----------------------------------------------------------------
     public boolean biometricAvailable() {
         return androidx.biometric.BiometricManager.from(this).canAuthenticate(
             androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG)
             == androidx.biometric.BiometricManager.BIOMETRIC_SUCCESS;
     }
 
-    /**
-     * Diseño lógico: userId: Z --> biometricEnabled() --> B
-     * Descripción: Procesa biometric enabled y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + user_id: N
+    //     -->
+    //         biometricEnabled() <--
+    //     <--
+    // B
+    //
+    // ----------------------------------------------------------------
     public boolean biometricEnabled(long userId) {
         if (!biometricAccess.hasEnrollment(userId)) return false;
         try {
@@ -1264,10 +1622,16 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         }
     }
 
-    /**
-     * Diseño lógico: userId: Z, done: Text --> enableBiometricAccess()
-     * Descripción: Procesa enable biometric access y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // + user_id: N
+    //     -->
+    //         enableBiometricAccess() -->
+    //     <--
+    // B
+    //
+    // ----------------------------------------------------------------
     public void enableBiometricAccess(long userId, Consumer<Boolean> done) {
         if (auth.user == null || auth.user.id != userId || auth.sessionToken() == null) {
             message("Inicia sesión en esta cuenta antes de activar la biometría.", TONE_WARN);
@@ -1305,10 +1669,16 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         dialog.show();
     }
 
-    /**
-     * Diseño lógico: userId: Z, password: Text, done: Text --> enrollBiometricCredential()
-     * Descripción: Procesa enroll biometric credential y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa otros hilos o temporizadores
+    // - user_id: N, credential_token: Text
+    //     -->
+    //         enrollBiometricCredential() -->
+    //     <--
+    // B
+    //
+    // ----------------------------------------------------------------
     private void enrollBiometricCredential(long userId, String credentialToken, Consumer<Boolean> done) {
         final Cipher cipher;
         try {
@@ -1322,10 +1692,13 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         androidx.biometric.BiometricPrompt prompt = new androidx.biometric.BiometricPrompt(this,
             androidx.core.content.ContextCompat.getMainExecutor(this),
             new androidx.biometric.BiometricPrompt.AuthenticationCallback() {
-                /**
-                 * Diseño lógico: (androidx.biometric.BiometricPrompt.AuthenticationResult result) --> onAuthenticationSucceeded()
-                 * Descripción: Describe la operación realizada y su resultado.
-                 */
+                // ----------------------------------------------------------------
+                //
+                // + result: AuthenticationResult
+                //     -->
+                //         onAuthenticationSucceeded() <--
+                //
+                // ----------------------------------------------------------------
                 @Override public void onAuthenticationSucceeded(androidx.biometric.BiometricPrompt.AuthenticationResult result) {
                     try {
                         androidx.biometric.BiometricPrompt.CryptoObject crypto = result.getCryptoObject();
@@ -1339,10 +1712,13 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
                     }
                 }
 
-                /**
-                 * Diseño lógico: (int code, CharSequence error) --> onAuthenticationError()
-                 * Descripción: Describe la operación realizada y su resultado.
-                 */
+                // ----------------------------------------------------------------
+                //
+                // + code: Z, error: Text
+                //     -->
+                //         onAuthenticationError() <--
+                //
+                // ----------------------------------------------------------------
                 @Override public void onAuthenticationError(int code, CharSequence error) {
                     revokeIssuedBiometric(userId, credentialToken);
                     if (code != androidx.biometric.BiometricPrompt.ERROR_USER_CANCELED
@@ -1362,10 +1738,13 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         prompt.authenticate(promptInfo, new androidx.biometric.BiometricPrompt.CryptoObject(cipher));
     }
 
-    /**
-     * Diseño lógico: userId: Z --> disableBiometricAccess()
-     * Descripción: Procesa disable biometric access y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // + user_id: N
+    //     -->
+    //         disableBiometricAccess() <--
+    //
+    // ----------------------------------------------------------------
     public void disableBiometricAccess(long userId) {
         String hash = biometricAccess.pendingRevocation(userId);
         biometricAccess.disable(userId);
@@ -1374,16 +1753,26 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
             else message("Desactivado en este móvil. La revocación del servidor se reintentará al iniciar sesión; caduca en 30 días.", TONE_WARN);
         });
     }
+    // ----------------------------------------------------------------
+    //
+    // - user_id: N, token: Text
+    //     -->
+    //         revokeIssuedBiometric() <--
+    //
+    // ----------------------------------------------------------------
     private void revokeIssuedBiometric(long userId, String token) {
         biometricAccess.disable(userId);
         try { auth.revokeBiometric(BiometricAccessStore.hash(token), ok -> { if (ok) biometricAccess.revoked(userId); }); }
         catch (Exception ignored) { }
     }
 
-    /**
-     * Diseño lógico: loginWithFingerprint()
-     * Descripción: Procesa login with fingerprint y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa otros hilos o temporizadores
+    // +
+    //         loginWithFingerprint() -->
+    //
+    // ----------------------------------------------------------------
     public void loginWithFingerprint() {
         long expectedUserId = biometricAccess.enrolledUserId();
         if (!biometricAccess.hasEnrollment(expectedUserId)) {
@@ -1406,17 +1795,23 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         androidx.biometric.BiometricPrompt prompt = new androidx.biometric.BiometricPrompt(this,
             androidx.core.content.ContextCompat.getMainExecutor(this),
             new androidx.biometric.BiometricPrompt.AuthenticationCallback() {
-                /**
-                 * Diseño lógico: (androidx.biometric.BiometricPrompt.AuthenticationResult result) --> onAuthenticationSucceeded()
-                 * Descripción: Describe la operación realizada y su resultado.
-                 */
+                // ----------------------------------------------------------------
+                //
+                // + result: AuthenticationResult
+                //     -->
+                //         onAuthenticationSucceeded() <--
+                //
+                // ----------------------------------------------------------------
                 @Override public void onAuthenticationSucceeded(androidx.biometric.BiometricPrompt.AuthenticationResult result) {
                     completeBiometricLogin(expectedUserId, result.getCryptoObject());
                 }
-                /**
-                 * Diseño lógico: (int code, CharSequence error) --> onAuthenticationError()
-                 * Descripción: Describe la operación realizada y su resultado.
-                 */
+                // ----------------------------------------------------------------
+                //
+                // + code: Z, error: Text
+                //     -->
+                //         onAuthenticationError() <--
+                //
+                // ----------------------------------------------------------------
                 @Override public void onAuthenticationError(int code, CharSequence error) {
                     if (code != androidx.biometric.BiometricPrompt.ERROR_USER_CANCELED
                         && code != androidx.biometric.BiometricPrompt.ERROR_CANCELED
@@ -1432,10 +1827,13 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         prompt.authenticate(promptInfo, new androidx.biometric.BiometricPrompt.CryptoObject(cipher));
     }
 
-    /**
-     * Diseño lógico: expectedUserId: Z, crypto: Text --> completeBiometricLogin()
-     * Descripción: Procesa complete biometric login y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // - expected_user_id: N, crypto: CryptoObject
+    //     -->
+    //         completeBiometricLogin() -->
+    //
+    // ----------------------------------------------------------------
     private void completeBiometricLogin(long expectedUserId, androidx.biometric.BiometricPrompt.CryptoObject crypto) {
         final BiometricAccessStore.Credential credential;
         try {
@@ -1475,11 +1873,19 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         });
     }
 
+    // ================================================================
+    // BLOQUE · Exportar
+    // Este bloque: pDF y CSV de las mediciones.
+    // ================================================================
     // Exportar CSV/PDF no se ofrece en la app (en la web el operador no descarga datos). Se conserva por si se habilita.
-    /**
-     * Diseño lógico: rows: [ Text ], title: Text --> exportPdf()
-     * Descripción: Procesa export pdf y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // + rows: [ StoredReading ], title: Text
+    //     -->
+    //         exportPdf() -->
+    //
+    // ----------------------------------------------------------------
     public void exportPdf(List<StoredReading> rows, String title) {
         new android.app.AlertDialog.Builder(this).setTitle("Formato del informe")
             .setItems(new String[]{"HTML accesible (tabla y encabezados)", "PDF visual"}, (dialog, index) -> {
@@ -1491,10 +1897,24 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
                 }
             }).setNegativeButton("Cancelar", null).show();
     }
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         prepareExportMetadata() <--
+    //
+    // ----------------------------------------------------------------
     private void prepareExportMetadata() {
         exportOrganization = auth.user == null ? "Consulta pública" : auth.user.organization;
         exportCoverage = historyStatus + ". Muestra disponible; no implica cobertura continua.";
     }
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - rows: [ StoredReading ], title: Text
+    //     -->
+    //         exportVisualPdf() -->
+    //
+    // ----------------------------------------------------------------
     private void exportVisualPdf(List<StoredReading> rows, String title) {
         exportRows = new ArrayList<>(rows);
         exportTitle = title; prepareExportMetadata();
@@ -1503,18 +1923,20 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         startActivityForResult(intent, EXPORT_PDF);
     }
 
-    /**
-     * Diseño lógico: uri: Text, rows: [ Text ], title: Text --> writePdf()
-     * Descripción: Procesa write pdf y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa otros hilos o temporizadores
+    // - uri: Text, rows: [ StoredReading ], title: Text
+    //     -->
+    //         writePdf() <--
+    //     <--
+    // 0 | java
+    //
+    // ----------------------------------------------------------------
     private void writePdf(Uri uri, List<StoredReading> rows, String title) {
         maps.execute(() -> {
             android.graphics.pdf.PdfDocument document = new android.graphics.pdf.PdfDocument();
 
-          /**
-           * Diseño lógico: output: Text --> try() --> Text
-           * Descripción: Procesa try y devuelve el resultado correspondiente.
-           */
             try (java.io.OutputStream output = getContentResolver().openOutputStream(uri)) {
                 if (output == null) throw new java.io.IOException("Destino no disponible");
                 android.graphics.Paint bold = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
@@ -1580,18 +2002,27 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         });
     }
 
-    /**
-     * Diseño lógico: value: Text, length: Z --> clip() --> Text
-     * Descripción: Procesa clip y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - value: Text, length: Z
+    //     -->
+    //         clip() --x
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     private static String clip(String value, int length) {
         return value == null ? "" : value.length() <= length ? value : value.substring(0, length - 1) + "…";
     }
 
-    /**
-     * Diseño lógico: rows: [ Text ] --> export()
-     * Descripción: Procesa export y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // + rows: [ StoredReading ]
+    //     -->
+    //         export() -->
+    //
+    // ----------------------------------------------------------------
     public void export(List<StoredReading> rows) {
         prepareExportMetadata();
         exportRows = new ArrayList<>(rows);
@@ -1600,10 +2031,16 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         startActivityForResult(intent, EXPORT);
     }
 
-    /**
-     * Diseño lógico: (int request, int result, Intent data) --> onActivityResult()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa el Bluetooth, usa otros hilos o temporizadores, escribe archivos
+    // + request: Z, result: Z, data: Intencion
+    //     -->
+    //         onActivityResult() -->
+    //     <--
+    // 0 | java | java
+    //
+    // ----------------------------------------------------------------
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         if (request == ENABLE_BLUETOOTH && ble.bluetoothEnabled()) ble.startScan();
@@ -1628,10 +2065,6 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
             exportRows = null;
             maps.execute(() -> {
 
-              /**
-               * Diseño lógico: output: Text --> try() --> Text
-               * Descripción: Procesa try y devuelve el resultado correspondiente.
-               */
                 try (java.io.OutputStream output = getContentResolver().openOutputStream(uri)) {
                     if (output == null) throw new java.io.IOException("Destino no disponible");
                     output.write(csv.getBytes(java.nio.charset.StandardCharsets.UTF_8));
@@ -1643,15 +2076,30 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         }
     }
 
-    /**
-     * Diseño lógico: url: Text --> open()
-     * Descripción: Procesa open y devuelve el resultado correspondiente..
-     */
+    // ================================================================
+    // BLOQUE · Utilidades de interfaz
+    // Este bloque: soporte, lecturas pendientes y mensajes al usuario.
+    // ================================================================
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         locationStatus() <--
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     public String locationStatus() {
         if (!location.allowed()) return "Sin permiso";
         android.location.Location point = location.current();
         return point == null ? "Sin posición reciente: revisa GPS y señal" : "Precisión ±" + Math.round(point.getAccuracy()) + " m · " + Quality.ago(System.currentTimeMillis() - point.getTime());
     }
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // +
+    //         contactSupport() -->
+    //
+    // ----------------------------------------------------------------
     public void contactSupport() {
         Intent email = new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:codigonorte.aeriq@gmail.com"));
         email.putExtra(Intent.EXTRA_SUBJECT, "Consulta sobre AERIQ");
@@ -1665,11 +2113,25 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
                 }).setNegativeButton("Cerrar", null).show();
         }
     }
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // +
+    //         showPendingReadings() -->
+    //
+    // ----------------------------------------------------------------
     public void showPendingReadings() {
         field.pendingSummary((text) -> new android.app.AlertDialog.Builder(this).setTitle("Lecturas de esta cuenta")
             .setMessage(text + "\nSe conservan hasta confirmarse o hasta que decidas eliminarlas. No se envían con otra cuenta.")
             .setPositiveButton("Reintentar", (dialog, which) -> retryUploads()).setNegativeButton("Cerrar", null).show());
     }
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // +
+    //         confirmClearPending() -->
+    //
+    // ----------------------------------------------------------------
     public void confirmClearPending() {
         field.pendingSummary(text -> new android.app.AlertDialog.Builder(this).setTitle("Eliminar pendientes de este móvil")
             .setMessage(text + "\nEsta acción elimina la cola local de tu cuenta y no puede deshacerse. No borra lecturas ya guardadas en el servidor. "
@@ -1680,34 +2142,53 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
             }).show());
     }
 
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // + url: Text
+    //     -->
+    //         open() -->
+    //
+    // ----------------------------------------------------------------
     public void open(String url) {
         try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); }
         catch (android.content.ActivityNotFoundException error) { message("No hay navegador disponible.", TONE_ERROR); }
     }
 
-    /**
-     * Diseño lógico: signedIn() --> B
-     * Descripción: Procesa signed in y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         signedIn() <--
+    //     <--
+    // B
+    //
+    // ----------------------------------------------------------------
     public boolean signedIn() { return auth.user != null; }
 
-    /**
-     * Diseño lógico: text: Text --> message()
-     * Descripción: Procesa message y devuelve el resultado correspondiente..
-     */
     public static final int TONE_INFO = 0, TONE_OK = 1, TONE_WARN = 2, TONE_ERROR = 3;
     private TextView notice;
     private final Runnable hideNotice = () -> { if (notice != null) notice.animate().alpha(0).setDuration(200).withEndAction(() -> notice.setVisibility(View.GONE)).start(); };
+    // ----------------------------------------------------------------
+    //
+    // + text: Text
+    //     -->
+    //         message() <--
+    //
+    // ----------------------------------------------------------------
     public void message(String text) { message(text, TONE_INFO); }
 
     /**
      * Aviso abajo de la pantalla con el color de su tono (sustituye al Toast gris, que no admite colores).
      * Los errores se quedan más tiempo. Se anuncia también al lector de pantalla.
      */
-    /**
-     * Diseño lógico: text: Text, tone: Z --> message()
-     * Descripción: Procesa message y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz, usa otros hilos o temporizadores
+    // + text: Text, tone: Z
+    //     -->
+    //         message() -->
+    //
+    // ----------------------------------------------------------------
     public void message(String text, int tone) {
         if (text == null || text.trim().isEmpty()) return;
         FrameLayout content = findViewById(android.R.id.content);
@@ -1737,10 +2218,17 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         notice.postDelayed(hideNotice, tone == TONE_ERROR ? 6000 : 3800);
     }
 
-    /**
-     * Diseño lógico: onStart()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ================================================================
+    // BLOQUE · Ciclo de vida y tutorial
+    // Este bloque: inicio, parada y destrucción de la actividad, botón atrás y tutorial de la primera vez.
+    // ================================================================
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa el Bluetooth
+    // +
+    //         onStart() -->
+    //
+    // ----------------------------------------------------------------
     @Override protected void onStart() {
         super.onStart();
         sharing = capture.enabled;
@@ -1759,10 +2247,13 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         main.post(tick);
     }
 
-    /**
-     * Diseño lógico: onStop()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa el Bluetooth
+    // +
+    //         onStop() -->
+    //
+    // ----------------------------------------------------------------
     @Override protected void onStop() {
         capture.detach();
         started = false;
@@ -1778,10 +2269,13 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         super.onStop();
     }
 
-    /**
-     * Diseño lógico: onDestroy()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa el Bluetooth
+    // +
+    //         onDestroy() -->
+    //
+    // ----------------------------------------------------------------
     @Override protected void onDestroy() {
         // La captura vive en esta actividad: sin ella el servicio no tiene nada que mantener.
         capture.detach();
@@ -1794,10 +2288,12 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         super.onDestroy();
     }
 
-    /**
-     * Diseño lógico: onBackPressed()
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         onBackPressed() <--
+    //
+    // ----------------------------------------------------------------
     @android.annotation.SuppressLint("GestureBackNavigation")
     @Override public void onBackPressed() {
         navigateBack();
@@ -1806,10 +2302,13 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
     private SplashView splash;
     private SpotlightTour tutorial;
 
-    /**
-     * Diseño lógico: showIntro()
-     * Descripción: Procesa show intro y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // -
+    //         showIntro() -->
+    //
+    // ----------------------------------------------------------------
     private void showIntro() {
         FrameLayout content = findViewById(android.R.id.content);
         splash = new SplashView(this);
@@ -1826,10 +2325,13 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
      * Al terminarlo o saltarlo queda marcado como visto y no vuelve a salir solo (se puede repetir desde Aprende o
      * desde Cuenta → Ayuda y contacto).
      */
-    /**
-     * Diseño lógico: showTutorial()
-     * Descripción: Procesa show tutorial y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz, usa otros hilos o temporizadores
+    // +
+    //         showTutorial() -->
+    //
+    // ----------------------------------------------------------------
     public void showTutorial() {
         if (tutorial != null || splash != null) return;
         if (restoring) { main.postDelayed(this::showTutorial, 150); return; } // aún se está abriendo la sesión
@@ -1847,10 +2349,15 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         tutorial.start();
     }
 
-    /**
-     * Diseño lógico: tourSteps() --> [ Text ]
-     * Descripción: Procesa tour steps y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa el Bluetooth
+    // -
+    //         tourSteps() -->
+    //     <--
+    // [ Step ]
+    //
+    // ----------------------------------------------------------------
     private List<SpotlightTour.Step> tourSteps() {
         boolean signedIn = auth.user != null;
         List<SpotlightTour.Step> steps = new ArrayList<>();
@@ -1879,10 +2386,12 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         return steps;
     }
 
-    /**
-     * Diseño lógico: navigateBack()
-     * Descripción: Procesa navigate back y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         navigateBack() <--
+    //
+    // ----------------------------------------------------------------
     private void navigateBack() {
         if (splash != null) return; // la animación dura menos de 2 s y termina sola
         if (tutorial != null) { tutorial.back(); return; }

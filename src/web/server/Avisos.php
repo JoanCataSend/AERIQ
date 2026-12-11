@@ -2,7 +2,7 @@
 /*
  * Fichero: Avisos.php
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/web/server.
+ * Descripción: Avisos entre personas de una organización (lógica compartida por web y Android).
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -23,18 +23,21 @@ declare(strict_types=1);
 
 const AERIQ_AVISO_MAX=4000;
 
-/**
- * Diseño lógico: u: Text, p: Text --> aeriq_notice_perm() --> Text
- * Descripción: Describe la operación realizada y su resultado.
- */
+// ----------------------------------------------------------------
+//
+// u: Text, p: Text --> aeriq_notice_perm() --> Text
+//
+// ----------------------------------------------------------------
 function aeriq_notice_perm(string $u,string $p): string {
     return "EXISTS (SELECT 1 FROM rol_permisos rp JOIN permisos pp ON pp.id=rp.permiso_id WHERE rp.rol_id=$u.rol_id AND pp.codigo='$p')";
 }
 
-/**
- * Diseño lógico: a: Text, only: Z --> aeriq_notice_contacts() --> Text
- * Descripción: Procesa aeriq notice contacts y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// a: Acceso, only: None | Z --> aeriq_notice_contacts() --> Datos
+//
+// ----------------------------------------------------------------
 function aeriq_notice_contacts(array $a,?int $only=null): array {
     $org=aeriq_org($a);
     // Por rol (no por permisos sueltos): admin principal ↔ admins de campaña ↔ operadores de su campaña.
@@ -54,20 +57,23 @@ function aeriq_notice_contacts(array $a,?int $only=null): array {
     return aeriq_rows($sql.' ORDER BY r.id DESC,u.nombre,u.apellidos',$params);
 }
 
-/**
- * Diseño lógico: a: Text, id: Z, lock: B --> aeriq_notice_own() --> Text
- * Descripción: Procesa aeriq notice own y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: escribe en la base de datos
+// a: Acceso, id: N, lock: B --> aeriq_notice_own() --> Datos | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function aeriq_notice_own(array $a,int $id,bool $lock=false): array {
     $n=aeriq_one('SELECT * FROM avisos WHERE id=? AND organizacion_id=? AND (creado_por=? OR destinatario_id=?)'.($lock?' FOR UPDATE':''),[$id,aeriq_org($a),(int)$a['usuario_id'],(int)$a['usuario_id']]);
     if (!$n) throw new AeriqError('Conversación no encontrada.','not_found');
     return $n;
 }
 
-/**
- * Diseño lógico: d: Text, key: Text, max: Z, message: Text --> aeriq_notice_text() --> Text
- * Descripción: Procesa aeriq notice text y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// d: Datos, key: Text, max: Z, message: Text --> aeriq_notice_text() --> Text | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function aeriq_notice_text(array $d,string $key,int $max,string $message): string {
     $v=is_string($d[$key]??null)?trim($d[$key]):'';
     $length=function_exists('mb_strlen')?mb_strlen($v,'UTF-8'):strlen($v);
@@ -75,10 +81,12 @@ function aeriq_notice_text(array $d,string $key,int $max,string $message): strin
     return $v;
 }
 
-/**
- * Diseño lógico: a: Text --> aeriq_notices() --> Text
- * Descripción: Procesa aeriq notices y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// a: Acceso --> aeriq_notices() --> Datos
+//
+// ----------------------------------------------------------------
 function aeriq_notices(array $a): array {
     $me=(int)$a['usuario_id'];
     $rows=aeriq_rows("SELECT n.id,n.asunto,n.creado_en,n.actualizado_en,e.codigo AS estado,e.nombre AS estado_nombre,(n.creado_por=?) AS mio,"
@@ -99,20 +107,24 @@ function aeriq_notices(array $a): array {
     return ['notices'=>$rows,'unread'=>$unread,'contacts'=>$contacts,'states'=>aeriq_rows('SELECT codigo,nombre,final FROM estados_aviso ORDER BY orden')];
 }
 
-/**
- * Diseño lógico: a: Text --> aeriq_notices_unread() --> Z
- * Descripción: Procesa aeriq notices unread y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// a: Acceso --> aeriq_notices_unread() --> Z
+//
+// ----------------------------------------------------------------
 function aeriq_notices_unread(array $a): int {
     $me=(int)$a['usuario_id'];
     return (int)(aeriq_one("SELECT COUNT(*) AS n FROM avisos n WHERE n.organizacion_id=? AND (n.creado_por=? OR n.destinatario_id=?) AND EXISTS(SELECT 1 FROM aviso_mensajes m WHERE m.aviso_id=n.id AND m.autor_id<>? AND m.creado_en>COALESCE(IF(n.creado_por=?,n.visto_creador_en,n.visto_destinatario_en),'1970-01-01'))",
         [aeriq_org($a),$me,$me,$me,$me])['n']??0);
 }
 
-/**
- * Diseño lógico: a: Text, id: Z --> aeriq_notice() --> Text
- * Descripción: Procesa aeriq notice y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: escribe en la base de datos
+// a: Acceso, id: N --> aeriq_notice() --> Datos
+//
+// ----------------------------------------------------------------
 function aeriq_notice(array $a,int $id): array {
     $me=(int)$a['usuario_id'];$n=aeriq_notice_own($a,$id);
     aeriq_sql('UPDATE avisos SET '.((int)$n['creado_por']===$me?'visto_creador_en':'visto_destinatario_en').'=UTC_TIMESTAMP(3) WHERE id=?',[$id]);
@@ -128,10 +140,11 @@ function aeriq_notice(array $a,int $id): array {
         'puede_responder'=>(bool)aeriq_notice_contacts($a,$other)],'messages'=>$messages];
 }
 
-/**
- * Diseño lógico: a: Text, d: Text --> aeriq_notice_create() --> Text
- * Descripción: Procesa aeriq notice create y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// a: Acceso, d: Datos, action: Text --> aeriq_notice_request() --> Datos | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 /** Idempotency is scoped to the author; retries never create another message. */
 function aeriq_notice_request(array $a,array $d,string $action): array {
     $key=(string)($d['requestId']??'');
@@ -139,6 +152,12 @@ function aeriq_notice_request(array $a,array $d,string $action): array {
     if (!preg_match('/^[a-f0-9-]{36}$/D',$key)) throw new AeriqError('Identificador de env�o no v�lido.','validation');
     return [$key,hash('sha256',json_encode([$action,$d['to']??null,$d['id']??null,$d['subject']??null,$d['message']??null],JSON_UNESCAPED_UNICODE))];
 }
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// a: Acceso, key: Text, hash: Text --> aeriq_notice_previous() --> None | Datos | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function aeriq_notice_previous(array $a,string $key,string $hash): ?array {
     if ($key==='') return null;
     $row=aeriq_one('SELECT aviso_id,contenido_hash FROM aviso_peticiones WHERE autor_id=? AND peticion_uuid=?',[(int)$a['usuario_id'],$key]);
@@ -147,13 +166,31 @@ function aeriq_notice_previous(array $a,string $key,string $hash): ?array {
     aeriq_notice_own($a,(int)$row['aviso_id']);
     return ['ok'=>true,'id'=>(int)$row['aviso_id'],'message'=>'Mensaje enviado.','repeated'=>true];
 }
+// ----------------------------------------------------------------
+//
+// # effects: escribe en la base de datos
+// a: Acceso, key: Text, hash: Text --> aeriq_notice_reserve()
+//
+// ----------------------------------------------------------------
 function aeriq_notice_reserve(array $a,string $key,string $hash): void {
     if ($key!=='') aeriq_sql('INSERT INTO aviso_peticiones(autor_id,peticion_uuid,contenido_hash) VALUES(?,?,?)',[(int)$a['usuario_id'],$key,$hash]);
 }
+// ----------------------------------------------------------------
+//
+// # effects: escribe en la base de datos
+// a: Acceso, key: Text, id: N --> aeriq_notice_confirm()
+//
+// ----------------------------------------------------------------
 function aeriq_notice_confirm(array $a,string $key,int $id): void {
     if ($key!=='') aeriq_sql('UPDATE aviso_peticiones SET aviso_id=? WHERE autor_id=? AND peticion_uuid=?',[$id,(int)$a['usuario_id'],$key]);
 }
 
+// ----------------------------------------------------------------
+//
+// # effects: escribe en la base de datos
+// a: Acceso, d: Datos --> aeriq_notice_create() --> Datos | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function aeriq_notice_create(array $a,array $d): array {
     $to=aeriq_int($d['to']??null);
     $subject=aeriq_notice_text($d,'subject',160,'Escribe el asunto (máximo 160 caracteres).');
@@ -171,10 +208,12 @@ function aeriq_notice_create(array $a,array $d): array {
     return ['ok'=>true,'id'=>$id,'message'=>'Mensaje enviado.'];
 }
 
-/**
- * Diseño lógico: a: Text, d: Text --> aeriq_notice_reply() --> Text
- * Descripción: Procesa aeriq notice reply y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: escribe en la base de datos
+// a: Acceso, d: Datos --> aeriq_notice_reply() --> Datos | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function aeriq_notice_reply(array $a,array $d): array {
     $id=aeriq_int($d['id']??null);$me=(int)$a['usuario_id'];
     $text=aeriq_notice_text($d,'message',AERIQ_AVISO_MAX,'Escribe el mensaje (máximo '.AERIQ_AVISO_MAX.' caracteres).');
@@ -199,20 +238,23 @@ function aeriq_notice_reply(array $a,array $d): array {
     return ['ok'=>true,'id'=>$id,'message'=>'Respuesta enviada.'];
 }
 
-/**
- * Diseño lógico: a: Text, d: Text --> aeriq_notice_close() --> Text
- * Descripción: Procesa aeriq notice close y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: escribe en la base de datos
+// a: Acceso, d: Datos --> aeriq_notice_close() --> Datos
+//
+// ----------------------------------------------------------------
 function aeriq_notice_close(array $a,array $d): array {
     $id=aeriq_int($d['id']??null);aeriq_notice_own($a,$id);
     aeriq_sql("UPDATE avisos SET estado_id=(SELECT id FROM estados_aviso WHERE codigo='cerrado'),actualizado_en=UTC_TIMESTAMP(3) WHERE id=?",[$id]);
     return ['ok'=>true,'id'=>$id,'message'=>'Conversación cerrada. Si respondes, se vuelve a abrir.'];
 }
 
-/**
- * Diseño lógico: a: Text, method: Text, action: Text --> aeriq_notice_route() --> Text
- * Descripción: Procesa aeriq notice route y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// a: Acceso, method: Text, action: Text --> aeriq_notice_route() --> Datos | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function aeriq_notice_route(array $a,string $method,string $action): array {
     if (!aeriq_org($a)) throw new AeriqError('Los mensajes son para cuentas de una organización.','forbidden');
     if ($method==='GET' && $action==='notices') return aeriq_notices($a);

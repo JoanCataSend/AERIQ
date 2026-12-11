@@ -2,7 +2,7 @@ package com.aeriq.app.data;
 /*
  * Fichero: Notices.java
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/android/app/src/main/java/com/aeriq/app/data.
+ * Descripción: Cliente de mobile-avisos.php: avisos entre personas de la organización.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -19,20 +19,27 @@ import java.util.List;
  */
 public final class Notices {
 
-    /**
-     * Diseño lógico: Notices() --> Text
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         Notices() -->
+    //
+    // ----------------------------------------------------------------
     private Notices() {}
 
-    /**
-     * Diseño lógico: data: Text --> Summary() --> Text
-     * Descripción: Procesa summary y devuelve el resultado correspondiente.
-     */
     public static final class Summary {
         public final long id;
         public final String subject, state, stateName, updatedAt, withName, withRole, last;
         public final boolean fresh, closed;
+        // ----------------------------------------------------------------
+        //
+        // + data: Datos
+        //     -->
+        //         Summary() -->
+        //     <--
+        // 0 | JSONException
+        //
+        // ----------------------------------------------------------------
         Summary(JSONObject data) throws JSONException {
             id = data.getLong("id");
             subject = data.optString("asunto");
@@ -47,13 +54,18 @@ public final class Notices {
         }
     }
 
-    /**
-     * Diseño lógico: data: Text --> Contact() --> Text
-     * Descripción: Procesa contact y devuelve el resultado correspondiente.
-     */
     public static final class Contact {
         public final long id;
         public final String name, role, campaign;
+        // ----------------------------------------------------------------
+        //
+        // + data: Datos
+        //     -->
+        //         Contact() -->
+        //     <--
+        // 0 | JSONException
+        //
+        // ----------------------------------------------------------------
         Contact(JSONObject data) throws JSONException {
             id = data.getLong("id");
             name = data.optString("nombre");
@@ -61,10 +73,14 @@ public final class Notices {
             campaign = data.isNull("campana") ? "" : data.optString("campana");
         }
 
-        /**
-         * Diseño lógico: label() --> Text
-         * Descripción: Procesa label y devuelve el resultado correspondiente.
-         */
+        // ----------------------------------------------------------------
+        //
+        // +
+        //         label() <--
+        //     <--
+        // Text
+        //
+        // ----------------------------------------------------------------
         public String label() { return name + " · " + role + (campaign.isEmpty() ? "" : " · " + campaign); }
     }
 
@@ -73,10 +89,15 @@ public final class Notices {
         public final List<Contact> contacts;
         public final int unread;
 
-      /**
-       * Diseño lógico: data: Text --> Inbox() --> Text
-       * Descripción: Procesa inbox y devuelve el resultado correspondiente.
-       */
+        // ----------------------------------------------------------------
+        //
+        // + data: Datos
+        //     -->
+        //         Inbox() -->
+        //     <--
+        // 0 | JSONException
+        //
+        // ----------------------------------------------------------------
         Inbox(JSONObject data) throws JSONException {
             List<Summary> rows = new ArrayList<>();
             JSONArray list = data.getJSONArray("notices");
@@ -89,26 +110,36 @@ public final class Notices {
             unread = data.optInt("unread");
         }
 
-        /**
-         * Diseño lógico: Inbox() --> Text
-         * Descripción: Procesa inbox y devuelve el resultado correspondiente.
-         */
+        // ----------------------------------------------------------------
+        //
+        // -
+        //         Inbox() -->
+        //
+        // ----------------------------------------------------------------
         private Inbox() {
             notices = Collections.emptyList();
             contacts = Collections.emptyList();
             unread = 0;
         }
 
-        /**
-         * Diseño lógico: empty() --> Text
-         * Descripción: Procesa empty y devuelve el resultado correspondiente.
-         */
+        // ----------------------------------------------------------------
+        //
+        // +
+        //         empty() --x
+        //     <--
+        // Inbox
+        //
+        // ----------------------------------------------------------------
         public static Inbox empty() { return new Inbox(); }
 
-        /**
-         * Diseño lógico: open() --> Z
-         * Descripción: Procesa open y devuelve el resultado correspondiente.
-         */
+        // ----------------------------------------------------------------
+        //
+        // +
+        //         open() <--
+        //     <--
+        // Z
+        //
+        // ----------------------------------------------------------------
         public int open() {
             int count = 0;
             for (Summary notice : notices) if (!notice.closed) count++;
@@ -120,10 +151,15 @@ public final class Notices {
         public final String author, text, createdAt;
         public final boolean mine;
 
-      /**
-       * Diseño lógico: data: Text --> Message() --> Text
-       * Descripción: Procesa message y devuelve el resultado correspondiente.
-       */
+        // ----------------------------------------------------------------
+        //
+        // + data: Datos
+        //     -->
+        //         Message() -->
+        //     <--
+        // 0 | JSONException
+        //
+        // ----------------------------------------------------------------
         Message(JSONObject data) throws JSONException {
             author = data.optString("autor");
             text = data.optString("texto");
@@ -132,15 +168,20 @@ public final class Notices {
         }
     }
 
-    /**
-     * Diseño lógico: data: Text --> Conversation() --> Text
-     * Descripción: Procesa conversation y devuelve el resultado correspondiente.
-     */
     public static final class Conversation {
         public final long id;
         public final String subject, state, stateName, createdAt, withName, withRole;
         public final boolean closed;
         public final List<Message> messages;
+        // ----------------------------------------------------------------
+        //
+        // + data: Datos
+        //     -->
+        //         Conversation() -->
+        //     <--
+        // 0 | JSONException
+        //
+        // ----------------------------------------------------------------
         Conversation(JSONObject data) throws JSONException {
             JSONObject notice = data.getJSONObject("notice");
             id = notice.getLong("id");
@@ -158,15 +199,25 @@ public final class Notices {
         }
     }
 
-    /**
-     * Diseño lógico: data: Text --> inbox() --> Text
-     * Descripción: Procesa inbox y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + data: Datos
+    //     -->
+    //         inbox() --x
+    //     <--
+    // Inbox | JSONException
+    //
+    // ----------------------------------------------------------------
     static Inbox inbox(JSONObject data) throws JSONException { return new Inbox(data); }
 
-    /**
-     * Diseño lógico: data: Text --> conversation() --> Text
-     * Descripción: Procesa conversation y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + data: Datos
+    //     -->
+    //         conversation() --x
+    //     <--
+    // Conversation | JSONException
+    //
+    // ----------------------------------------------------------------
     static Conversation conversation(JSONObject data) throws JSONException { return new Conversation(data); }
 }

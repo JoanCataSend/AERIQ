@@ -1,6 +1,6 @@
 // Fichero: build.gradle.kts
 // Autor: Codigo Norte
-// Descripción: Archivo fuente de src/android/app.
+// Descripción: Configuración de compilación del módulo de la app Android (SDK, dependencias y pruebas).
 // Fecha: 2026-09-25
 // Copyright (c) 2026 Codigo Norte
 import java.util.Properties

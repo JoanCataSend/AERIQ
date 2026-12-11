@@ -1,7 +1,7 @@
 /*
  * Fichero: Bateria.h
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/firmware/NodoO3.
+ * Descripción: Prueba de autonomía: lectura del medidor de batería.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -25,10 +25,15 @@ class Bateria {
   uint16_t milivoltiosActual = 0;
 
   // Una lectura I2C de 2 bytes: llamada sincronica acotada (< 1 ms a 100 kHz).
-  /**
-   * Diseño lógico: registro: N --> leer() --> (exito: B, valor: N)
-   * Descripción: Lee el registro de batería por I2C y devuelve el éxito junto con el valor obtenido.
-   */
+  // ----------------------------------------------------------------
+  //
+  // - registro: N
+  //     -->
+  //         leer() -->
+  //     <--
+  // (exito: B, valor: N)
+  //
+  // ----------------------------------------------------------------
   bool leer(uint8_t registro, uint16_t &valor) {
     Wire.beginTransmission(DIRECCION);
     Wire.write(registro);
@@ -40,19 +45,28 @@ class Bateria {
   }
 
  public:
-  /**
-   * Diseño lógico: begin()
-   * Descripción: Inicializa el bus I2C del medidor a 100 kHz.
-   */
+  // ----------------------------------------------------------------
+  //
+  // +
+  //         begin() -->
+  //
+  // Inicializa el bus I2C del medidor a 100 kHz.
+  //
+  // ----------------------------------------------------------------
   void begin() {
     Wire.begin();
     Wire.setClock(100000);
   }
   // Lee al arrancar y despues cada 30 s. Se llama en cada vuelta de loop().
-  /**
-   * Diseño lógico: ahora: N --> actualizar()
-   * Descripción: Actualiza el porcentaje y la tensión cuando vence el intervalo de lectura; marca la batería como desconocida si falla el medidor.
-   */
+  // ----------------------------------------------------------------
+  //
+  // + ahora: N
+  //     -->
+  //         actualizar() -->
+  //
+  // Actualiza el porcentaje y la tensión cuando vence el intervalo de lectura; marca la batería como desconocida si falla el medidor.
+  //
+  // ----------------------------------------------------------------
   void actualizar(uint32_t ahora) {
     if (!pendiente && !transcurrido(ahora, ultima, PERIODO_MS)) return;
     pendiente = false;
@@ -66,20 +80,38 @@ class Bateria {
     porcentajeActual = porcentajeMax17048(soc);
     milivoltiosActual = milivoltiosMax17048(vcell);
   }
-  /**
-   * Diseño lógico: conocida() --> B
-   * Descripción: Indica si se obtuvo una lectura válida del medidor de batería.
-   */
+  // ----------------------------------------------------------------
+  //
+  // +
+  //         conocida() <--
+  //     <--
+  // B
+  //
+  // Indica si se obtuvo una lectura válida del medidor de batería.
+  //
+  // ----------------------------------------------------------------
   bool conocida() const { return porcentajeActual >= 0; }
-  /**
-   * Diseño lógico: porcentaje() --> Z
-   * Descripción: Devuelve el porcentaje de carga medido, o -1 si no está disponible.
-   */
+  // ----------------------------------------------------------------
+  //
+  // +
+  //         porcentaje() <--
+  //     <--
+  // Z
+  //
+  // Devuelve el porcentaje de carga medido, o -1 si no está disponible.
+  //
+  // ----------------------------------------------------------------
   int16_t porcentaje() const { return porcentajeActual; }
-  /**
-   * Diseño lógico: milivoltios() --> N
-   * Descripción: Devuelve la tensión medida en milivoltios, o 0 si no hay lectura válida.
-   */
+  // ----------------------------------------------------------------
+  //
+  // +
+  //         milivoltios() <--
+  //     <--
+  // N
+  //
+  // Devuelve la tensión medida en milivoltios, o 0 si no hay lectura válida.
+  //
+  // ----------------------------------------------------------------
   uint16_t milivoltios() const { return conocida() ? milivoltiosActual : 0; }
 };
 }

@@ -1,0 +1,163 @@
+<!--
+ * Fichero: solicitar.html
+ * Autor: Codigo Norte
+ * Descripción: Formulario de solicitud de presupuesto o estudio.
+ * Fecha: 2026-09-25
+ * Copyright (c) 2026 Codigo Norte
+-->
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<meta name="description" content="Cuéntale a Código Norte qué necesitas: kits AERIQ para tu organización o un estudio temporal de ozono.">
+<title>Solicitar información · AERIQ</title>
+<link rel="icon" href="assets/aeriq_mark.png">
+<link rel="stylesheet" href="aeriq.css">
+<script src="auth-client.js"></script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+</svg>
+<header class="site-header">
+  <div class="container header-inner">
+    <a href="index.html" class="brand" aria-label="AERIQ, inicio"><img src="assets/aeriq_logo.png" alt="AERIQ" width="926" height="288"></a>
+    <nav class="main-nav" id="primary-navigation" aria-label="Principal"><a href="mapa.html">Mapa</a><a href="sensor.html">El sensor</a><a href="nosotros.html">Nosotros</a><a class="nav-cta" href="solicitar.html">Contáctanos</a></nav>
+    <div class="header-actions">
+      <a href="login.html" class="link-login" id="account-link">Iniciar sesión</a>
+      <a href="solicitar.html" class="btn btn-primary btn-sm">Contáctanos</a>
+    </div>
+    <button class="mobile-toggle" type="button" data-menu-toggle aria-controls="primary-navigation" aria-expanded="false" aria-label="Abrir menú"><svg aria-hidden="true"><use href="#i-menu"/></svg></button>
+  </div>
+</header>
+<main class="page">
+  <div class="container request-page">
+    <div class="page-head is-centered"><h1>Cuéntanos qué necesitas</h1><p>Te proponemos la solución que mejor encaja, sin compromiso. Enviar este formulario no es una compra.</p></div>
+    <div class="request-layout">
+      <section class="panel" aria-label="Formulario de solicitud" id="request-panel">
+        <form id="service-form" novalidate>
+          <div class="form-summary" id="form-summary" role="alert" hidden></div>
+
+          <h2 class="form-section-title">¿Qué necesitas?</h2>
+          <fieldset class="choice-group" id="interest-group" aria-describedby="interest-error">
+            <legend>Me interesa</legend>
+            <div class="choice-cards" id="interest-options" data-loading>
+              <p class="field-help">Cargando opciones…</p>
+            </div>
+            <small class="field-error" id="interest-error"></small>
+          </fieldset>
+          <label class="field">Tipo de organización
+            <select name="orgType" id="org-type" required aria-describedby="orgType-error"><option value="">Selecciona una opción</option></select>
+            <small class="field-error" id="orgType-error"></small>
+          </label>
+
+          <h2 class="form-section-title">Tus datos</h2>
+          <div class="form-grid">
+            <label class="field">Nombre de la organización
+              <input name="entity" required maxlength="180" autocomplete="organization" placeholder="Ayuntamiento de Gandia" aria-describedby="entity-error">
+              <small class="field-error" id="entity-error"></small>
+            </label>
+            <label class="field">Persona de contacto
+              <input name="contact" required maxlength="160" autocomplete="name" aria-describedby="contact-error">
+              <small class="field-error" id="contact-error"></small>
+            </label>
+            <label class="field">Correo electrónico
+              <input name="email" type="email" required maxlength="254" autocomplete="email" placeholder="nombre@organizacion.es" aria-describedby="email-error email-hint">
+              <small class="field-error" id="email-error"></small>
+              <small class="field-help" id="email-hint" hidden></small>
+            </label>
+            <label class="field"><span class="field-label">Teléfono <span class="optional">(opcional)</span></span>
+              <input name="phone" type="tel" inputmode="numeric" maxlength="9" autocomplete="tel-national" placeholder="600123456" aria-describedby="phone-error phone-help">
+              <small class="field-error" id="phone-error"></small>
+              <small class="field-help" id="phone-help">9 cifras, sin prefijo.</small>
+            </label>
+          </div>
+
+          <h2 class="form-section-title">Dónde y para qué</h2>
+          <div class="form-grid">
+            <label class="field">Municipio
+              <input name="municipality" required maxlength="120" autocomplete="address-level2" aria-describedby="municipality-error">
+              <small class="field-error" id="municipality-error"></small>
+            </label>
+            <label class="field">Provincia
+              <select name="province" id="province" required autocomplete="address-level1" aria-describedby="province-error"><option value="">Selecciona una provincia</option></select>
+              <small class="field-error" id="province-error"></small>
+            </label>
+          </div>
+          <label class="field">Zona o instalaciones que quieres medir
+            <input name="zone" required maxlength="200" placeholder="Parque central y calles del casco antiguo" aria-describedby="zone-error">
+            <small class="field-error" id="zone-error"></small>
+          </label>
+          <fieldset class="choice-group" id="objectives-group" aria-describedby="objectives-error">
+            <legend>Objetivo de la medición <span class="optional">(marca uno o varios)</span></legend>
+            <div class="check-list" id="objective-options"></div>
+            <small class="field-error" id="objectives-error"></small>
+          </fieldset>
+
+          <div class="study-fields" data-study hidden>
+            <div class="form-grid">
+              <label class="field"><span class="field-label">Superficie aproximada (m²) <span class="optional">(opcional)</span></span>
+                <input name="surface" type="number" min="1" step="any" inputmode="decimal" aria-describedby="surface-error surface-help" disabled>
+                <small class="field-error" id="surface-error"></small>
+                <small class="field-help" id="surface-help">Si no la sabes, déjala vacía: la estimamos nosotros.</small>
+              </label>
+              <label class="field">Duración del estudio
+                <select name="duration" id="duration" required aria-describedby="duration-error" disabled><option value="">Selecciona una duración</option></select>
+                <small class="field-error" id="duration-error"></small>
+              </label>
+              <label class="field"><span class="field-label">Inicio orientativo <span class="optional">(opcional)</span></span>
+                <input name="startMonth" type="month" aria-describedby="startMonth-error" disabled>
+                <small class="field-error" id="startMonth-error"></small>
+              </label>
+            </div>
+          </div>
+
+          <label class="field">Cuéntanos más
+            <textarea name="needs" required maxlength="6000" rows="5" placeholder="Qué te preocupa, qué te gustaría saber y qué resultados o informes esperas recibir." aria-describedby="needs-error needs-count"></textarea>
+            <span class="field-foot"><small class="field-error" id="needs-error"></small><small class="char-count" id="needs-count" aria-live="polite">0 / 6000</small></span>
+          </label>
+          <div class="hp" aria-hidden="true"><label>Sitio web<input name="website" tabindex="-1" autocomplete="off"></label></div>
+          <label class="agree field-check"><input name="consent" type="checkbox" required aria-describedby="consent-error"> Autorizo a Código Norte a usar estos datos para gestionar y responder esta solicitud.</label>
+          <small class="field-error" id="consent-error"></small>
+          <button type="submit" class="btn btn-primary" id="submit-request">Enviar solicitud</button>
+          <p id="service-feedback" class="form-feedback" role="status" aria-live="polite"></p>
+        </form>
+        <div class="request-success" id="request-success" hidden tabindex="-1">
+          <span class="success-icon" aria-hidden="true"><svg><use href="#i-check"/></svg></span>
+          <h2 id="success-title">Solicitud recibida</h2>
+          <p id="success-text"></p>
+          <dl class="success-summary" id="success-summary"></dl>
+          <div class="button-row"><a class="btn btn-primary" href="index.html">Volver al menú</a></div>
+        </div>
+      </section>
+      <aside class="panel">
+        <h2>Qué pasa después</h2>
+        <ol class="next-steps">
+          <li><strong>Revisamos tu solicitud.</strong> Verás un número de referencia en cuanto la envíes.</li>
+          <li><strong>Te proponemos una solución.</strong> Cuántos sensores necesitas o cómo plantear el estudio, según la zona y tus objetivos.</li>
+          <li><strong>Presupuesto definitivo, sin compromiso.</strong> Lo preparamos después de revisar las necesidades del estudio. Nada se compra ni se cobra hasta que lo aceptes.</li>
+        </ol>
+      </aside>
+    </div>
+    <p class="note is-centered">Las mediciones del sensor requieren validación y no sustituyen a los sistemas oficiales de vigilancia ambiental.</p>
+  </div>
+</main>
+<footer class="footer">
+  <div class="container">
+    <div class="footer-top">
+      <a href="index.html" class="footer-brand"><img src="assets/codigo-norte-logo.svg?v=2" alt="Código Norte" width="220" height="41"><span>Medir para comprender.</span></a>
+      <nav aria-label="Pie de página"><a href="mapa.html">Mapa</a><a href="sensor.html">El sensor</a><a href="nosotros.html">Nosotros</a><a href="solicitar.html">Solicitar presupuesto</a></nav>
+    </div>
+    <div class="footer-bottom"><span>© 2026 AERIQ · Código Norte</span></div>
+  </div>
+</footer>
+
+<script src="aeriq-client.js" defer></script>
+<script src="solicitudes.js" defer></script>
+<script src="workspace-nav.js" defer></script>
+<script src="precarga-3d.js" defer></script>
+</body>
+</html>

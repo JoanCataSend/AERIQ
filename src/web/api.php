@@ -2,7 +2,7 @@
 /*
  * Fichero: api.php
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/web.
+ * Descripción: Adaptador de compatibilidad de solo lectura con la API antigua (api.php?accion=…).
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */

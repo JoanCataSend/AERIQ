@@ -2,7 +2,7 @@ package com.aeriq.app.ui;
 /*
  * Fichero: NoticeScreens.java
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/android/app/src/main/java/com/aeriq/app/ui.
+ * Descripción: Pantallas de avisos: lista, conversación y nuevo aviso.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -31,20 +31,29 @@ public final class NoticeScreens {
     private final Views ui;
     private boolean onlyOpen = true;
 
-    /**
-     * Diseño lógico: activity: Text, ui: Text --> NoticeScreens() --> Text
-     * Descripción: Procesa notice screens y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + activity: MainActivity, ui: Views
+    //     -->
+    //         NoticeScreens() -->
+    //
+    // ----------------------------------------------------------------
     public NoticeScreens(MainActivity activity, Views ui) {
         this.activity = activity;
         this.ui = ui;
         onlyOpen = activity.screenState().map.getBoolean("noticesOnlyOpen", true);
     }
 
-    /**
-     * Diseño lógico: body: Text, padding: Z --> panel() --> Text
-     * Descripción: Procesa panel y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - body: Vista, padding: Z
+    //     -->
+    //         panel() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     private LinearLayout panel(LinearLayout body, int padding) {
         LinearLayout panel = ui.column();
         ui.surface(panel, 30);
@@ -55,10 +64,16 @@ public final class NoticeScreens {
         return panel;
     }
 
-    /**
-     * Diseño lógico: state: Text, label: Text --> pill() --> Text
-     * Descripción: Procesa pill y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - state: Text, label: Text
+    //     -->
+    //         pill() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     private TextView pill(String state, String label) {
         int bg = "abierto".equals(state) ? OPEN_BG : "respondido".equals(state) ? ANSWERED_BG : CLOSED_BG;
         int fg = "abierto".equals(state) ? OPEN_TEXT : "respondido".equals(state) ? ANSWERED_TEXT : MUTED;
@@ -68,10 +83,16 @@ public final class NoticeScreens {
         return pill;
     }
 
-    /**
-     * Diseño lógico: parent: Text, status: Text --> status() --> Text
-     * Descripción: Procesa status y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - parent: Vista, status: Text
+    //     -->
+    //         status() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     private TextView status(LinearLayout parent, String status) {
         TextView view = ui.text(status, 13, true, status.startsWith("No se pudo") ? RED : GREEN);
         view.setPadding(0, ui.dp(10), 0, 0);
@@ -79,10 +100,15 @@ public final class NoticeScreens {
         return view;
     }
 
-    /**
-     * Diseño lógico: parent: Text, label: Text, hint: Text, lines: Z --> area() --> Text
-     * Descripción: Procesa area y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - parent: Vista, label: Text, hint: Text, lines: Z
+    //     -->
+    //         area() <--
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     private EditText area(LinearLayout parent, String label, String hint, int lines) {
         EditText input = ui.field(parent, label, "", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
             | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
@@ -95,12 +121,19 @@ public final class NoticeScreens {
         return input;
     }
 
-    // ================================================================= Bandeja
+    // ================================================================
+    // BLOQUE · Bandeja de avisos
+    // Este bloque: lista de avisos abiertos o todos, con su estado y los no leídos.
+    // ================================================================
 
-    /**
-     * Diseño lógico: body: Text, inbox: Text, status: Text --> inbox()
-     * Descripción: Procesa inbox y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // + body: Vista, inbox: Inbox, status: Text
+    //     -->
+    //         inbox() -->
+    //
+    // ----------------------------------------------------------------
     public void inbox(LinearLayout body, Notices.Inbox inbox, String status) {
         LinearLayout intro = panel(body, 18);
         intro.addView(ui.text("Mensajería de tu equipo", 19, true, INK));
@@ -159,10 +192,16 @@ public final class NoticeScreens {
         }
     }
 
-    /**
-     * Diseño lógico: notice: Text --> row() --> Text
-     * Descripción: Procesa row y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - notice: Summary
+    //     -->
+    //         row() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     private View row(Notices.Summary notice) {
         LinearLayout row = ui.row();
         row.setGravity(Gravity.TOP);
@@ -193,12 +232,19 @@ public final class NoticeScreens {
         return row;
     }
 
-    // ================================================================= Conversación
+    // ================================================================
+    // BLOQUE · Conversación
+    // Este bloque: mensajes de un aviso y caja para responder.
+    // ================================================================
 
-    /**
-     * Diseño lógico: body: Text, notice: Text, status: Text --> conversation()
-     * Descripción: Procesa conversation y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // + body: Vista, notice: Conversation, status: Text
+    //     -->
+    //         conversation() -->
+    //
+    // ----------------------------------------------------------------
     public void conversation(LinearLayout body, Notices.Conversation notice, String status) {
         if (notice == null) {
             LinearLayout wait = panel(body, 18);
@@ -248,12 +294,19 @@ public final class NoticeScreens {
         if (!notice.closed) ui.outline(reply, "Cerrar conversación", () -> activity.closeNotice(notice.id));
     }
 
-    // ================================================================= Nuevo aviso
+    // ================================================================
+    // BLOQUE · Nuevo aviso
+    // Este bloque: formulario para escribir un aviso a otra persona de la organización.
+    // ================================================================
 
-    /**
-     * Diseño lógico: body: Text, inbox: Text --> compose()
-     * Descripción: Procesa compose y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // + body: Vista, inbox: Inbox
+    //     -->
+    //         compose() -->
+    //
+    // ----------------------------------------------------------------
     public void compose(LinearLayout body, Notices.Inbox inbox) {
         LinearLayout form = panel(body, 18);
         form.addView(ui.text("¿A quién escribes?", 17, true, INK));

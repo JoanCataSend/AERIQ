@@ -1,14 +1,6 @@
 # Fichero: 1-instalar.sql
 # Autor: Codigo Norte
-# Descripción: Archivo fuente de src/database.
-# Fecha: 2026-09-25
-# Copyright (c) 2026 Codigo Norte
-# Autor: Codigo Norte
-# Descripción: Archivo fuente de src/database.
-# Fecha: 2026-09-25
-# Copyright (c) 2026 Codigo Norte
-# Autor: Codigo Norte
-# Descripción: Archivo fuente de src/database.
+# Descripción: Instalación completa (destructiva): tablas, vistas, catálogos, organización inicial y admin principal.
 # Fecha: 2026-09-25
 # Copyright (c) 2026 Codigo Norte
 -- =====================================================================

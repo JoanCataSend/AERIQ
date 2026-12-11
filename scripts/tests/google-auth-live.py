@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Fichero: google-auth-live.py
 # Autor: Codigo Norte
-# Descripción: Archivo fuente de scripts/tests.
+# Descripción: Prueba contra el despliegue real: un token de Google inválido debe rechazarse.
 # Fecha: 2026-09-25
 # Copyright (c) 2026 Codigo Norte
 
@@ -32,9 +32,11 @@ class Response:
     content_type: str
     body: str
 
-# Diseño lógico: url: Text, opener: Text, data: Text --> request() --> Text
-# Descripción: Envía una solicitud al servicio y devuelve la respuesta validada.
-
+# ----------------------------------------------------------------
+#
+# url: Text, opener: Text, data: Text --> request() --> Text
+#
+# ----------------------------------------------------------------
 def request(url: str, opener: urllib.request.OpenerDirector, data: Optional[dict] = None) -> Response:
     payload = None
     headers = {"Accept": "application/json", "User-Agent": "AERIQ-Google-Test/1.0"}
@@ -51,9 +53,13 @@ def request(url: str, opener: urllib.request.OpenerDirector, data: Optional[dict
     except urllib.error.HTTPError as error:
         return Response(error.code, error.headers.get("content-type", ""), error.read().decode("utf-8", "replace"))
 
-# Diseño lógico: main() --> Z
-# Descripción: Coordina la ejecución del programa y devuelve su código de salida.
-
+# ----------------------------------------------------------------
+#
+# main() --> Z
+#
+# Coordina la ejecución del programa y devuelve su código de salida.
+#
+# ----------------------------------------------------------------
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", default="https://jcatsen.upv.edu.es/AERIQ/")
@@ -65,9 +71,13 @@ def main() -> int:
     passed = 0
     failed = 0
 
-    # Diseño lógico: condition: B, label: Text, detail: Text --> check() --> Text
-    # Descripción: Registra un fallo con su mensaje cuando la condición evaluada es falsa.
-
+    # ----------------------------------------------------------------
+    #
+    # condition: B, label: Text, detail: Text --> check() --> Text
+    #
+    # Registra un fallo con su mensaje cuando la condición evaluada es falsa.
+    #
+    # ----------------------------------------------------------------
     def check(condition: bool, label: str, detail: str = "") -> None:
         nonlocal passed, failed
         if condition:

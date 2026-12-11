@@ -2,7 +2,7 @@
 /*
  * Fichero: AeriqCore.php
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/web/server.
+ * Descripción: Casos de uso del dominio: permisos, campañas, equipo, sensores, ingesta, informes, mapa y solicitudes.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -15,10 +15,17 @@ require_once __DIR__.'/../communication/MailTransport.php';
 require_once __DIR__.'/../database/SqlGateway.php';
 require_once __DIR__.'/../database/AeriqRepository.php';
 
-/**
- * Diseño lógico: id: Z --> aeriq_access() --> Text
- * Descripción: Describe la operación realizada y su resultado.
- */
+// ================================================================
+// BLOQUE · Acceso y permisos
+// Este bloque: construye el acceso de la cuenta (organización, rol y permisos) leyéndolo siempre de la
+// base de datos, nunca del JSON del cliente, y decide qué acciones del portal puede hacer.
+// ================================================================
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// id: N --> aeriq_access() --> Acceso | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function aeriq_access(int $id): array {
     $a=AeriqRepository::one(AeriqQueryCatalog::Q_AERIQ_ACCESS_1,[$id]);
     if (!$a) throw new AeriqError('Cuenta no disponible.','unauthenticated');
@@ -29,16 +36,18 @@ function aeriq_access(int $id): array {
     if ($a['rol']==='admin_campana' && !$a['campana_id']) $a['permisos']=[];
     return $a;
 }
-/**
- * Diseño lógico: access: Text, permission: Text --> aeriq_can() --> B
- * Descripción: Procesa aeriq can y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// access: Acceso, permission: Text --> aeriq_can() --> B
+//
+// ----------------------------------------------------------------
 function aeriq_can(array $access, string $permission): bool { return in_array($permission,$access['permisos']??[],true); }
 
-/**
- * Diseño lógico: u: Text, permission: Text --> aeriq_ready() --> Text
- * Descripción: Procesa aeriq ready y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// u: Usuario, permission: None | Text --> aeriq_ready() --> Acceso | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function aeriq_ready(array $u, ?string $permission = null): array {
     auth_login_allowed($u); $a=aeriq_access((int)$u['id']);
     if ((int)$a['cambiar_clave']) throw new AeriqError('Activa tu cuenta sustituyendo la contraseña temporal.','activation_required');
@@ -46,14 +55,17 @@ function aeriq_ready(array $u, ?string $permission = null): array {
     if ($permission!==null && !aeriq_can($a,$permission)) throw new AeriqError('Tu función no permite esta operación.','forbidden');
     return $a;
 }
-/**
- * Diseño lógico: usuario: Usuario, accion: Text, metodo: Text, filtros: FiltrosPanel --> aeriq_portal_access() --> acceso: Acceso
- * Descripción: aplica la política de permisos del portal según la operación solicitada.
- */
-/**
- * Diseño lógico: user: Text, action: Text, method: Text, filters: Text --> aeriq_portal_access() --> Text
- * Descripción: Procesa aeriq portal access y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// user: Usuario, action: Text, method: Text, filters: FiltrosPanel
+//     -->
+//         aeriq_portal_access()
+//     <--
+// Acceso | Error{ msg: Text }
+//
+// Aplica la política de permisos del portal según la operación solicitada.
+//
+// ----------------------------------------------------------------
 function aeriq_portal_access(array $user,string $action,string $method,array $filters=[]): array {
     if ($action==='map' && $method==='GET') return aeriq_ready($user,'mapa.organizacion');
     if (($action==='requests' && $method==='GET') || ($action==='request-pending' && $method==='GET') || (in_array($action,['request-status','request-reopen','request-reply','request-seen','request-inbox'],true) && $method==='POST')) return aeriq_ready($user,'solicitudes.gestionar');
@@ -63,7 +75,7 @@ function aeriq_portal_access(array $user,string $action,string $method,array $fi
     if (str_starts_with($action,'notice')) return $access;
 
     if ($action==='campaign' && $method==='POST') return aeriq_ready($user,'campanas.gestionar');
-    if (($action==='device' || $action==='campaign-settings') && $method==='POST') return aeriq_ready($user,'equipo.gestionar');
+    if (in_array($action,['device','device-delete','campaign-settings'],true) && $method==='POST') return aeriq_ready($user,'equipo.gestionar');
     if ($action==='readings' && $method==='GET') {
         $access=aeriq_ready($user,'informes.ver');
         if (!empty($filters['export'])) aeriq_ready($user,'datos.exportar');
@@ -73,82 +85,126 @@ function aeriq_portal_access(array $user,string $action,string $method,array $fi
         if (!aeriq_can($access,'campanas.gestionar') && !aeriq_can($access,'equipo.gestionar')) throw new AeriqError('Tu función no permite crear cuentas.','forbidden');
         return $access;
     }
-    if (in_array($action,['dashboard','worker-edit','worker-status','worker-invite'],true)) {
+    if (in_array($action,['dashboard','worker-edit','worker-status','worker-invite','worker-delete'],true)) {
         if (!aeriq_can($access,'informes.ver') && !aeriq_can($access,'campanas.gestionar')) throw new AeriqError('Tu función no permite esta operación.','forbidden');
         return $access;
     }
     if (!aeriq_can($access,'informes.ver') && !aeriq_can($access,'campanas.gestionar')) throw new AeriqError('Tu función no permite esta operación.','forbidden');
     return $access;
 }
-/**
- * Diseño lógico: v: Text, min: Z, max: Z --> aeriq_int() --> Z
- * Descripción: Procesa aeriq int y devuelve el resultado correspondiente.
- */
+
+// ================================================================
+// BLOQUE · Validación de entradas
+// Este bloque: convierte y acota los valores que llegan del cliente; si un valor no es válido se lanza
+// AeriqError y la petición no sigue.
+// ================================================================
+// ----------------------------------------------------------------
+//
+// v: Datos, min: Z, max: Z --> aeriq_int() --> Z | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function aeriq_int(mixed $v, int $min=1, int $max=PHP_INT_MAX): int {
     if (filter_var($v,FILTER_VALIDATE_INT)===false || (int)$v<$min || (int)$v>$max) throw new AeriqError('Número entero fuera de rango.');
     return (int)$v;
 }
-/**
- * Diseño lógico: v: Text, max: Z, optional: B --> aeriq_text() --> Text
- * Descripción: Procesa aeriq text y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// v: Datos, max: Z, optional: B --> aeriq_text() --> Text | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function aeriq_text(mixed $v, int $max=200, bool $optional=false): string {
     if (!is_string($v)) throw new AeriqError('Texto no válido.');
     $v=trim($v); if ((!$optional && $v==='') || strlen($v)>$max) throw new AeriqError('Revisa los campos de texto.'); return $v;
 }
-/**
- * Diseño lógico: v: Text, min: R, max: R --> aeriq_number() --> R
- * Descripción: Procesa aeriq number y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// v: Datos, min: R, max: R --> aeriq_number() --> R | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function aeriq_number(mixed $v,float $min,float $max): float {
     if (!is_numeric($v) || !is_finite((float)$v) || (float)$v<$min || (float)$v>$max) throw new AeriqError('Valor numérico fuera de rango.'); return (float)$v;
 }
-/**
- * Diseño lógico: v: Text --> aeriq_bool() --> Z
- * Descripción: Procesa aeriq bool y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// v: Datos --> aeriq_bool() --> Z | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function aeriq_bool(mixed $v): int { if (!in_array($v,[true,false,0,1,'0','1'],true)) throw new AeriqError('Valor booleano no válido.'); return (int)(bool)$v; }
-/**
- * Diseño lógico: a: Text --> aeriq_org() --> Z
- * Descripción: Procesa aeriq org y devuelve el resultado correspondiente.
- */
+
+// ================================================================
+// BLOQUE · Pertenencia a la organización
+// Este bloque: comprueba que la campaña, el sensor o la fila pedida son de la organización de la
+// cuenta antes de leerlos o cambiarlos.
+// ================================================================
+// ----------------------------------------------------------------
+//
+// a: Acceso --> aeriq_org() --> Z | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function aeriq_org(array $a): int { if (!$a['organizacion_id']) throw new AeriqError('La cuenta no pertenece a una organización.','forbidden'); return (int)$a['organizacion_id']; }
-/**
- * Diseño lógico: table: Text, id: Z, org: Z --> aeriq_own() --> Text
- * Descripción: Procesa aeriq own y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// table: Text, id: N, org: Z --> aeriq_own() --> Datos | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function aeriq_own(string $table,int $id,int $org): array {
     if (!in_array($table,['dispositivos','campanas'],true)) throw new LogicException('Tabla no permitida');
     $r=AeriqRepository::ownedResource($table,$id,$org);
     if (!$r) throw new AeriqError('El recurso no está disponible en tu organización.','not_found'); return $r;
 }
-/**
- * Diseño lógico: a: Text --> aeriq_campaign() --> Z
- * Descripción: Procesa aeriq campaign y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// a: Acceso --> aeriq_campaign() --> None | Z
+//
+// ----------------------------------------------------------------
 function aeriq_campaign(array $a): ?int { return $a['campana_id']===null?null:(int)$a['campana_id']; }
-/**
- * Diseño lógico: campaign: Z, except: Z --> aeriq_campaign_admin() --> Text
- * Descripción: Procesa aeriq campaign admin y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// campaign: Z, except: Z --> aeriq_campaign_admin() --> None | Text
+//
+// ----------------------------------------------------------------
 function aeriq_campaign_admin(int $campaign,int $except=0): ?string {
     $r=AeriqRepository::one(AeriqQueryCatalog::Q_AERIQ_CAMPAIGN_ADMIN_1,[$campaign,$except]);
     return $r?$r['n']:null;
 }
-/**
- * Diseño lógico: id: Z --> aeriq_password_changed()
- * Descripción: Procesa aeriq password changed y devuelve el resultado correspondiente..
- */
+
+// ================================================================
+// BLOQUE · Equipo de la campaña
+// Este bloque: alta, edición, bajas e invitaciones de los operadores. El rol de la cuenta nueva lo
+// decide el servidor según quién la crea.
+// ================================================================
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// id: N --> aeriq_password_changed()
+//
+// ----------------------------------------------------------------
 function aeriq_password_changed(int $id): void {
     AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_PASSWORD_CHANGED_1,[$id]);
 }
 
-/**
- * Diseño lógico: a: Text, d: Text --> aeriq_worker() --> Text
- * Descripción: Procesa aeriq worker y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// v: Datos --> aeriq_phone() --> Text | Error{ msg: Text }
+//
+// Teléfono opcional de una cuenta: vacío o 9 cifras que empiezan por 6, 7, 8 o 9 (como en el formulario público).
+//
+// ----------------------------------------------------------------
+function aeriq_phone(mixed $v): string {
+    $phone=is_string($v)?trim($v):'';
+    if ($phone!=='' && !preg_match('/^[6789][0-9]{8}$/D',$phone)) throw new AeriqError('El teléfono debe tener 9 cifras y empezar por 6, 7, 8 o 9.','invalid_input','phone');
+    return $phone;
+}
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos, envía correo
+// a: Acceso, d: Datos --> aeriq_worker() --> Datos | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function aeriq_worker(array $a,array $d): array {
-    $org=aeriq_org($a);$email=auth_email($d['email']??'');$name=auth_string($d['name']??'',90);$last=auth_string($d['last']??'',120);$phone=aeriq_text($d['phone']??'',40,true);
+    $org=aeriq_org($a);$email=auth_email($d['email']??'');$name=auth_string($d['name']??'',90);$last=auth_string($d['last']??'',120);$phone=aeriq_phone($d['phone']??'');
     // El admin principal crea el admin de una campaña; el admin de campaña crea operadores de la suya.
     // El rol y la campaña los decide el servidor, nunca el formulario.
     if (aeriq_can($a,'campanas.gestionar')) {
@@ -170,10 +226,12 @@ function aeriq_worker(array $a,array $d): array {
     } catch (Throwable $e) {AeriqRepository::rollback();throw $e;}
 }
 
-/**
- * Diseño lógico: id: Z, email: Text --> aeriq_invite()
- * Descripción: Procesa aeriq invite y devuelve el resultado correspondiente..
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos, envía correo
+// id: N, email: Text --> aeriq_invite()
+//
+// ----------------------------------------------------------------
 function aeriq_invite(int $id,string $email): void {
     $hours=max(1,min(168,(int)(getenv('AERIQ_INVITATION_HOURS')?:24)));
     $temporary=bin2hex(random_bytes(16));
@@ -190,10 +248,12 @@ function aeriq_invite(int $id,string $email): void {
     ],'Elige tu contraseña para empezar a usar AERIQ');
     aeriq_mail($email,'AERIQ · Invitación de tu organización',$mail['text'],null,$mail['html']);
 }
-/**
- * Diseño lógico: a: Text, id: Z --> aeriq_managed() --> Text
- * Descripción: Procesa aeriq managed y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// a: Acceso, id: N --> aeriq_managed() --> Datos | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function aeriq_managed(array $a,int $id): array {
     $org=aeriq_org($a);
     if (aeriq_can($a,'campanas.gestionar')) $u=AeriqRepository::one(AeriqQueryCatalog::Q_AERIQ_MANAGED_1,[$id,$org]);
@@ -202,20 +262,24 @@ function aeriq_managed(array $a,int $id): array {
     if (!$u) throw new AeriqError('Esa cuenta no está entre las que gestionas.','not_found');
     return $u;
 }
-/**
- * Diseño lógico: a: Text, d: Text --> aeriq_worker_edit() --> Text
- * Descripción: Procesa aeriq worker edit y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// a: Acceso, d: Datos --> aeriq_worker_edit() --> Datos | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function aeriq_worker_edit(array $a,array $d): array {
     $u=aeriq_managed($a,aeriq_int($d['id']??null));
-    $phone=trim(is_string($d['phone']??null)?$d['phone']:'');if (mb_strlen($phone)>40) throw new AeriqError('Teléfono demasiado largo.','invalid_input','phone');
+    $phone=aeriq_phone($d['phone']??'');
     AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_WORKER_EDIT_1,[auth_string($d['name']??'',90),auth_string($d['last']??'',120),$phone,(int)$u['id']]);
     return ['ok'=>true,'message'=>'Datos guardados.'];
 }
-/**
- * Diseño lógico: a: Text, d: Text --> aeriq_worker_status() --> Text
- * Descripción: Procesa aeriq worker status y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// a: Acceso, d: Datos --> aeriq_worker_status() --> Datos | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function aeriq_worker_status(array $a,array $d): array {
     $u=aeriq_managed($a,aeriq_int($d['id']??null));$id=(int)$u['id'];$active=aeriq_bool($d['active']??false);
     if ($active) {
@@ -233,10 +297,41 @@ function aeriq_worker_status(array $a,array $d): array {
     } catch (Throwable $e) {AeriqRepository::rollback();throw $e;}
     return ['ok'=>true,'message'=>'Cuenta desactivada. Su AERIQ queda libre para asignarlo a otra persona.'];
 }
-/**
- * Diseño lógico: a: Text, d: Text --> aeriq_worker_invite() --> Text
- * Descripción: Procesa aeriq worker invite y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: escribe en la base de datos
+// a: Acceso, d: Datos --> aeriq_worker_delete() --> Datos | Error{ msg: Text }
+//
+// Una invitación sin usar o una cuenta sin historial se borra del todo. Si ya tuvo un sensor o avisos,
+// se anonimiza y se desactiva: sus lecturas conservan su asignación histórica, su sensor sigue en la
+// campaña (sin operador) y su correo queda libre.
+//
+// ----------------------------------------------------------------
+function aeriq_worker_delete(array $a,array $d): array {
+    $u=aeriq_managed($a,aeriq_int($d['id']??null));$id=(int)$u['id'];
+    AeriqRepository::begin();
+    try {
+        $history=(int)AeriqRepository::one(AeriqQueryCatalog::Q_AERIQ_WORKER_DELETE_1,[$id,$id,$id,$id])['historial'];
+        if ($history===0) AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_WORKER_DELETE_2,[$id]);
+        else {
+            AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_WORKER_STATUS_4,[$id]);
+            AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_WORKER_STATUS_3,[$id]);
+            AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_WORKER_DELETE_4,[$id]);
+            AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_WORKER_DELETE_5,[$id]);
+            AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_WORKER_DELETE_3,[$id]);
+        }
+        AeriqRepository::commit();
+    } catch (Throwable $e) {AeriqRepository::rollback();throw $e;}
+    $who=trim($u['nombre'].' '.$u['apellidos']);
+    if ($history===0) return ['ok'=>true,'message'=>$u['verificado_en']?"Cuenta de $who eliminada.":"Invitación de $who cancelada."];
+    return ['ok'=>true,'message'=>"Cuenta de $who eliminada. Sus lecturas se conservan sin sus datos personales y su sensor queda sin operador."];
+}
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos, envía correo
+// a: Acceso, d: Datos --> aeriq_worker_invite() --> Datos | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function aeriq_worker_invite(array $a,array $d): array {
     $u=aeriq_managed($a,aeriq_int($d['id']??null));
     if ($u['verificado_en']) throw new AeriqError('Esta cuenta ya está activa: si olvidó la contraseña, puede recuperarla desde el inicio de sesión.','conflict');
@@ -244,10 +339,18 @@ function aeriq_worker_invite(array $a,array $d): array {
     try {aeriq_invite((int)$u['id'],$u['email']);AeriqRepository::commit();} catch (Throwable $e) {AeriqRepository::rollback();throw $e;}
     return ['ok'=>true,'message'=>'Invitación reenviada a '.$u['email'].'.'];
 }
-/**
- * Diseño lógico: a: Text, d: Text --> aeriq_campaign_save() --> Text
- * Descripción: Procesa aeriq campaign save y devuelve el resultado correspondiente.
- */
+
+// ================================================================
+// BLOQUE · Campañas y zonas
+// Este bloque: crear y configurar campañas (fechas, zona, publicar en el mapa) y la campaña propia del
+// admin de campaña.
+// ================================================================
+// ----------------------------------------------------------------
+//
+// # effects: escribe en la base de datos
+// a: Acceso, d: Datos --> aeriq_campaign_save() --> Datos | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function aeriq_campaign_save(array $a,array $d): array {
     $org=aeriq_org($a);$id=isset($d['id'])&&$d['id']!==''?aeriq_int($d['id']):null;
     if ($id) aeriq_own('campanas',$id,$org);
@@ -265,19 +368,23 @@ function aeriq_campaign_save(array $a,array $d): array {
     } catch (Throwable $e) {AeriqRepository::rollback();throw $e;}
     return $id?['ok'=>true,'id'=>$id,'message'=>'Cambios de la campaña guardados.']:['ok'=>true,'id'=>$new,'message'=>'Campaña creada. Ahora asígnale un admin en «Admins de campaña».'];
 }
-/**
- * Diseño lógico: a: Text --> aeriq_my_campaign() --> Text
- * Descripción: Procesa aeriq my campaign y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// a: Acceso --> aeriq_my_campaign() --> Datos | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function aeriq_my_campaign(array $a): array {
     $org=aeriq_org($a);$id=aeriq_campaign($a);$uid=(int)$a['usuario_id'];
     if (!$id) throw new AeriqError('Todavía no perteneces a ninguna campaña: tu admin de campaña te añadirá.','not_found');
     return AeriqRepository::myCampaign($id,$org,$uid);
 }
-/**
- * Diseño lógico: a: Text, d: Text --> aeriq_campaign_settings() --> Text
- * Descripción: Procesa aeriq campaign settings y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// a: Acceso, d: Datos --> aeriq_campaign_settings() --> Datos | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function aeriq_campaign_settings(array $a,array $d): array {
     $id=aeriq_campaign($a);if (!$id) throw new AeriqError('Tu cuenta no tiene campaña asignada.','forbidden');
     $mid=aeriq_number($d['medium']??null,0,65535);$high=aeriq_number($d['high']??null,0,65535);
@@ -291,18 +398,28 @@ function aeriq_campaign_settings(array $a,array $d): array {
     } catch (Throwable $e) {AeriqRepository::rollback();throw $e;}
     return ['ok'=>true,'id'=>$id,'message'=>'Ajustes de la campaña guardados.'];
 }
-/**
- * Diseño lógico: org: Z, name: Text --> aeriq_zone() --> Z
- * Descripción: Procesa aeriq zone y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// org: Z, name: Text --> aeriq_zone() --> Z
+//
+// ----------------------------------------------------------------
 function aeriq_zone(int $org,string $name): int {
     AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_ZONE_1,[$org,$name]);
     return (int)AeriqRepository::one(AeriqQueryCatalog::Q_AERIQ_ZONE_2,[$org,$name])['id'];
 }
-/**
- * Diseño lógico: a: Text, d: Text --> aeriq_device_save() --> Text
- * Descripción: Procesa aeriq device save y devuelve el resultado correspondiente.
- */
+
+// ================================================================
+// BLOQUE · Flota de sensores y asignaciones
+// Este bloque: registrar sensores y asignarlos a un operador; cambiar de operador cierra la asignación
+// anterior.
+// ================================================================
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// a: Acceso, d: Datos --> aeriq_device_save() --> Datos | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function aeriq_device_save(array $a,array $d): array {
     $org=aeriq_org($a);$id=isset($d['id'])?aeriq_int($d['id']):null;$scope=aeriq_campaign($a);
     if (!$scope) throw new AeriqError('Solo el admin de una campaña registra AERIQ.','forbidden');
@@ -334,20 +451,59 @@ function aeriq_device_save(array $a,array $d): array {
         AeriqRepository::commit();return ['ok'=>true,'id'=>$id];
     } catch (Throwable $e) {AeriqRepository::rollback();throw $e;}
 }
+// ----------------------------------------------------------------
+//
+// # effects: escribe en la base de datos
+// a: Acceso, d: Datos --> aeriq_device_delete() --> Datos | Error{ msg: Text }
+//
+// Un sensor sin mediciones reales se borra con sus asignaciones y lecturas simuladas. Si tiene mediciones
+// reales, no se pierden: el sensor se da de baja y se cierra su asignación.
+//
+// ----------------------------------------------------------------
+function aeriq_device_delete(array $a,array $d): array {
+    $org=aeriq_org($a);$id=aeriq_int($d['id']??null);$scope=aeriq_campaign($a);
+    if (!$scope) throw new AeriqError('Solo el admin de una campaña gestiona sus AERIQ.','forbidden');
+    if (!AeriqRepository::deviceBelongsToCampaign($id,$org,$scope)) throw new AeriqError('El AERIQ no pertenece a tu campaña.','not_found');
+    AeriqRepository::begin();
+    try {
+        if (!AeriqRepository::one(AeriqQueryCatalog::Q_AERIQ_DEVICE_SAVE_5,[$id,$org])) throw new AeriqError('Dispositivo no disponible en tu organización.','not_found');
+        $real=(int)AeriqRepository::one(AeriqQueryCatalog::Q_AERIQ_DEVICE_DELETE_1,[$id])['reales'];
+        if ($real>0) {
+            AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_DEVICE_DELETE_6,[$id]);
+            AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_DEVICE_SAVE_9,[$id]);
+        } else {
+            AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_DEVICE_DELETE_2,[$id]);
+            AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_DEVICE_DELETE_3,[$id]);
+            AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_DEVICE_DELETE_4,[$id]);
+            AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_DEVICE_DELETE_5,[$id,$org]);
+        }
+        AeriqRepository::commit();
+    } catch (Throwable $e) {AeriqRepository::rollback();throw $e;}
+    if ($real>0) return ['ok'=>true,'deleted'=>false,'message'=>($real===1?'Tiene 1 medición real':'Tiene '.$real.' mediciones reales').': para no perderlas se ha dado de baja en vez de borrarse.'];
+    return ['ok'=>true,'deleted'=>true,'message'=>'Sensor eliminado.'];
+}
 
-/**
- * Diseño lógico: a: Text --> aeriq_assignments() --> Text
- * Descripción: Procesa aeriq assignments y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: escribe en la base de datos
+// a: Acceso --> aeriq_assignments() --> Datos
+//
+// ----------------------------------------------------------------
 function aeriq_assignments(array $a): array {
     // Rangos de ozono y temperatura (HU35): la app los comprueba antes de enviar; el servidor vuelve a hacerlo.
     return AeriqRepository::assignments(aeriq_org($a),(int)$a['usuario_id']);
 }
 
-/**
- * Diseño lógico: v: Text --> aeriq_capture_time() --> Text
- * Descripción: Procesa aeriq capture time y devuelve el resultado correspondiente.
- */
+// ================================================================
+// BLOQUE · Ingesta de lecturas desde Android
+// Este bloque: única vía de escritura de mediciones: idempotente por eventId, valida rango y unidad de
+// cada magnitud y guarda las descartadas con su motivo.
+// ================================================================
+// ----------------------------------------------------------------
+//
+// v: Datos --> aeriq_capture_time() --> Text | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function aeriq_capture_time(mixed $v): string {
     $text=aeriq_text($v,30);if (!preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/D',$text)) throw new AeriqError('Fecha de captura UTC no válida.');
     $time=new DateTimeImmutable($text);
@@ -355,10 +511,12 @@ function aeriq_capture_time(mixed $v): string {
     if ($time->getTimestamp()>time()+300 || $time->getTimestamp()<time()-86400*30) throw new AeriqError('Fecha de captura fuera de rango.');
     return $time->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s.v');
 }
-/**
- * Diseño lógico: a: Text, d: Text --> aeriq_ingest() --> Text
- * Descripción: Procesa aeriq ingest y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// a: Acceso, d: Datos --> aeriq_ingest() --> Datos | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function aeriq_ingest(array $a,array $d): array {
     $device=aeriq_int($d['deviceId']??null);$campaign=aeriq_int($d['campaignId']??null);$event=aeriq_text($d['eventId']??'',36);
     if (!preg_match('/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/Di',$event)) throw new AeriqError('Identificador de lectura no válido.');
@@ -401,10 +559,12 @@ function aeriq_ingest(array $a,array $d): array {
  *   un pico suelto se descarta, pero si el nivel cambia de verdad, la media lo alcanza en dos o tres lecturas.
  * Los límites están en la tabla magnitudes: se ajustan sin tocar código.
  */
-/**
- * Diseño lógico: magnitude: Text, assignment: Z, type: Z, value: R, captured: Text --> aeriq_discard_reason() --> Text
- * Descripción: Procesa aeriq discard reason y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// magnitude: Datos, assignment: Z, type: Z, value: R, captured: Text --> aeriq_discard_reason() --> None | Text
+//
+// ----------------------------------------------------------------
 function aeriq_discard_reason(array $magnitude,int $assignment,int $type,float $value,string $captured): ?string {
     if ($value<(float)$magnitude['valor_minimo'] || $value>(float)$magnitude['valor_maximo']) return 'fuera_de_rango';
     if ($magnitude['salto_maximo']===null) return null;
@@ -420,10 +580,12 @@ function aeriq_discard_reason(array $magnitude,int $assignment,int $type,float $
  * Solo AERIQ reales: un AERIQ simulado no tiene batería que medir. Para no llenar la tabla,
  * el mismo porcentaje en menos de 10 minutos no crea otra fila.
  */
-/**
- * Diseño lógico: a: Text, d: Text --> aeriq_battery() --> Text
- * Descripción: Procesa aeriq battery y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// a: Acceso, d: Datos --> aeriq_battery() --> Datos | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function aeriq_battery(array $a,array $d): array {
     $device=aeriq_int($d['deviceId']??null);$percent=aeriq_int($d['percent']??null,0,100);
     $captured=aeriq_capture_time($d['capturedAt']??'');
@@ -439,30 +601,38 @@ function aeriq_battery(array $a,array $d): array {
     return ['ok'=>true,'stored'=>true,'percent'=>$percent];
 }
 
-/**
- * Diseño lógico: a: Text --> aeriq_worker_history() --> Text
- * Descripción: Procesa aeriq worker history y devuelve el resultado correspondiente.
- */
+// ================================================================
+// BLOQUE · Panel, lecturas e informes
+// Este bloque: datos del panel de la organización y de los informes, siempre filtrados por la
+// organización y los permisos del acceso.
+// ================================================================
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// a: Acceso --> aeriq_worker_history() --> [ Fila ]
+//
+// ----------------------------------------------------------------
 function aeriq_worker_history(array $a): array {
     return AeriqRepository::workerHistory(aeriq_org($a),(int)$a['usuario_id']);
 }
 
-/**
- * Diseño lógico: a: Text --> aeriq_dashboard() --> Text
- * Descripción: Procesa aeriq dashboard y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// a: Acceso --> aeriq_dashboard() --> Datos
+//
+// ----------------------------------------------------------------
 function aeriq_dashboard(array $a): array {
     $org=aeriq_org($a);$scope=aeriq_campaign($a);
     return AeriqRepository::dashboard($org,$scope);
 }
-/**
- * Diseño lógico: accion: AccionPanel, filtros: FiltrosPanel --> aeriq_consultar_panel() --> resultado: ResultadoPanel
- * Descripción: resuelve las consultas de solo lectura del panel mediante las reglas de dominio.
- */
-/**
- * Diseño lógico: access: Text, action: Text, filters: Text --> aeriq_consultar_panel() --> Text
- * Descripción: Procesa aeriq consultar panel y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// access: Acceso, action: Text, filters: FiltrosPanel --> aeriq_consultar_panel() --> Datos | Error{ msg: Text }
+//
+// Resuelve las consultas de solo lectura del panel mediante las reglas de dominio.
+//
+// ----------------------------------------------------------------
 function aeriq_consultar_panel(array $access,string $action,array $filters=[]): array {
     return match ($action) {
         'resumen' => aeriq_dashboard($access),
@@ -474,62 +644,68 @@ function aeriq_consultar_panel(array $access,string $action,array $filters=[]): 
     };
 }
 
-/**
- * Diseño lógico: a: Text, filters: Text --> aeriq_readings() --> Text
- * Descripción: Procesa aeriq readings y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// a: Acceso, filters: FiltrosPanel --> aeriq_readings() --> [ Fila ] | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function aeriq_readings(array $a,array $filters): array {
     [$where,$params]=aeriq_readings_filter($a,$filters);
     $rows=AeriqRepository::reportRows($where,$params);
     if (count($rows)>10000) throw new AeriqError('Demasiados registros. Reduce el intervalo o selecciona campaña/dispositivo; no se exportarán datos incompletos.','too_large');
     return $rows;
 }
-/**
- * Diseño lógico: a: Text, filters: Text --> aeriq_discarded() --> Text
- * Descripción: Procesa aeriq discarded y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// a: Acceso, filters: FiltrosPanel --> aeriq_discarded() --> Datos
+//
+// ----------------------------------------------------------------
 function aeriq_discarded(array $a,array $filters): array {
     [$where,$params]=aeriq_readings_filter($a,$filters);
     return AeriqRepository::reportRows($where,$params,true);
 }
-/**
- * Diseño lógico: --> aeriq_health() --> disponible: B
- * Descripción: comprueba que la conexión al esquema AERIQ responde.
- */
-/**
- * Diseño lógico: aeriq_health() --> B
- * Descripción: Procesa aeriq health y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// aeriq_health() --> B
+//
+// Comprueba que la conexión al esquema AERIQ responde.
+//
+// ----------------------------------------------------------------
 function aeriq_health(): bool {
     AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_HEALTH_1);
     return true;
 }
-/**
- * Diseño lógico: --> aeriq_magnitudes() --> magnitudes: [Magnitud]
- * Descripción: devuelve el catálogo de magnitudes en orden estable.
- */
-/**
- * Diseño lógico: aeriq_magnitudes() --> Text
- * Descripción: Procesa aeriq magnitudes y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// aeriq_magnitudes() --> Datos
+//
+// Devuelve el catálogo de magnitudes en orden estable.
+//
+// ----------------------------------------------------------------
 function aeriq_magnitudes(): array {
     return AeriqRepository::rows(AeriqQueryCatalog::Q_AERIQ_MAGNITUDES_1);
 }
-/**
- * Diseño lógico: acceso: Acceso --> aeriq_devices() --> dispositivos: [Dispositivo]
- * Descripción: lista los dispositivos de la organización autorizada.
- */
-/**
- * Diseño lógico: access: Text --> aeriq_devices() --> Text
- * Descripción: Procesa aeriq devices y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// access: Acceso --> aeriq_devices() --> [ Fila ]
+//
+// Lista los dispositivos de la organización autorizada.
+//
+// ----------------------------------------------------------------
 function aeriq_devices(array $access): array {
     return AeriqRepository::rows(AeriqQueryCatalog::Q_AERIQ_DEVICES_1,[aeriq_org($access)]);
 }
-/**
- * Diseño lógico: a: Text, filters: Text --> aeriq_readings_filter() --> Text
- * Descripción: Procesa aeriq readings filter y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: escribe en la base de datos
+// a: Acceso, filters: FiltrosPanel --> aeriq_readings_filter() --> [ Fila ] | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function aeriq_readings_filter(array $a,array $filters): array {
     $type=$filters['type']??14;
     if ($type!=='all') {
@@ -554,14 +730,23 @@ function aeriq_readings_filter(array $a,array $filters): array {
     }
     return AeriqRepository::readingFilters($criteria);
 }
-/**
- * Diseño lógico: acceso?: Acceso, ambito: AmbitoMapa, procedencia: Procedencia, horas: N --> aeriq_consultar_mapa() --> resultado: ResultadoMapa
- * Descripción: consulta el mapa público o el mapa autorizado de una organización.
- */
-/**
- * Diseño lógico: access: Text, scope: Text, source: Text, hours: Z --> aeriq_consultar_mapa() --> Text
- * Descripción: Procesa aeriq consultar mapa y devuelve el resultado correspondiente.
- */
+
+// ================================================================
+// BLOQUE · Mapa de ozono
+// Este bloque: mediciones del mapa: público (solo campañas publicadas) o de la organización, con una
+// lectura por celda de 2,5 m.
+// ================================================================
+// ----------------------------------------------------------------
+//
+// access: None | Acceso, scope: Text, source: Text, hours: N
+//     -->
+//         aeriq_consultar_mapa()
+//     <--
+// ResultadoMapa | Error{ msg: Text }
+//
+// Consulta el mapa público o el mapa autorizado de una organización.
+//
+// ----------------------------------------------------------------
 function aeriq_consultar_mapa(?array $access,string $scope,string $source,int $hours): array {
     if (!in_array($scope,['publico','organizacion','propio'],true)) throw new AeriqError('Ámbito del mapa no válido.');
     if (!in_array($source,['real','simulated','simulada'],true)) throw new AeriqError('Procedencia del mapa no válida.');
@@ -571,30 +756,32 @@ function aeriq_consultar_mapa(?array $access,string $scope,string $source,int $h
     if ($access===null) throw new AeriqError('Inicia sesión para consultar este mapa.','unauthenticated');
     return aeriq_map_data($access,$query);
 }
-/**
- * Diseño lógico: valor: Z --> aeriq_map_hours() --> horas: N
- * Descripción: valida y convierte los periodos admitidos por el mapa público.
- */
-/**
- * Diseño lógico: value: Text --> aeriq_map_hours() --> Z
- * Descripción: Procesa aeriq map hours y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// value: Datos --> aeriq_map_hours() --> N | Error{ msg: Text }
+//
+// Valida y convierte los periodos admitidos por el mapa público.
+//
+// ----------------------------------------------------------------
 function aeriq_map_hours(mixed $value): int {
     $hours=aeriq_int($value,0,168);
     if (!in_array($hours,[0,24,168],true)) throw new AeriqError('Periodo del mapa no válido.');
     return $hours;
 }
-/**
- * Diseño lógico: query: Text --> aeriq_public_map() --> Text
- * Descripción: Procesa aeriq public map y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// query: Consulta --> aeriq_public_map() --> ResultadoMapa
+//
+// ----------------------------------------------------------------
 function aeriq_public_map(array $query): array {
     return aeriq_consultar_mapa(null,'publico',(string)($query['mode']??'real'),aeriq_map_hours($query['hours']??24));
 }
-/**
- * Diseño lógico: access: Text, query: Text --> aeriq_map_data() --> Text
- * Descripción: Procesa aeriq map data y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// access: None | Acceso, query: Consulta --> aeriq_map_data() --> ResultadoMapa | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function aeriq_map_data(?array $access,array $query): array {
     $mode=$query['mode']??'real';if (!in_array($mode,['real','simulated'],true)) throw new AeriqError('Selecciona datos reales o simulados.');
     $hours=aeriq_int($query['hours']??24,0,168);if(!in_array($hours,[0,24,168],true))throw new AeriqError('Periodo no válido.');
@@ -609,16 +796,22 @@ function aeriq_map_data(?array $access,array $query): array {
     foreach ($rows as &$r) {unset($r['celda_orden']);foreach (['valor','latitud','longitud','umbral_medio','umbral_alto'] as $k)$r[$k]=(float)$r[$k];$r['simulado']=(bool)$r['simulado'];$r['radio_m']=(int)$r['radio_m'];if($access)$r['dispositivo_id']=(int)$r['dispositivo_id'];}
     unset($r);return ['measurements'=>$rows,'truncated'=>$truncated,'mode'=>$mode,'hours'=>$hours];
 }
-/**
- * Diseño lógico: d: Text, key: Text, max: Z, message: Text, optional: B --> aeriq_field_text() --> Text
- * Descripción: Procesa aeriq field text y devuelve el resultado correspondiente.
- */
 const AERIQ_MAPA_MAX=10000;
 const AERIQ_PROVINCIAS=['A Coruña','Álava','Albacete','Alicante','Almería','Asturias','Ávila','Badajoz','Barcelona','Bizkaia','Burgos','Cáceres','Cádiz','Cantabria','Castellón','Ceuta','Ciudad Real','Córdoba','Cuenca','Gipuzkoa','Girona','Granada','Guadalajara','Huelva','Huesca','Illes Balears','Jaén','La Rioja','Las Palmas','León','Lleida','Lugo','Madrid','Málaga','Melilla','Murcia','Navarra','Ourense','Palencia','Pontevedra','Salamanca','Santa Cruz de Tenerife','Segovia','Sevilla','Soria','Tarragona','Teruel','Toledo','Valencia','Valladolid','Zamora','Zaragoza'];
 const AERIQ_COMMERCIAL_EMAIL_DEFAULT='codigonorte.aeriq@gmail.com';
 // Lo que se le dice al solicitante en la respuesta y en el correo de acuse: el precio no se fija al enviar.
 const AERIQ_PRESUPUESTO_AVISO='Código Norte revisará las necesidades del estudio (zona, duración y lo que nos cuentas) y después te enviará el presupuesto definitivo. Enviar la solicitud no te compromete a nada.';
 const AERIQ_DURACIONES=['1 semana','1 mes','Más de 1 mes','No lo sé'];
+
+// ================================================================
+// BLOQUE · Solicitudes de presupuesto (formulario público)
+// Este bloque: valida y guarda las solicitudes que llegan desde la web sin cuenta y avisa por correo.
+// ================================================================
+// ----------------------------------------------------------------
+//
+// d: Datos, key: Text, max: Z, message: Text, optional: B --> aeriq_field_text() --> Text | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function aeriq_field_text(array $d,string $key,int $max,string $message,bool $optional=false): string {
     $v=$d[$key]??'';
     if (!is_string($v)) throw new AeriqError($message,'invalid_input',$key);
@@ -626,10 +819,12 @@ function aeriq_field_text(array $d,string $key,int $max,string $message,bool $op
     if ((!$optional && $v==='') || $length>$max) throw new AeriqError($message,'invalid_input',$key);
     return $v;
 }
-/**
- * Diseño lógico: d: Text --> aeriq_request() --> Text
- * Descripción: Procesa aeriq request y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: escribe en la base de datos, envía correo, escribe en el registro de errores
+// d: Datos --> aeriq_request() --> Datos | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function aeriq_request(array $d): array {
     // Campo trampa: una persona no lo ve; si llega relleno es un bot. Se responde igual para no darle pistas.
     if (is_string($d['website']??null) && trim($d['website'])!=='') return ['ok'=>true,'id'=>0,'message'=>'Solicitud registrada.'];
@@ -730,20 +925,21 @@ function aeriq_request(array $d): array {
     } catch (Throwable $e) { $sent=false;error_log('AERIQ: solicitud registrada; confirmación al solicitante no entregada.'); }
     return ['ok'=>true,'id'=>$id,'mailed'=>$sent,'message'=>'Solicitud registrada. '.($sent?'Te hemos enviado un correo de confirmación. ':'').AERIQ_PRESUPUESTO_AVISO];
 }
-/**
- * Diseño lógico: solicitud: DatosSolicitud --> aeriq_enviar_solicitud() --> confirmacion: ConfirmacionSolicitud
- * Descripción: valida y registra una solicitud pública con sus objetivos e historial.
- */
-/**
- * Diseño lógico: data: Text --> aeriq_enviar_solicitud() --> Text
- * Descripción: Procesa aeriq enviar solicitud y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// data: Datos --> aeriq_enviar_solicitud() --> Datos
+//
+// Valida y registra una solicitud pública con sus objetivos e historial.
+//
+// ----------------------------------------------------------------
 function aeriq_enviar_solicitud(array $data): array { return aeriq_request($data); }
 
-/**
- * Diseño lógico: aeriq_request_catalogs() --> Text
- * Descripción: Procesa aeriq request catalogs y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// aeriq_request_catalogs() --> [ Fila ]
+//
+// ----------------------------------------------------------------
 function aeriq_request_catalogs(): array {
     $services=AeriqRepository::rows(AeriqQueryCatalog::Q_AERIQ_REQUEST_CATALOGS_1);
     foreach ($services as &$r) $r['mide_superficie']=(bool)(int)$r['mide_superficie'];
@@ -754,23 +950,25 @@ function aeriq_request_catalogs(): array {
         'results'=>AeriqRepository::rows(AeriqQueryCatalog::Q_AERIQ_REQUEST_CATALOGS_4),
         'provinces'=>AERIQ_PROVINCIAS,'durations'=>AERIQ_DURACIONES];
 }
-/**
- * Diseño lógico: --> aeriq_consultar_servicios() --> servicios: [Servicio]
- * Descripción: presenta los catálogos activos usados por el formulario público.
- */
-/**
- * Diseño lógico: --> aeriq_consultar_servicios() --> catalogos: CatalogosSolicitud
- * Descripción: expone los catálogos activos para el formulario comercial.
- */
-/**
- * Diseño lógico: aeriq_consultar_servicios() --> Text
- * Descripción: Procesa aeriq consultar servicios y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// aeriq_consultar_servicios() --> Datos
+//
+// Presenta los catálogos activos usados por el formulario público.
+//
+// ----------------------------------------------------------------
 function aeriq_consultar_servicios(): array { return aeriq_request_catalogs(); }
-/**
- * Diseño lógico: aeriq_requests() --> Text
- * Descripción: Procesa aeriq requests y devuelve el resultado correspondiente.
- */
+
+// ================================================================
+// BLOQUE · Gestión de solicitudes en el panel
+// Este bloque: lista, estados y respuestas del admin principal a las solicitudes recibidas.
+// ================================================================
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos, escribe en el registro de errores
+// aeriq_requests() --> [ Fila ]
+//
+// ----------------------------------------------------------------
 function aeriq_requests(): array {
     // Antes de enseñar la bandeja, se recogen las respuestas que los solicitantes han mandado por correo.
     try { $inbox=aeriq_request_inbox_sync(); } catch (Throwable $e) { $inbox=['ok'=>false,'error'=>$e->getMessage()]; }
@@ -804,10 +1002,12 @@ function aeriq_requests(): array {
  * permite; una solicitud cerrada se recupera con aeriq_request_reopen(). Cada cambio queda en el historial con
  * quién y cuándo, y se avisa por correo al solicitante (T37). Un fallo del correo no deshace el cambio.
  */
-/**
- * Diseño lógico: a: Text, d: Text --> aeriq_request_status() --> Text
- * Descripción: Procesa aeriq request status y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// a: Acceso, d: Datos --> aeriq_request_status() --> Datos | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function aeriq_request_status(array $a,array $d): array {
     $state=AeriqRepository::one(AeriqQueryCatalog::Q_AERIQ_REQUEST_STATUS_1,[is_string($d['status']??null)?$d['status']:'']);
     if (!$state) throw new AeriqError('Estado no válido.');
@@ -825,10 +1025,12 @@ function aeriq_request_status(array $a,array $d): array {
     } catch (Throwable $e) {AeriqRepository::rollback();throw $e;}
     return aeriq_request_notify($id,(int)$state['final']?'cerrada':'avance');
 }
-/**
- * Diseño lógico: a: Text, d: Text --> aeriq_request_reopen() --> Text
- * Descripción: Procesa aeriq request reopen y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// a: Acceso, d: Datos --> aeriq_request_reopen() --> Datos | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function aeriq_request_reopen(array $a,array $d): array {
     $id=aeriq_int($d['id']??null);
     $target=AeriqRepository::one(AeriqQueryCatalog::Q_AERIQ_REQUEST_REOPEN_1)
@@ -845,12 +1047,15 @@ function aeriq_request_reopen(array $a,array $d): array {
     } catch (Throwable $e) {AeriqRepository::rollback();throw $e;}
     return aeriq_request_notify($id,'reabierta');
 }
-/**
- * Diseño lógico: a: Acceso, d: {id, message} --> aeriq_request_reply() --> Text
- * Descripción: el admin principal contesta al solicitante desde el panel. La respuesta se guarda (queda en la ficha)
- * y se envía por correo con el estilo de AERIQ; si la solicitud estaba pendiente o en revisión pasa a «Respondida»
- * (un solo correo: el de la respuesta). Lo que conteste el solicitante llega al buzón de Código Norte (Reply-To).
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos, envía correo, escribe en el registro de errores
+// a: Acceso, d: Datos --> aeriq_request_reply() --> Datos | Error{ msg: Text }
+//
+// El admin principal contesta al solicitante desde el panel. La respuesta se guarda (queda en la
+// ficha).
+//
+// ----------------------------------------------------------------
 function aeriq_request_reply(array $a,array $d): array {
     $id=aeriq_int($d['id']??null);
     $message=trim(is_string($d['message']??null)?str_replace("\r\n","\n",$d['message']):'');
@@ -885,6 +1090,18 @@ function aeriq_request_reply(array $a,array $d): array {
     return ['ok'=>true,'mailed'=>$sent,'estado'=>$r['codigo'],'estado_nombre'=>$r['estado'],
         'message'=>$sent?'Respuesta enviada a '.$r['email'].'.':'La respuesta se ha guardado, pero no se pudo enviar el correo. Avisa al solicitante por otra vía.'];
 }
+
+// ================================================================
+// BLOQUE · Buzón y chat del solicitante
+// Este bloque: mensajes nuevos, enlace privado de seguimiento y chat entre el solicitante y Código
+// Norte.
+// ================================================================
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos, escribe en el registro de errores
+// aeriq_request_pending() --> Datos
+//
+// ----------------------------------------------------------------
 /** Número de solicitudes pendientes (sin mirar): el contador rojo del menú «Solicitudes». */
 function aeriq_request_pending(): array {
     // Pendientes + con mensajes nuevos del solicitante. Si la base aún no tiene el chat (3-actualizar.sql), solo pendientes.
@@ -893,32 +1110,65 @@ function aeriq_request_pending(): array {
     catch (Throwable $e) { $n=AeriqRepository::one(AeriqQueryCatalog::Q_AERIQ_REQUEST_PENDING); }
     return ['pending'=>(int)($n['n']??0)];
 }
+// ----------------------------------------------------------------
+//
+// s: Datos --> aeriq_inbox_public() --> Datos
+//
+// ----------------------------------------------------------------
 /** Estado del buzón para el panel, sin datos internos. */
 function aeriq_inbox_public(array $s): array {
     return ['ok'=>!empty($s['ok']),'error'=>$s['error']??null,'revisado_en'=>$s['revisado_en']??null,'cuenta'=>$s['cuenta']??null,
         'revisados'=>(int)($s['revisados']??0),'nuevos'=>(int)($s['nuevos']??0),'ignorados'=>$s['ignorados']??[]];
 }
+// ----------------------------------------------------------------
+//
+// aeriq_request_inbox_now() --> Datos
+//
+// ----------------------------------------------------------------
 /** «Revisar el correo ahora»: lee el buzón sin esperar al minuto y dice qué ha encontrado. */
 function aeriq_request_inbox_now(): array {
     try { $s=aeriq_request_inbox_sync(true); } catch (Throwable $e) { $s=['ok'=>false,'error'=>$e->getMessage()]; }
     return aeriq_inbox_public($s);
 }
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// d: Datos --> aeriq_request_seen() --> Datos
+//
+// ----------------------------------------------------------------
 /** El admin principal ha abierto el chat de la solicitud: sus mensajes nuevos dejan de contar. */
 function aeriq_request_seen(array $d): array {
     try { AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_REQUEST_SEEN,[aeriq_int($d['id']??null)]); } catch (Throwable $e) {}
     return ['ok'=>true];
 }
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// id: N --> aeriq_request_key() --> Text
+//
+// ----------------------------------------------------------------
 /** Clave del enlace privado de una solicitud (se crea la primera vez que hace falta). */
 function aeriq_request_key(int $id): string {
     $k=AeriqRepository::one(AeriqQueryCatalog::Q_AERIQ_REQUEST_KEY_GET,[$id])['clave_chat']??null;
     if (!$k) { AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_REQUEST_KEY_SET,[bin2hex(random_bytes(24)),$id]);$k=AeriqRepository::one(AeriqQueryCatalog::Q_AERIQ_REQUEST_KEY_GET,[$id])['clave_chat']; }
     return (string)$k;
 }
+// ----------------------------------------------------------------
+//
+// id: N --> aeriq_request_link() --> Text
+//
+// ----------------------------------------------------------------
 /** Enlace que recibe el solicitante en sus correos: su solicitud y el chat, sin cuenta. Si la base no tiene el chat, la portada. */
 function aeriq_request_link(int $id): string {
     try { return aeriq_public_url('solicitud.html?n='.$id.'&k='.aeriq_request_key($id)); }
     catch (Throwable $e) { return aeriq_public_url(); }
 }
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// d: Datos --> aeriq_request_public_get() --> Datos | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 /** Lee la solicitud del enlace privado; una clave que no coincide se trata igual que una solicitud inexistente. */
 function aeriq_request_public_get(array $d): array {
     $id=aeriq_int($d['n']??null);$key=is_string($d['k']??null)?$d['k']:'';
@@ -926,10 +1176,14 @@ function aeriq_request_public_get(array $d): array {
     if (!$r || !$r['clave_chat'] || !hash_equals((string)$r['clave_chat'],$key)) throw new AeriqError('Este enlace no es válido o ha caducado. Escríbenos a '.AERIQ_COMMERCIAL_EMAIL_DEFAULT.'.','not_found');
     return $r;
 }
-/**
- * Diseño lógico: d: {n, k} --> aeriq_request_thread() --> Conversación
- * Descripción: el solicitante ve su solicitud (estado, pasos y chat) desde el enlace de sus correos.
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// d: Datos --> aeriq_request_thread() --> Datos
+//
+// El solicitante ve su solicitud (estado, pasos y chat) desde el enlace de sus correos.
+//
+// ----------------------------------------------------------------
 function aeriq_request_thread(array $d): array {
     $r=aeriq_request_public_get($d);$id=(int)$r['id'];
     return ['id'=>$id,'entidad'=>$r['entidad'],'contacto'=>$r['contacto'],'servicio'=>$r['servicio'],'estado'=>$r['estado'],'estado_nombre'=>$r['estado_nombre'],
@@ -938,11 +1192,15 @@ function aeriq_request_thread(array $d): array {
         'historial'=>AeriqRepository::rows(AeriqQueryCatalog::Q_AERIQ_REQUEST_PUBLIC_HISTORY,[$id]),
         'estados'=>AeriqRepository::rows(AeriqQueryCatalog::Q_AERIQ_REQUESTS_2)];
 }
-/**
- * Diseño lógico: d: {n, k, message} --> aeriq_request_client_message() --> Conversación
- * Descripción: el solicitante escribe en el chat de su solicitud. Se guarda, sale en la bandeja del admin principal
- * (cuenta en el número rojo) y se avisa por correo al buzón de Código Norte.
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos, envía correo, escribe en el registro de errores
+// d: Datos --> aeriq_request_client_message() --> Datos | Error{ msg: Text }
+//
+// El solicitante escribe en el chat de su solicitud. Se guarda, sale en la bandeja del admin
+// principal.
+//
+// ----------------------------------------------------------------
 function aeriq_request_client_message(array $d): array {
     $r=aeriq_request_public_get($d);$id=(int)$r['id'];
     if ((int)$r['final']) throw new AeriqError('Esta solicitud está cerrada. Si quieres retomarla, escríbenos a '.AERIQ_COMMERCIAL_EMAIL_DEFAULT.'.','conflict');
@@ -957,10 +1215,12 @@ function aeriq_request_client_message(array $d): array {
     } catch (Throwable $e) { error_log('AERIQ: mensaje del solicitante guardado; aviso a Código Norte no entregado.'); }
     return aeriq_request_thread($d);
 }
-/**
- * Diseño lógico: id: Z, kind: Text --> aeriq_request_notify() --> Text
- * Descripción: Procesa aeriq request notify y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos, envía correo, escribe en el registro de errores
+// id: N, kind: Text --> aeriq_request_notify() --> Datos
+//
+// ----------------------------------------------------------------
 function aeriq_request_notify(int $id,string $kind): array {
     $r=AeriqRepository::one(AeriqQueryCatalog::Q_AERIQ_REQUEST_NOTIFY_1,[$id]);
     $explain=['pendiente'=>'Tu solicitud está registrada y pendiente de revisión.',

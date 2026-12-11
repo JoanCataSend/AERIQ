@@ -2,7 +2,7 @@ package com.aeriq.app.data;
 /*
  * Fichero: BiometricAccessStore.java
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/android/app/src/main/java/com/aeriq/app/data.
+ * Descripción: Acceso con huella: guarda en el almacén de claves la credencial que desbloquea la sesión.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -21,10 +21,6 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 import org.json.JSONObject;
 
-/**
- * Diseño lógico: email: Text, password: Text --> Credential() --> Text
- * Descripción: Procesa credential y devuelve el resultado correspondiente.
- */
 public final class BiometricAccessStore {
     private static final String KEY_PREFIX = "aeriq_biometric_user_";
     private static final String RECORD_PREFIX = "biometric_access_user_";
@@ -36,13 +32,24 @@ public final class BiometricAccessStore {
     public static final class Credential {
         public final String email;
         public final String token;
+        // ----------------------------------------------------------------
+        //
+        // + email: Text, token: Text
+        //     -->
+        //         Credential() -->
+        //
+        // ----------------------------------------------------------------
         Credential(String email, String token) { this.email = email; this.token = token; }
     }
 
-    /**
-     * Diseño lógico: context: Text --> BiometricAccessStore() --> Text
-     * Descripción: Procesa biometric access store y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee o escribe las preferencias guardadas
+    // + context: Contexto
+    //     -->
+    //         BiometricAccessStore() -->
+    //
+    // ----------------------------------------------------------------
     public BiometricAccessStore(Context context) {
         prefs = context.getApplicationContext().getSharedPreferences(STORE_NAME, Context.MODE_PRIVATE);
         // Erase legacy password records; never silently reuse the former credential.
@@ -52,29 +59,48 @@ public final class BiometricAccessStore {
         }
     }
 
-    /**
-     * Diseño lógico: userId: Z --> alias() --> Text
-     * Descripción: Procesa alias y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - user_id: N
+    //     -->
+    //         alias() --x
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     private static String alias(long userId) { return KEY_PREFIX + userId; }
-    /**
-     * Diseño lógico: userId: Z --> recordKey() --> Text
-     * Descripción: Procesa record key y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - user_id: N
+    //     -->
+    //         recordKey() --x
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     private static String recordKey(long userId) { return RECORD_PREFIX + userId; }
 
-    /**
-     * Diseño lógico: userId: Z --> hasEnrollment() --> B
-     * Descripción: Procesa has enrollment y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + user_id: N
+    //     -->
+    //         hasEnrollment() <--
+    //     <--
+    // B
+    //
+    // ----------------------------------------------------------------
     public synchronized boolean hasEnrollment(long userId) {
         return userId > 0 && prefs.getInt("version_" + userId, 0) == 2 && prefs.contains(recordKey(userId));
     }
 
-    /**
-     * Diseño lógico: enrolledUserId() --> Z
-     * Descripción: Procesa enrolled user id y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         enrolledUserId() <--
+    //     <--
+    // N
+    //
+    // ----------------------------------------------------------------
     public synchronized long enrolledUserId() {
         long last = prefs.getLong(LAST_USER, 0L);
         if (hasEnrollment(last)) return last;
@@ -88,19 +114,29 @@ public final class BiometricAccessStore {
         return 0L;
     }
 
-    /**
-     * Diseño lógico: enrolledEmail() --> Text
-     * Descripción: Procesa enrolled email y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         enrolledEmail() <--
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     public synchronized String enrolledEmail() {
         long userId = enrolledUserId();
         return userId > 0 ? prefs.getString(EMAIL_PREFIX + userId, "") : "";
     }
 
-    /**
-     * Diseño lógico: userId: Z --> beginEnrollment() --> Text
-     * Descripción: Procesa begin enrollment y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee o escribe las preferencias guardadas
+    // + user_id: N
+    //     -->
+    //         beginEnrollment() -->
+    //     <--
+    // Cipher | Exception
+    //
+    // ----------------------------------------------------------------
     public synchronized Cipher beginEnrollment(long userId) throws Exception {
         requireUser(userId);
         deleteKey(userId);
@@ -127,10 +163,16 @@ public final class BiometricAccessStore {
         return cipher;
     }
 
-    /**
-     * Diseño lógico: userId: Z, authorizedCipher: Text, email: Text, password: Text --> finishEnrollment()
-     * Descripción: Procesa finish enrollment y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee o escribe las preferencias guardadas
+    // + user_id: N, authorized_cipher: Cipher, email: Text, token: Text
+    //     -->
+    //         finishEnrollment() -->
+    //     <--
+    // 0 | Exception | IllegalArgumentException | IllegalStateException
+    //
+    // ----------------------------------------------------------------
     public synchronized void finishEnrollment(long userId, Cipher authorizedCipher, String email, String token) throws Exception {
         requireUser(userId);
         if (authorizedCipher == null || authorizedCipher.getIV() == null || email == null || email.trim().isEmpty()
@@ -149,10 +191,15 @@ public final class BiometricAccessStore {
         }
     }
 
-    /**
-     * Diseño lógico: userId: Z --> beginUnlock() --> Text
-     * Descripción: Procesa begin unlock y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + user_id: N
+    //     -->
+    //         beginUnlock() <--
+    //     <--
+    // Cipher | Exception | IllegalStateException | IllegalStateException
+    //
+    // ----------------------------------------------------------------
     public synchronized Cipher beginUnlock(long userId) throws Exception {
         requireUser(userId);
         String value = prefs.getString(recordKey(userId), null);
@@ -165,10 +212,15 @@ public final class BiometricAccessStore {
         return cipher;
     }
 
-    /**
-     * Diseño lógico: userId: Z, authorizedCipher: Text --> finishUnlock() --> Text
-     * Descripción: Procesa finish unlock y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + user_id: N, authorized_cipher: Cipher
+    //     -->
+    //         finishUnlock() -->
+    //     <--
+    // Credential | Exception
+    //
+    // ----------------------------------------------------------------
     public synchronized Credential finishUnlock(long userId, Cipher authorizedCipher) throws Exception {
         requireUser(userId);
         String value = prefs.getString(recordKey(userId), null);
@@ -184,10 +236,14 @@ public final class BiometricAccessStore {
         return email.isEmpty() || token.isEmpty() ? null : new Credential(email, token);
     }
 
-    /**
-     * Diseño lógico: userId: Z --> disable()
-     * Descripción: Procesa disable y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee o escribe las preferencias guardadas
+    // + user_id: N
+    //     -->
+    //         disable() -->
+    //
+    // ----------------------------------------------------------------
     public synchronized void disable(long userId) {
         if (userId <= 0) return;
         SharedPreferences.Editor editor = prefs.edit().remove(recordKey(userId)).remove(EMAIL_PREFIX + userId);
@@ -196,22 +252,64 @@ public final class BiometricAccessStore {
         deleteKey(userId);
     }
 
-    /**
-     * Diseño lógico: userId: Z --> getKey() --> Text
-     * Descripción: Procesa get key y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee o escribe las preferencias guardadas
+    // + user_id: N, token: Text
+    //     -->
+    //         rememberRevocation() -->
+    //     <--
+    // 0 | IllegalStateException
+    //
+    // ----------------------------------------------------------------
     public synchronized void rememberRevocation(long userId, String token) {
         try { prefs.edit().putString("hash_" + userId, hash(token)).commit(); }
         catch (Exception e) { throw new IllegalStateException("No se pudo preparar la revocación", e); }
     }
+    // ----------------------------------------------------------------
+    //
+    // + user_id: N
+    //     -->
+    //         pendingRevocation() <--
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     public synchronized String pendingRevocation(long userId) { return prefs.getString("hash_" + userId, ""); }
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee o escribe las preferencias guardadas
+    // + user_id: N
+    //     -->
+    //         revoked() -->
+    //
+    // ----------------------------------------------------------------
     public synchronized void revoked(long userId) { prefs.edit().remove("hash_" + userId).apply(); }
+    // ----------------------------------------------------------------
+    //
+    // + token: Text
+    //     -->
+    //         hash() --x
+    //     <--
+    // Text | Exception
+    //
+    // ----------------------------------------------------------------
     public static String hash(String token) throws Exception {
         byte[] bytes = MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8));
         StringBuilder out = new StringBuilder(); for (byte b : bytes) out.append(String.format(java.util.Locale.ROOT, "%02x", b & 255));
         return out.toString();
     }
 
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee o escribe las preferencias guardadas
+    // - user_id: N
+    //     -->
+    //         getKey() -->
+    //     <--
+    // SecretKey | Exception | IllegalStateException
+    //
+    // ----------------------------------------------------------------
     private SecretKey getKey(long userId) throws Exception {
         KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
         keyStore.load(null);
@@ -221,10 +319,14 @@ public final class BiometricAccessStore {
         return (SecretKey) keyStore.getKey(alias(userId), null);
     }
 
-    /**
-     * Diseño lógico: userId: Z --> deleteKey()
-     * Descripción: Procesa delete key y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee o escribe las preferencias guardadas
+    // - user_id: N
+    //     -->
+    //         deleteKey() -->
+    //
+    // ----------------------------------------------------------------
     private void deleteKey(long userId) {
         try {
             KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
@@ -235,29 +337,49 @@ public final class BiometricAccessStore {
         }
     }
 
-    /**
-     * Diseño lógico: userId: Z --> proof() --> N
-     * Descripción: Procesa proof y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - user_id: N
+    //     -->
+    //         proof() --x
+    //     <--
+    // [ N ]
+    //
+    // ----------------------------------------------------------------
     private static byte[] proof(long userId) {
         return (PROOF_PREFIX + userId).getBytes(StandardCharsets.UTF_8);
     }
 
-    /**
-     * Diseño lógico: value: N --> encode() --> Text
-     * Descripción: Procesa encode y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - value: [ N ]
+    //     -->
+    //         encode() --x
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     private static String encode(byte[] value) { return Base64.encodeToString(value, Base64.NO_WRAP); }
-    /**
-     * Diseño lógico: value: Text --> decode() --> N
-     * Descripción: Procesa decode y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - value: Text
+    //     -->
+    //         decode() --x
+    //     <--
+    // [ N ]
+    //
+    // ----------------------------------------------------------------
     private static byte[] decode(String value) { return Base64.decode(value, Base64.NO_WRAP); }
 
-    /**
-     * Diseño lógico: userId: Z --> requireUser()
-     * Descripción: Procesa require user y devuelve el resultado correspondiente..
-     */
+    // ----------------------------------------------------------------
+    //
+    // - user_id: N
+    //     -->
+    //         requireUser() --x
+    //     <--
+    // 0 | IllegalArgumentException
+    //
+    // ----------------------------------------------------------------
     private static void requireUser(long userId) {
         if (userId <= 0) throw new IllegalArgumentException("La cuenta no tiene un ID válido");
     }

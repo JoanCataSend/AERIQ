@@ -32,6 +32,9 @@ Todas tienen la contraseña `1234`. Cámbiala si la web es pública.
 | `operador.simulacion@aeriq.example` | Operador (Pau) | Paseo por el campus | `2-simulacion.sql` |
 | `operadora.simulacion@aeriq.example` | Operadora (Lucía) | Playa de Gandia | `2-simulacion.sql` |
 | `operador3.simulacion@aeriq.example` | Operador (Álex) | Recinto municipal (privada) | `2-simulacion.sql` |
+| `operadora.avenida.simulacion@aeriq.example` | Operadora (Nuria) | Paseo por el campus | `2-simulacion.sql` |
+| `operador.parque.simulacion@aeriq.example` | Operador (Iker) | Paseo por el campus | `2-simulacion.sql` |
+| `operadora.interior.simulacion@aeriq.example` | Operadora (Sara) | Paseo por el campus | `2-simulacion.sql` |
 
 Perfiles de los datos simulados (sirven para enseñar el informe y el mapa en los tres escenarios):
 
@@ -40,6 +43,14 @@ Perfiles de los datos simulados (sirven para enseñar el informe y el mapa en lo
 | Paseo por el campus | Bueno | Todo por debajo del umbral medio (60 ppb). Sin picos. |
 | Playa de Gandia | Regular | Buena de madrugada, regular el resto del día (umbrales propios 55/90). Picos moderados. |
 | Recinto municipal (privada) | Malo | Mala por la mañana y por la tarde, con picos por encima de 100 ppb. |
+
+Perfiles de informe en el campus: además, la campaña del campus tiene tres AERIQ simulados con una semana de lecturas de ozono por hora (168 cada uno) y temperatura cada 3 horas, para comparar curvas en el informe (elige los sensores en «Dispositivos»):
+
+| Sensor | Perfil | Qué se ve |
+|---|---|---|
+| AERIQ simulado · avenida (Nuria) | Pico de tarde | Noches limpias y subida diaria hasta 72-88 ppb hacia las 15-16 h: supera el umbral moderado cada tarde, nunca el alto. |
+| AERIQ simulado · parque (Iker) | Episodio | Semana tranquila (25-45 ppb) con un episodio de dos días (hace 2 y 3 días) que llega a unos 120 ppb. |
+| AERIQ simulado · interior (Sara) | Interior | Casi plano y bajo (8-21 ppb), sensor fijo en un aula ventilada. |
 
 El valor de cada lectura depende de su hora local, así que el veredicto por franjas sale igual a cualquier hora. Para volver a ponerlas en las últimas 24 h, importa otra vez `2-simulacion.sql`.
 

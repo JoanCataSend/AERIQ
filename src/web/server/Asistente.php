@@ -37,10 +37,18 @@ const ASISTENTE_CONSEJOS=[
 const ASISTENTE_RADIO=5000;
 const ASISTENTE_PERIODOS=['sin_indicar','hoy','ayer','ultimos_7_dias','ultimos_30_dias','todo','fechas','manana'];
 
-/**
- * Diseño lógico: access?: Acceso, data: Text --> aeriq_assistant() --> respuesta: Text
- * Descripción: Responde una pregunta. Devuelve texto, mediciones usadas y si hace falta que la persona aclare algo.
- */
+// ================================================================
+// BLOQUE · Punto de entrada del asistente
+// Este bloque: recibe la pregunta, comprueba qué datos puede ver quien pregunta y devuelve la
+// respuesta ya redactada.
+// ================================================================
+// ----------------------------------------------------------------
+//
+// access: None | Acceso, data: Datos --> aeriq_assistant() --> Datos
+//
+// Responde una pregunta. Devuelve texto, mediciones usadas y si hace falta que la persona aclare algo.
+//
+// ----------------------------------------------------------------
 function aeriq_assistant(?array $access,array $data): array {
     [$message,$history]=asistente_entrada($data);
     $authorization=asistente_permisos($access);
@@ -89,10 +97,13 @@ function aeriq_assistant(?array $access,array $data): array {
     $facts=asistente_hechos($result,$place,$window,$real,$simulated,$avoid);
     return $done(asistente_redactar($message,$facts,$summary,(bool)$simulated),['measurements'=>array_merge($real,$simulated)]);
 }
-/**
- * Diseño lógico: data: Text --> asistente_entrada() --> (mensaje: Text, historial: [Text])
- * Descripción: Valida la petición. El historial solo da contexto a la IA: nunca decide permisos ni datos.
- */
+// ----------------------------------------------------------------
+//
+// data: Datos --> asistente_entrada() --> Datos | Error{ msg: Text }
+//
+// Valida la petición. El historial solo da contexto a la IA: nunca decide permisos ni datos.
+//
+// ----------------------------------------------------------------
 function asistente_entrada(array $data): array {
     $message=is_string($data['message']??null)?trim($data['message']):'';
     if ($message==='' || mb_strlen($message,'UTF-8')>500) throw new AeriqError('Escribe una pregunta de hasta 500 caracteres.','bad_request','message');
@@ -106,20 +117,34 @@ function asistente_entrada(array $data): array {
     }
     return [$message,$history];
 }
-/**
- * Diseño lógico: access?: Acceso --> asistente_permisos() --> autorizacion: Text
- * Descripción: Mismo reparto que el mapa de la organización; vacío significa solo datos publicados.
- */
+// ----------------------------------------------------------------
+//
+// access: None | Acceso --> asistente_permisos() --> Datos
+//
+// Mismo reparto que el mapa de la organización; vacío significa solo datos publicados.
+//
+// ----------------------------------------------------------------
 function asistente_permisos(?array $access): array {
     if ($access===null || !aeriq_can($access,'mapa.organizacion')) return [];
     $authorization=['organizationId'=>aeriq_org($access),'campaignId'=>aeriq_campaign($access)];
     if (!aeriq_can($access,'informes.ver')) $authorization['workerId']=(int)$access['usuario_id'];
     return $authorization;
 }
-/**
- * Diseño lógico: message: Text, history: [Text] --> asistente_interpretar() --> intencion: Text
- * Descripción: La IA elige una de las consultas permitidas y extrae lugar y periodo; no escribe SQL. Del historial solo se usan las preguntas.
- */
+
+// ================================================================
+// BLOQUE · Interpretación de la pregunta
+// Este bloque: pide a la IA que convierta la pregunta en una consulta estructurada (lugar, periodo,
+// magnitud) y la completa con valores por defecto.
+// ================================================================
+// ----------------------------------------------------------------
+//
+// # effects: accede a la red, escribe en el registro de errores
+// message: Text, history: [ Datos ] --> asistente_interpretar() --> Datos | Error{ msg: Text }
+//
+// La IA elige una de las consultas permitidas y extrae lugar y periodo; no escribe SQL. Del historial
+// solo se usan las preguntas.
+//
+// ----------------------------------------------------------------
 function asistente_interpretar(string $message,array $history): array {
     $now=new DateTimeImmutable('now',new DateTimeZone('Europe/Madrid'));$today=$now->format('Y-m-d');
     $names=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
@@ -168,10 +193,14 @@ TXT;
     foreach (['lugar','desde','hasta'] as $key) $intent[$key]=is_string($intent[$key]??null)?mb_substr(trim($intent[$key]),0,80,'UTF-8'):'';
     return $intent;
 }
-/**
- * Diseño lógico: intent: Text, message: Text, history: [Text] --> asistente_completar() --> intencion: Text
- * Descripción: Corrige lo que más falla en un modelo pequeño: el lugar que no extrae, el de la pregunta anterior y los días de la semana.
- */
+// ----------------------------------------------------------------
+//
+// intent: Datos, message: Text, history: [ Datos ] --> asistente_completar() --> Datos
+//
+// Corrige lo que más falla en un modelo pequeño: el lugar que no extrae, el de la pregunta anterior y
+// los días de la semana.
+//
+// ----------------------------------------------------------------
 function asistente_completar(array $intent,string $message,array $history): array {
     if (!asistente_palabras($intent['lugar'])) {
         // «¿Y ayer?»: vale el último lugar del que se habló.
@@ -201,36 +230,49 @@ function asistente_completar(array $intent,string $message,array $history): arra
     }
     return $intent;
 }
-/**
- * Diseño lógico: text: Text --> asistente_lugar() --> lugar: Text
- * Descripción: Lo que va detrás de «en» o «por» si no es un momento («por la tarde»). Vacío si no hay ninguno.
- */
+// ----------------------------------------------------------------
+//
+// text: Text --> asistente_lugar() --> Text
+//
+// Lo que va detrás de «en» o «por» si no es un momento («por la tarde»). Vacío si no hay ninguno.
+//
+// ----------------------------------------------------------------
 function asistente_lugar(string $text): string {
     if (!preg_match('/\b(?:en|por)\s+([^¿?¡!.,;]+)/iu',$text,$m)) return '';
     $times=['ahora','ayer','bici','casa','dia','dias','dos','estos','favor','fin','finde','general','hay','hoy','manana','mediciones','mes','momento','noche','que','semana','tarde','tres','ultima','ultimas','ultimo','ultimos','domingo','lunes','martes','miercoles','jueves','viernes','sabado'];
     $words=asistente_palabras($m[1]);$place=array_filter(array_diff($words,$times),fn($w)=>!ctype_digit((string)$w));
     return count($place)===count($words)?trim($m[1]):implode(' ',$place);
 }
-/**
- * Diseño lógico: message: Text, history: [Text] --> asistente_informar() --> respuesta: Text
- * Descripción: Preguntas generales, contestadas solo con ASISTENTE_CONOCIMIENTO.
- */
+// ----------------------------------------------------------------
+//
+// # effects: accede a la red
+// message: Text, history: [ Datos ] --> asistente_informar() --> Text
+//
+// Preguntas generales, contestadas solo con ASISTENTE_CONOCIMIENTO.
+//
+// ----------------------------------------------------------------
 function asistente_informar(string $message,array $history): string {
     $reply=asistente_limpiar(ollama_chat([['role'=>'system','content'=>"Eres el asistente de AERIQ. Responde en español, de forma cercana y natural, como una persona del equipo que conoce bien el proyecto, en un máximo de 4 frases y sin Markdown. Usa solo esta información; si la respuesta no está aquí, dilo con sencillez. No digas cómo está el aire en ningún lugar.\n".ASISTENTE_CONOCIMIENTO."\nAsí nos gusta hablar (solo el estilo; sus datos no valen para esta respuesta):\n".ASISTENTE_EJEMPLOS],...$history,['role'=>'user','content'=>$message]]));
     return $reply!=='' && asistente_cifras_validas($reply,ASISTENTE_CONOCIMIENTO)?$reply:'No tengo ese dato. Puedo contarte qué es AERIQ, cómo funciona el sensor, qué ofrece Código Norte o cómo está el ozono en las zonas medidas.';
 }
-/**
- * Diseño lógico: reply: Text, source: Text --> asistente_cifras_validas() --> B
- * Descripción: Falso si la respuesta contiene algún número que no aparece en la fuente: la IA se lo ha inventado.
- */
+// ----------------------------------------------------------------
+//
+// reply: Text, source: Text --> asistente_cifras_validas() --> B
+//
+// Falso si la respuesta contiene algún número que no aparece en la fuente: la IA se lo ha inventado.
+//
+// ----------------------------------------------------------------
 function asistente_cifras_validas(string $reply,string $source): bool {
     $numbers=function(string $text): array {preg_match_all('/\d+(?:[.,]\d+)?/',$text,$m);return array_map(fn($n)=>(string)(0+str_replace(',','.',$n)),$m[0]);};
     return !array_diff($numbers($reply),$numbers($source));
 }
-/**
- * Diseño lógico: text: Text --> asistente_palabras() --> [Text]
- * Descripción: Palabras útiles de un lugar, sin acentos, artículos ni «calle» o «zona».
- */
+// ----------------------------------------------------------------
+//
+// text: Text --> asistente_palabras() --> Datos
+//
+// Palabras útiles de un lugar, sin acentos, artículos ni «calle» o «zona».
+//
+// ----------------------------------------------------------------
 function asistente_palabras(string $text): array {
     $text=strtr(mb_strtolower($text,'UTF-8'),['á'=>'a','à'=>'a','é'=>'e','è'=>'e','í'=>'i','ï'=>'i','ó'=>'o','ò'=>'o','ú'=>'u','ü'=>'u','ñ'=>'n','ç'=>'c','·'=>'']);
     $words=preg_split('/[^a-z0-9]+/',$text,-1,PREG_SPLIT_NO_EMPTY);
@@ -238,10 +280,14 @@ function asistente_palabras(string $text): array {
     $ignored=['a','al','aqui','avenida','avinguda','calle','calles','carrer','cerca','ciudad','d','de','del','el','els','en','esta','este','l','la','las','les','los','mi','paseo','passeig','plaza','placa','poblacion','por','pueblo','un','una','y','zona','zonas'];
     return array_values(array_diff(array_map(fn($w)=>$same[$w]??$w,$words),$ignored));
 }
-/**
- * Diseño lógico: intent: Text --> asistente_periodo() --> ventana?: Text
- * Descripción: Convierte el periodo (días de España) a fechas UTC. Null si las fechas no son válidas.
- */
+// ----------------------------------------------------------------
+//
+// # effects: escribe en la base de datos
+// intent: Datos --> asistente_periodo() --> None | Datos
+//
+// Convierte el periodo (días de España) a fechas UTC. Null si las fechas no son válidas.
+//
+// ----------------------------------------------------------------
 function asistente_periodo(array $intent): ?array {
     $zone=new DateTimeZone('Europe/Madrid');$today=new DateTimeImmutable('today',$zone);
     $utc=fn(DateTimeImmutable $d)=>$d->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
@@ -261,12 +307,21 @@ function asistente_periodo(array $intent): ?array {
     // Sin periodo: las 24 horas anteriores a la última medición que haya de ese lugar.
     return ['desde'=>null,'hasta'=>null,'texto'=>'','reciente'=>true];
 }
-/**
- * Diseño lógico: place: Text, window: Text, authorization: Text, geocoder: Geocoder --> asistente_buscar() --> resultado: Text
- * Descripción: Sitúa el lugar en el mapa (OpenStreetMap) y busca en la base las mediciones por coordenadas: las de dentro del lugar
- * o, si no hay, las de menos de 5 km. Da igual cómo se llamen la zona o la campaña. Reales y simuladas por separado.
- * estado: dentro, cerca (con distancia), nada (con la medición más cercana), no_existe o sin_mapa.
- */
+
+// ================================================================
+// BLOQUE · Búsqueda de mediciones
+// Este bloque: busca en la base de datos las lecturas que pide la consulta (por lugar, coordenadas o
+// zona) y las resume.
+// ================================================================
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos, accede a la red
+// place: Text, window: Datos, authorization: Autorizacion, geocoder: Geocoder --> asistente_buscar() --> Datos
+//
+// Sitúa el lugar en el mapa (OpenStreetMap) y busca en la base las mediciones por coordenadas: las de
+// dentro del lugar.
+//
+// ----------------------------------------------------------------
 function asistente_buscar(string $place,array $window,array $authorization,Geocoder $geocoder): array {
     // Todo lo que puede ver esta persona, para dar preferencia a los lugares de esa zona y para la medición más cercana.
     $all=array_merge(AeriqRepository::assistantCells(false,null,null,$authorization),AeriqRepository::assistantCells(true,null,null,$authorization));
@@ -321,11 +376,14 @@ function asistente_buscar(string $place,array $window,array $authorization,Geoco
     $result['real']=array_slice($named,0,count($result['real']));$result['simulado']=array_slice($named,count($result['real']));
     return $result;
 }
-/**
- * Diseño lógico: cells: [Text], geocoder: Geocoder --> asistente_nombrar() --> [Text]
- * Descripción: Pone a cada punto el pueblo de sus coordenadas, nunca el nombre de su zona. Los que aún no tienen pueblo consultado
- * toman el de un punto vecino (a menos de 1,5 km); si no, «otros puntos cercanos». Solo lo publicado sale del servidor.
- */
+// ----------------------------------------------------------------
+//
+// cells: [ Fila ], geocoder: Geocoder --> asistente_nombrar() --> Datos
+//
+// Pone a cada punto el pueblo de sus coordenadas, nunca el nombre de su zona. Los que aún no tienen
+// pueblo consultado.
+//
+// ----------------------------------------------------------------
 function asistente_nombrar(array $cells,Geocoder $geocoder): array {
     foreach ($cells as &$c) {
         $town=(int)$c['publicar']?(string)$geocoder->municipio((float)$c['lat'],(float)$c['lon']):'';
@@ -340,23 +398,32 @@ function asistente_nombrar(array $cells,Geocoder $geocoder): array {
     unset($c);
     return $cells;
 }
-/**
- * Diseño lógico: meters: R --> asistente_distancia() --> Text
- * Descripción: Distancia legible: «600 m» o «3,4 km».
- */
+// ----------------------------------------------------------------
+//
+// meters: R --> asistente_distancia() --> Text
+//
+// Distancia legible: «600 m» o «3,4 km».
+//
+// ----------------------------------------------------------------
 function asistente_distancia(float $meters): string {
     if ($meters<1000) return (round($meters/100)*100).' m';
     return $meters<10000?str_replace('.',',',(string)round($meters/1000,1)).' km':number_format($meters/1000,0,',','.').' km';
 }
-/**
- * Diseño lógico: value: R, medium: R, high: R --> asistente_nivel() --> Text
- * Descripción: Nivel de ozono según los umbrales de la campaña.
- */
+// ----------------------------------------------------------------
+//
+// value: R, medium: R, high: R --> asistente_nivel() --> Text
+//
+// Nivel de ozono según los umbrales de la campaña.
+//
+// ----------------------------------------------------------------
 function asistente_nivel(float $value,float $medium,float $high): string { return $value>=$high?'alto':($value>=$medium?'moderado':'bajo'); }
-/**
- * Diseño lógico: cells: [Text], simulated: B --> asistente_resumir() --> mediciones: [Text]
- * Descripción: Una fila por calle (o por zona si no se conoce la calle), de mayor a menor ozono medio.
- */
+// ----------------------------------------------------------------
+//
+// cells: [ Fila ], simulated: B --> asistente_resumir() --> Datos
+//
+// Una fila por calle (o por zona si no se conoce la calle), de mayor a menor ozono medio.
+//
+// ----------------------------------------------------------------
 function asistente_resumir(array $cells,bool $simulated): array {
     $groups=[];
     foreach ($cells as $c) {
@@ -376,20 +443,27 @@ function asistente_resumir(array $cells,bool $simulated): array {
     usort($rows,fn($a,$b)=>$b['media']<=>$a['media']);
     return array_slice($rows,0,8);
 }
-/**
- * Diseño lógico: measurements: [Text] --> asistente_nombres() --> Text
- * Descripción: Lugares de las filas, con las calles agrupadas por zona: «Carrer A y Carrer B (Playa)».
- */
+// ----------------------------------------------------------------
+//
+// measurements: [ Fila ] --> asistente_nombres() --> Text
+//
+// Lugares de las filas, con las calles agrupadas por zona: «Carrer A y Carrer B (Playa)».
+//
+// ----------------------------------------------------------------
 function asistente_nombres(array $measurements): string {
     $zones=[];
     foreach ($measurements as $m) {$zones[$m['zona']]??=[];if ($m['calle']!==null) $zones[$m['zona']][]=$m['calle'];}
     $join=function(array $items): string {$last=array_pop($items);return $items?implode(', ',$items).' y '.$last:$last;};
     return implode(', ',array_map(fn($zone,$streets)=>$streets?$join($streets).' ('.$zone.')':$zone,array_keys($zones),$zones));
 }
-/**
- * Diseño lógico: measurements: [Text], avoid: B, label: B --> asistente_resumen() --> Text
- * Descripción: Conclusión calculada por el servidor. La IA no la reescribe: un modelo pequeño cambia el sentido de los consejos.
- */
+// ----------------------------------------------------------------
+//
+// measurements: [ Fila ], avoid: B, label: B --> asistente_resumen() --> Text
+//
+// Conclusión calculada por el servidor. La IA no la reescribe: un modelo pequeño cambia el sentido de
+// los consejos.
+//
+// ----------------------------------------------------------------
 function asistente_resumen(array $measurements,bool $avoid,bool $label=true): string {
     $names=fn(string $level)=>asistente_nombres(array_filter($measurements,fn($m)=>$m['nivel']===$level));
     $high=$names('alto');$medium=$names('moderado');$low=$names('bajo');$text=[];
@@ -413,11 +487,15 @@ function asistente_resumen(array $measurements,bool $avoid,bool $label=true): st
     return implode(' ',$text);
 }
 
-/**
- * Diseño lógico: authorization: Text, geocoder: Geocoder --> asistente_pueblos() --> [Text]
- * Descripción: Pueblos donde hay mediciones que puede ver esta persona, según sus coordenadas; avisa de los que solo tienen
- * datos simulados. Lo privado no sale del servidor, así que se resume como «mediciones privadas de tu organización».
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// authorization: Autorizacion, geocoder: Geocoder --> asistente_pueblos() --> Datos
+//
+// Pueblos donde hay mediciones que puede ver esta persona, según sus coordenadas; avisa de los que
+// solo tienen.
+//
+// ----------------------------------------------------------------
 function asistente_pueblos(array $authorization,Geocoder $geocoder): array {
     $geocoder->permitir(5);$towns=[];$private=false;
     foreach ([false,true] as $simulated) {
@@ -433,11 +511,19 @@ function asistente_pueblos(array $authorization,Geocoder $geocoder): array {
     return $list;
 }
 
-/**
- * Diseño lógico: intent: Text, message: Text, history: [Text] --> asistente_seguimiento() --> intencion: Text
- * Descripción: «¿Y en Oliva?» después de hablar del aire o del tiempo es la misma pregunta en otro sitio, aunque la IA lo
- * haya tomado como fuera de tema. Se deduce de la última respuesta del asistente.
- */
+// ================================================================
+// BLOQUE · Preguntas de seguimiento y ayuda
+// Este bloque: respuestas que no necesitan mediciones: seguimiento de la conversación, tutorial y
+// guías.
+// ================================================================
+// ----------------------------------------------------------------
+//
+// intent: Datos, message: Text, history: [ Datos ] --> asistente_seguimiento() --> Datos
+//
+// «¿Y en Oliva?» después de hablar del aire o del tiempo es la misma pregunta en otro sitio, aunque la
+// IA lo.
+//
+// ----------------------------------------------------------------
 function asistente_seguimiento(array $intent,string $message,array $history): array {
     if (!in_array($intent['accion'],['fuera_de_tema','informacion'],true) || !preg_match('/^\W*(y|e|i)\s+/iu',$message)) return $intent;
     $replies=array_column(array_filter($history,fn($h)=>$h['role']==='assistant'),'content');
@@ -448,10 +534,14 @@ function asistente_seguimiento(array $intent,string $message,array $history): ar
     else return $intent;
     return array_merge($intent,['accion'=>$action,'lugar'=>$intent['lugar']!==''?$intent['lugar']:asistente_lugar($message)]);
 }
-/**
- * Diseño lógico: message: Text, history: [Text], access?: Acceso --> asistente_tutorial() --> respuesta: Text
- * Descripción: Explica paso a paso cómo hacer algo, solo con ASISTENTE_GUIAS y teniendo en cuenta quién pregunta.
- */
+// ----------------------------------------------------------------
+//
+// # effects: accede a la red
+// message: Text, history: [ Datos ], access: None | Acceso --> asistente_tutorial() --> Text
+//
+// Explica paso a paso cómo hacer algo, solo con ASISTENTE_GUIAS y teniendo en cuenta quién pregunta.
+//
+// ----------------------------------------------------------------
 function asistente_tutorial(string $message,array $history,?array $access): string {
     $who=match (true) {
         $access===null=>'una persona sin cuenta (visitante). Si lo que pide necesita cuenta, explícale quién puede hacerlo y que las cuentas las crea el administrador de su organización.',
@@ -463,11 +553,14 @@ function asistente_tutorial(string $message,array $history,?array $access): stri
     $reply=asistente_limpiar(ollama_chat([['role'=>'system','content'=>"Eres el asistente de AERIQ. Explica en español, de forma cercana y sin saludar, cómo hacer lo que te piden, paso a paso: una frase corta de entrada y luego los pasos numerados (1., 2., …), uno por línea, como máximo 8. Sin Markdown: nada de asteriscos ni almohadillas. Usa solo estas guías; si no cubren lo que piden, dilo y sugiere escribir a Código Norte desde «Solicitar presupuesto». Quien pregunta es $who\n\n".asistente_guias_para($message,$history)],...$history,['role'=>'user','content'=>$message]]));
     return $reply!=='' && asistente_cifras_validas($reply,ASISTENTE_GUIAS.ASISTENTE_CONOCIMIENTO.' 1 2 3 4 5 6 7 8')?$reply:'Ahora mismo no te lo sé explicar bien. Las guías de uso están en la web: el panel de tu organización se abre desde «Mi campaña» cuando inicias sesión. Si te atascas, escribe a Código Norte desde «Solicitar presupuesto».';
 }
-/**
- * Diseño lógico: message: Text, history: [Text] --> asistente_guias_para() --> Text
- * Descripción: La introducción de las guías y las dos que más palabras comparten con la pregunta (todas si ninguna).
- * Así se envía menos texto a la IA: el límite de Groq gratuito es por palabras enviadas por minuto.
- */
+// ----------------------------------------------------------------
+//
+// message: Text, history: [ Datos ] --> asistente_guias_para() --> Text
+//
+// La introducción de las guías y las dos que más palabras comparten con la pregunta (todas si
+// ninguna).
+//
+// ----------------------------------------------------------------
 function asistente_guias_para(string $message,array $history): string {
     $sections=preg_split('/\n\s*\n/u',trim(ASISTENTE_GUIAS));$intro=array_shift($sections);
     $previous=array_column(array_filter($history,fn($h)=>$h['role']==='user'),'content');
@@ -477,10 +570,15 @@ function asistente_guias_para(string $message,array $history): string {
     arsort($scores);$best=array_slice(array_keys(array_filter($scores)),0,2);
     return $intro."\n\n".($best?implode("\n\n",array_map(fn($i)=>$sections[$i],$best)):implode("\n\n",$sections));
 }
-/**
- * Diseño lógico: intent: Text, message: Text, authorization: Text, geocoder: Geocoder --> asistente_tiempo() --> (respuesta: Text, aclarar: B)
- * Descripción: Tiempo de un lugar con Open-Meteo: ahora, hoy, mañana o pasado mañana. Siempre dice de dónde sale el dato.
- */
+// ----------------------------------------------------------------
+//
+// # effects: accede a la red
+// intent: Datos, message: Text, authorization: Autorizacion, geocoder: Geocoder --> asistente_tiempo() --> Datos
+//
+// Tiempo de un lugar con Open-Meteo: ahora, hoy, mañana o pasado mañana. Siempre dice de dónde sale el
+// dato.
+//
+// ----------------------------------------------------------------
 function asistente_tiempo(array $intent,string $message,array $authorization,Geocoder $geocoder): array {
     if (!asistente_palabras($intent['lugar'])) return ['¿De qué pueblo o ciudad quieres saber el tiempo?',true];
     $url=ollama_config()['tiempo']??'https://api.open-meteo.com/v1/forecast';
@@ -499,18 +597,36 @@ function asistente_tiempo(array $intent,string $message,array $authorization,Geo
     $reply=asistente_redactar($message,implode("\n",$facts),$fallback,false,'Di que es la previsión de Open-Meteo y no una medición de AERIQ. No hables de niveles de ozono salvo la frase sobre el sol si aparece.');
     return [str_contains($reply,'Open-Meteo')?$reply:$fallback,false];
 }
-/**
- * Diseño lógico: authorization: Text --> asistente_zona_datos() --> recuadro?: [R]
- * Descripción: Recuadro de donde hay mediciones visibles (más 0,3°), para elegir entre lugares con el mismo nombre.
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// authorization: Autorizacion --> asistente_zona_datos() --> None | Datos
+//
+// Recuadro de donde hay mediciones visibles (más 0,3°), para elegir entre lugares con el mismo nombre.
+//
+// ----------------------------------------------------------------
 function asistente_zona_datos(array $authorization): ?array {
     $located=array_filter(array_merge(AeriqRepository::assistantCells(false,null,null,$authorization),AeriqRepository::assistantCells(true,null,null,$authorization)),fn($c)=>$c['lat']!==null);
     return $located?[min(array_column($located,'lon'))-0.3,max(array_column($located,'lat'))+0.3,max(array_column($located,'lon'))+0.3,min(array_column($located,'lat'))-0.3]:null;
 }
-/**
- * Diseño lógico: result: Text, place: Text, window: Text, real: [Text], simulated: [Text], avoid: B --> asistente_hechos() --> Text
- * Descripción: Los datos calculados por el servidor, en frases, para que la IA los cuente. Es lo único que puede usar.
- */
+
+// ================================================================
+// BLOQUE · Redacción de la respuesta
+// Este bloque: junta los hechos comprobados y pide a la IA que los redacte sin inventar cifras;
+// después limpia el texto.
+// ================================================================
+// ----------------------------------------------------------------
+//
+// result: Datos, place: Text, window: Datos, real: Datos, simulated: Datos, avoid: B
+//     -->
+//         asistente_hechos()
+//     <--
+// Text
+//
+// Los datos calculados por el servidor, en frases, para que la IA los cuente. Es lo único que puede
+// usar.
+//
+// ----------------------------------------------------------------
 function asistente_hechos(array $result,string $place,array $window,array $real,array $simulated,bool $avoid): string {
     $facts=['Lugar preguntado: '.$place.'.'];
     $facts[]=$result['estado']==='cerca'?'Dentro de '.$place.' no hay mediciones; las más cercanas están a unos '.asistente_distancia($result['distancia']).' (se busca hasta 5 km).':'Las mediciones están dentro de '.$place.'.';
@@ -528,11 +644,15 @@ function asistente_hechos(array $result,string $place,array $window,array $real,
     $facts[]='Las mediciones son orientativas y no sustituyen a las estaciones oficiales.';
     return implode("\n",$facts);
 }
-/**
- * Diseño lógico: message: Text, facts: Text, fallback: Text, simulated: B, extra: Text --> asistente_redactar() --> Text
- * Descripción: La IA redacta la respuesta con los datos del servidor. Se descarta (y se usa el resumen del servidor) si pone
- * una cifra que no está en los datos, un nivel que no corresponde o se calla que hay datos simulados.
- */
+// ----------------------------------------------------------------
+//
+// # effects: accede a la red, escribe en el registro de errores
+// message: Text, facts: Text, fallback: Text, simulated: B, extra: Text --> asistente_redactar() --> Text
+//
+// La IA redacta la respuesta con los datos del servidor. Se descarta (y se usa el resumen del
+// servidor) si pone.
+//
+// ----------------------------------------------------------------
 function asistente_redactar(string $message,string $facts,string $fallback,bool $simulated,string $extra=''): string {
     try {
         $reply=asistente_limpiar(ollama_chat([['role'=>'system','content'=>"Eres el asistente de AERIQ, un mapa de ozono y calidad del aire. Contesta a la pregunta en español, de forma cercana y natural y sin saludar, como una persona que sabe del tema: entre 2 y 5 frases, sin Markdown ni listas. Usa SOLO los datos de abajo: no añadas cifras, distancias, lugares ni fechas que no estén. Da siempre la cifra con su unidad, el nivel y según qué umbrales. Incluye el consejo, con tus palabras si quieres. Si hay datos simulados, di claramente que son simulados y no mediciones reales. Si los datos no son recientes, dilo. No hagas previsiones del ozono. $extra\n\nAsí nos gusta hablar (solo el estilo; sus datos no valen para esta respuesta):\n".ASISTENTE_EJEMPLOS."\n\nDatos:\n".$facts],['role'=>'user','content'=>$message]]));
@@ -549,40 +669,55 @@ function asistente_redactar(string $message,string $facts,string $fallback,bool 
     if (!$ok) error_log('AERIQ asistente: redacción descartada '.mb_substr($reply,0,200,'UTF-8'));
     return $ok?$reply:$fallback;
 }
-/**
- * Diseño lógico: text: Text --> asistente_limpiar() --> Text
- * Descripción: Quita el Markdown que a veces añade la IA (negritas, títulos) y los espacios sobrantes.
- */
+// ----------------------------------------------------------------
+//
+// text: Text --> asistente_limpiar() --> Text
+//
+// Quita el Markdown que a veces añade la IA (negritas, títulos) y los espacios sobrantes.
+//
+// ----------------------------------------------------------------
 function asistente_limpiar(string $text): string {
     return trim(preg_replace(['/\*\*|__|^#+\s*/mu','/[ \t]+\n/u','/\n{3,}/u'],['',"\n","\n\n"],$text));
 }
-/**
- * Diseño lógico: measurements: [Text] --> asistente_peor() --> Text
- * Descripción: El peor nivel medio de las filas, para elegir el consejo.
- */
+// ----------------------------------------------------------------
+//
+// measurements: [ Fila ] --> asistente_peor() --> Text
+//
+// El peor nivel medio de las filas, para elegir el consejo.
+//
+// ----------------------------------------------------------------
 function asistente_peor(array $measurements): string {
     $levels=array_column($measurements,'nivel');
     return in_array('alto',$levels,true)?'alto':(in_array('moderado',$levels,true)?'moderado':'bajo');
 }
-/**
- * Diseño lógico: measurements: [Text] --> asistente_umbrales() --> Text
- * Descripción: Con qué umbrales se ha calculado el nivel. Son los de cada campaña, no límites legales.
- */
+// ----------------------------------------------------------------
+//
+// measurements: [ Fila ] --> asistente_umbrales() --> Text
+//
+// Con qué umbrales se ha calculado el nivel. Son los de cada campaña, no límites legales.
+//
+// ----------------------------------------------------------------
 function asistente_umbrales(array $measurements): string {
     $pairs=array_unique(array_map(fn($m)=>asistente_numero($m['umbralMedio']).'|'.asistente_numero($m['umbralAlto']).'|'.$m['unidad'],$measurements));
     if (count($pairs)>1) return 'Cada nivel se calcula con los umbrales de su campaña, que no son límites legales.';
     [$medium,$high,$unit]=explode('|',reset($pairs));
     return 'El nivel sale de los umbrales de su campaña: moderado desde '.$medium.' y alto desde '.$high.' '.$unit.' (no son límites legales).';
 }
-/**
- * Diseño lógico: value: R --> asistente_numero() --> Text
- * Descripción: Número con coma decimal y sin decimales sobrantes: «112», «95,4».
- */
+// ----------------------------------------------------------------
+//
+// value: R --> asistente_numero() --> Text
+//
+// Número con coma decimal y sin decimales sobrantes: «112», «95,4».
+//
+// ----------------------------------------------------------------
 function asistente_numero(float $value): string { return str_replace('.',',',(string)round($value,1)); }
-/**
- * Diseño lógico: iso: Text --> asistente_fecha() --> Text
- * Descripción: Fecha y hora de España, «05/12/2026 a las 13:31».
- */
+// ----------------------------------------------------------------
+//
+// iso: Text --> asistente_fecha() --> Text
+//
+// Fecha y hora de España, «05/12/2026 a las 13:31».
+//
+// ----------------------------------------------------------------
 function asistente_fecha(string $iso): string {
     return (new DateTimeImmutable($iso))->setTimezone(new DateTimeZone('Europe/Madrid'))->format('d/m/Y \a \l\a\s H:i');
 }

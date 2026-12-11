@@ -5,7 +5,8 @@ Este índice reúne la documentación técnica y funcional del sistema: arquitec
 | Documento | Contenido |
 | --- | --- |
 | [Especificación del sprint](especificacion-sprint.md) | Texto recibido: 15 historias y 18 tareas |
-| [Arquitectura](arquitectura.md) | Componentes y flujo completo |
+| [Arquitectura](arquitectura.md) | Componentes, flujo completo y patrones |
+| [Convenciones de código](convenciones-codigo.md) | Cabeceras, bloques y firmas lógicas en los comentarios |
 | [Diseño de comunicación web](web_communication_design.md) | Endpoints, autenticación y límites de transporte |
 | [Diseño de lógica de negocio](aeriq_business_logic_design.md) | Operaciones y reglas del dominio |
 | [Diseño de cliente web](frontend_business_logic_design.md) | Interfaz lógica y adaptadores de navegador |

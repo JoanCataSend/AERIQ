@@ -1,7 +1,7 @@
 /*
  * Fichero: pbio-client.js
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/web.
+ * Descripción: Cliente de compatibilidad con la API antigua (api.php) para lecturas.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -9,22 +9,22 @@
 /* Cliente de dominio web AERIQ. Basado en src/frontend_business_logic/web/LogicaFake.js.
    La GUI usa AeriqPbio; la red queda encapsulada aquí. */
 'use strict';
-/**
- * Diseño lógico: (: Text --> AeriqPbio() --> Text
- * Descripción: Describe la operación realizada y su resultado.
- */
+// ----------------------------------------------------------------
+//
+// # effects: accede a la red
+// (: Datos --> AeriqPbio() --> Datos | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 const AeriqPbio = (() => {
   const API = 'api.php'; // Mismo origen que la GUI, evita CORS.
-  /**
-   * Diseño lógico: query: Text --> pedir() --> Text
-   * Descripción: Describe la operación realizada y su resultado.
-   */
+  // ----------------------------------------------------------------
+  //
+  // # effects: accede a la red
+  // query: Opciones --> pedir() --> Datos | Error{ msg: Text }
+  //
+  // ----------------------------------------------------------------
   async function pedir(query = '') {
     const controller = new AbortController();
-    /**
-     * Diseño lógico: (() => controller.abort(), 9000) → timeout() → resultado de la operación; según doc/frontend_business_logic_design.md.
-     * Descripción: Describe la operación realizada y su resultado.
-     */
     const timeout = setTimeout(() => controller.abort(), 9000);
     try {
       const response = await fetch(API + query, {headers: {'Accept':'application/json'},
@@ -36,39 +36,45 @@ const AeriqPbio = (() => {
       return data;
     } finally { clearTimeout(timeout); }
   }
-  /**
-   * Diseño lógico: filtros: Text --> listarMedidas() --> [ Text ]
-   * Descripción: Procesa listar medidas y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // filtros: Opciones --> listarMedidas() --> Datos
+  //
+  // ----------------------------------------------------------------
   function listarMedidas(filtros={}) {
     const params = new URLSearchParams({accion:'medidas'});
     for (const [name,value] of Object.entries(filtros)) if (value !== '' && value != null) params.set(name, String(value));
     return pedir('?' + params.toString());
   }
-  /**
-   * Diseño lógico: listarMapaDemo() --> [ Text ]
-   * Descripción: Procesa listar mapa demo y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // listarMapaDemo() --> Datos
+  //
+  // ----------------------------------------------------------------
   function listarMapaDemo(){ return pedir('?accion=mapa-demo'); }
-  /**
-   * Diseño lógico: listarDispositivos() --> [ Text ]
-   * Descripción: Procesa listar dispositivos y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // listarDispositivos() --> Datos
+  //
+  // ----------------------------------------------------------------
   function listarDispositivos() { return pedir('?accion=dispositivos'); }
-  /**
-   * Diseño lógico: listarTiposMedida() --> [ Text ]
-   * Descripción: Procesa listar tipos medida y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // listarTiposMedida() --> Datos
+  //
+  // ----------------------------------------------------------------
   function listarTiposMedida() { return pedir('?accion=tipos'); }
-  /**
-   * Diseño lógico: probarConexion() --> Text
-   * Descripción: Procesa probar conexion y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // probarConexion() --> Datos
+  //
+  // ----------------------------------------------------------------
   function probarConexion() { return pedir('?accion=health'); }
-  /**
-   * Diseño lógico: dispositivoId: Text, tipoMedidaId: Text --> buscarUltimaMedida() --> Text
-   * Descripción: Procesa buscar ultima medida y devuelve el resultado correspondiente.
-   */
+  // ----------------------------------------------------------------
+  //
+  // dispositivo_id: N, tipo_medida_id: N --> buscarUltimaMedida() --> Datos
+  //
+  // ----------------------------------------------------------------
   function buscarUltimaMedida(dispositivoId,tipoMedidaId){
     const p=new URLSearchParams({accion:'ultima',dispositivoId,tipoMedidaId:String(tipoMedidaId)});
     return pedir('?' + p.toString());

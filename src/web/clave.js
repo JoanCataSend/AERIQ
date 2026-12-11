@@ -1,7 +1,7 @@
 /*
  * Fichero: clave.js
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/web.
+ * Descripción: Página de cambio de contraseña y comprobación de sus requisitos.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */

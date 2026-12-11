@@ -27,10 +27,14 @@ const AERIQ_INBOX_EVERY = 60;      // segundos entre lecturas del buzón
 const AERIQ_INBOX_DAYS = 30;       // solo se miran los correos de los últimos días
 const AERIQ_INBOX_MAX = 40;        // correos como mucho por lectura
 
-/**
- * Diseño lógico: force: B --> aeriq_request_inbox_sync() --> {ok, nuevos}
- * Descripción: lee el buzón (si toca) y guarda en el chat las respuestas por correo de los solicitantes.
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos, escribe archivos
+// force: B --> aeriq_request_inbox_sync() --> Datos
+//
+// Lee el buzón (si toca) y guarda en el chat las respuestas por correo de los solicitantes.
+//
+// ----------------------------------------------------------------
 function aeriq_request_inbox_sync(bool $force=false): array {
     $file=__DIR__.'/SMTPConfig.php';
     if (!is_file($file)) return ['ok'=>false,'error'=>'Falta server/SMTPConfig.php: sin él no se puede leer el buzón de Código Norte.'];
@@ -49,6 +53,12 @@ function aeriq_request_inbox_sync(bool $force=false): array {
     @file_put_contents($stamp,json_encode($status));
     return $status;
 }
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos, escribe en el registro de errores
+// cfg: Datos, status: Datos --> aeriq_request_inbox_read() --> Datos | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 /** Lee el buzón y guarda las respuestas nuevas; cuenta lo revisado y por qué se ignoró cada correo. */
 function aeriq_request_inbox_read(array $cfg,array $status): array {
     $own=strtolower(trim((string)($cfg['from_email']??$cfg['username'])));
@@ -76,10 +86,14 @@ function aeriq_request_inbox_read(array $cfg,array $status): array {
     return $status;
 }
 
-/**
- * Diseño lógico: raw: Text, own: Text --> aeriq_request_inbox_store() --> B
- * Descripción: si el correo es la respuesta de un solicitante a su solicitud, guarda su texto nuevo en el chat.
- */
+// ----------------------------------------------------------------
+//
+// # effects: escribe en la base de datos, envía correo
+// raw: Text, own: Text --> aeriq_request_inbox_store() --> Text
+//
+// Si el correo es la respuesta de un solicitante a su solicitud, guarda su texto nuevo en el chat.
+//
+// ----------------------------------------------------------------
 function aeriq_request_inbox_store(string $raw,string $own): string {
     [$headers,$body]=aeriq_mail_split($raw);
     $subject=aeriq_mail_header_decode($headers['subject']??'');
@@ -104,6 +118,11 @@ function aeriq_request_inbox_store(string $raw,string $own): string {
 
 // ------------------------------------------------------------------ IMAP mínimo (sin extensiones de PHP)
 
+// ----------------------------------------------------------------
+//
+// cfg: Datos --> aeriq_imap_open() --> 0 | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 /** Abre la conexión IMAP con la cuenta del correo (Gmail por defecto, por SSL en el 993). */
 function aeriq_imap_open(array $cfg) {
     $host=(string)($cfg['imap_host']??'imap.gmail.com');$port=(int)($cfg['imap_port']??993);
@@ -115,8 +134,18 @@ function aeriq_imap_open(array $cfg) {
     if ($hello===false || !str_starts_with($hello,'* OK')) {fclose($s);throw new RuntimeException('El buzón IMAP no respondió.');}
     return $s;
 }
+// ----------------------------------------------------------------
+//
+// v: Text --> aeriq_imap_quote() --> Text
+//
+// ----------------------------------------------------------------
 /** Entrecomilla un texto para IMAP. */
 function aeriq_imap_quote(string $v): string { return '"'.str_replace(['\\','"'],['\\\\','\\"'],$v).'"'; }
+// ----------------------------------------------------------------
+//
+// s: Text, tag: Text, command: Text --> aeriq_imap_command() --> Datos | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 /**
  * Envía una orden y lee la respuesta hasta la línea con su etiqueta. Devuelve [líneas, literales]: los literales
  * ({n} bytes) son el contenido de los correos pedidos con FETCH.
@@ -143,6 +172,11 @@ function aeriq_imap_command($s,string $tag,string $command): array {
 
 // ------------------------------------------------------------------ Lectura del correo (MIME)
 
+// ----------------------------------------------------------------
+//
+// raw: Text --> aeriq_mail_split() --> Datos
+//
+// ----------------------------------------------------------------
 /** Separa cabeceras (en minúsculas, desplegadas) y cuerpo. */
 function aeriq_mail_split(string $raw): array {
     $raw=str_replace("\r\n","\n",$raw);
@@ -153,16 +187,33 @@ function aeriq_mail_split(string $raw): array {
     foreach (explode("\n",$head) as $l) if (preg_match('/^([A-Za-z0-9-]+):\s*(.*)$/',$l,$m)) {$k=strtolower($m[1]);if (!isset($headers[$k])) $headers[$k]=trim($m[2]);}
     return [$headers,$body];
 }
+// ----------------------------------------------------------------
+//
+// # effects: escribe la respuesta HTTP
+// v: Text --> aeriq_mail_header_decode() --> Text
+//
+// ----------------------------------------------------------------
 /** Decodifica un asunto con palabras codificadas (=?UTF-8?B?…?=). */
 function aeriq_mail_header_decode(string $v): string {
     if (function_exists('iconv_mime_decode')) {$d=@iconv_mime_decode($v,ICONV_MIME_DECODE_CONTINUE_ON_ERROR,'UTF-8');if ($d!==false) return $d;}
     return function_exists('mb_decode_mimeheader')?mb_decode_mimeheader($v):$v;
 }
+// ----------------------------------------------------------------
+//
+// v: Text --> aeriq_mail_address() --> Text
+//
+// ----------------------------------------------------------------
 /** Dirección de un campo From: («Ana <ana@x.es>» → ana@x.es). */
 function aeriq_mail_address(string $v): string {
     if (preg_match('/<([^>]+)>/',$v,$m)) return trim($m[1]);
     return filter_var(trim($v),FILTER_VALIDATE_EMAIL)?trim($v):'';
 }
+// ----------------------------------------------------------------
+//
+// # effects: envía correo
+// headers: [ Text ], body: Text, depth: Z --> aeriq_mail_text() --> Text
+//
+// ----------------------------------------------------------------
 /** Texto legible del correo: la parte text/plain (o el HTML sin etiquetas), decodificada a UTF-8. */
 function aeriq_mail_text(array $headers,string $body,int $depth=0): string {
     $type=strtolower($headers['content-type']??'text/plain');
@@ -181,6 +232,11 @@ function aeriq_mail_text(array $headers,string $body,int $depth=0): string {
     $text=aeriq_mail_decode($headers,$body);
     return str_starts_with($type,'text/html')?aeriq_mail_html_text($text):$text;
 }
+// ----------------------------------------------------------------
+//
+// h: Datos, b: Text --> aeriq_mail_decode() --> Text
+//
+// ----------------------------------------------------------------
 /** Quita base64 / quoted-printable y pasa el juego de caracteres a UTF-8. */
 function aeriq_mail_decode(array $h,string $b): string {
     $enc=strtolower(trim($h['content-transfer-encoding']??''));
@@ -191,6 +247,11 @@ function aeriq_mail_decode(array $h,string $b): string {
     if (!mb_check_encoding($b,'UTF-8')) $b=mb_convert_encoding($b,'UTF-8','ISO-8859-1');
     return str_replace("\r\n","\n",$b);
 }
+// ----------------------------------------------------------------
+//
+// html: Text --> aeriq_mail_html_text() --> Text
+//
+// ----------------------------------------------------------------
 /** HTML a texto: saltos en bloques y <br>, sin etiquetas ni la cita (<blockquote>, gmail_quote). */
 function aeriq_mail_html_text(string $html): string {
     $html=preg_replace('#<(blockquote|style|script)[^>]*>.*?</\1>#is','',$html);
@@ -198,6 +259,11 @@ function aeriq_mail_html_text(string $html): string {
     $html=preg_replace('#<br\s*/?>|</(p|div|li|tr|h[1-6])>#i',"\n",$html);
     return html_entity_decode(strip_tags($html),ENT_QUOTES|ENT_HTML5,'UTF-8');
 }
+// ----------------------------------------------------------------
+//
+// t: Text --> aeriq_mail_strip_quote() --> Text
+//
+// ----------------------------------------------------------------
 /**
  * Deja solo lo nuevo de una respuesta: corta en «El … escribió:» / «On … wrote:», en «-----Mensaje original-----»,
  * en un bloque «De: …» de Outlook y quita las líneas citadas con «>».

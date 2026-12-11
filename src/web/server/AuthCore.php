@@ -2,7 +2,7 @@
 /*
  * Fichero: AuthCore.php
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/web/server.
+ * Descripción: Identidad: cuentas, contraseñas, sesiones web y verificación.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -13,39 +13,57 @@ require_once __DIR__ . '/../business_logic/DomainError.php';
 require_once __DIR__ . '/../communication/MailTransport.php';
 require_once __DIR__ . '/../database/AuthRepository.php';
 
-/**
- * Diseño lógico: status: Z, payload: Text --> auth_responder() --> Text
- * Descripción: Describe la operación realizada y su resultado.
- */
+// ================================================================
+// BLOQUE · Respuesta y entrada JSON
+// Este bloque: lectura del cuerpo de la petición y escritura de la respuesta de los endpoints de
+// cuentas.
+// ================================================================
+// ----------------------------------------------------------------
+//
+// # effects: escribe la respuesta HTTP
+// status: N, payload: Datos --> auth_responder()
+//
+// ----------------------------------------------------------------
 function auth_responder(int $status, array $payload): never {
     http_response_code($status);
     echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
 }
-/**
- * Diseño lógico: auth_body() --> Text
- * Descripción: Describe la operación realizada y su resultado.
- */
+// ----------------------------------------------------------------
+//
+// # effects: escribe la respuesta HTTP
+// auth_body() --> Datos
+//
+// ----------------------------------------------------------------
 function auth_body(): array {
     if ((int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 16384) auth_responder(413, ['error'=>'Petición demasiado grande']);
     $obj=json_decode(file_get_contents('php://input') ?: '');
     if (!$obj instanceof stdClass) auth_responder(400,['error'=>'Se esperaba un objeto JSON']);
     return get_object_vars($obj);
 }
-/**
- * Diseño lógico: value: Text --> auth_email() --> Text
- * Descripción: Procesa auth email y devuelve el resultado correspondiente.
- */
+
+// ================================================================
+// BLOQUE · Validación de datos de la cuenta
+// Este bloque: correo, textos y reglas de contraseña (las mismas que en Android).
+// ================================================================
+// ----------------------------------------------------------------
+//
+// # effects: escribe la respuesta HTTP
+// value: Datos --> auth_email() --> Text
+//
+// ----------------------------------------------------------------
 function auth_email(mixed $value): string {
     if (!is_string($value)) auth_responder(422,['error'=>'Correo electrónico no válido']);
     $email=strtolower(trim((string)$value));
     if (strlen($email)>254 || !filter_var($email, FILTER_VALIDATE_EMAIL)) auth_responder(422,['error'=>'Correo electrónico no válido']);
     return $email;
 }
-/**
- * Diseño lógico: value: Text, limit: Z --> auth_string() --> Text
- * Descripción: Procesa auth string y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: escribe la respuesta HTTP
+// value: Datos, limit: N --> auth_string() --> Text
+//
+// ----------------------------------------------------------------
 function auth_string(mixed $value, int $limit): string {
     if (!is_string($value)) auth_responder(422,['error'=>'Texto no válido']);
     $s=trim((string)$value);
@@ -57,10 +75,11 @@ function auth_string(mixed $value, int $limit): string {
  * símbolo (máximo 256). Devuelve lo que falta, vacío si cumple. Los mismos requisitos están en auth-client.js
  * (web) y en PasswordRules.java (Android), pero el que decide es el servidor.
  */
-/**
- * Diseño lógico: p: Text --> auth_password_missing() --> Text
- * Descripción: Procesa auth password missing y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// p: Text --> auth_password_missing() --> Datos
+//
+// ----------------------------------------------------------------
 function auth_password_missing(string $p): array {
     $missing=[];
     $length=function_exists('mb_strlen')?mb_strlen($p,'UTF-8'):strlen($p);
@@ -71,10 +90,12 @@ function auth_password_missing(string $p): array {
     if (!preg_match('/[^\p{L}\p{Nd}\s]/u',$p)) $missing[]='un símbolo (por ejemplo ! ? # @ . -)';
     return $missing;
 }
-/**
- * Diseño lógico: value: Text --> auth_password() --> Text
- * Descripción: Procesa auth password y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: escribe la respuesta HTTP
+// value: Datos --> auth_password() --> Text
+//
+// ----------------------------------------------------------------
 function auth_password(mixed $value): string {
     if (!is_string($value)) auth_responder(422,['error'=>'Contraseña no válida','field'=>'password']);
     $p=(string)$value;
@@ -88,36 +109,46 @@ function auth_password(mixed $value): string {
     }
     return $p;
 }
-/**
- * Diseño lógico: action: Text, subject: Text, limit: Z, interval: Z --> auth_rate()
- * Descripción: Procesa auth rate y devuelve el resultado correspondiente..
- */
+
+// ================================================================
+// BLOQUE · Inicio de sesión y sesión web
+// Este bloque: límite de intentos, búsqueda de la cuenta, datos públicos y sesión con cookie.
+// ================================================================
+// ----------------------------------------------------------------
+//
+// # effects: escribe la respuesta HTTP
+// action: Text, subject: Text, limit: N, interval: Z --> auth_rate()
+//
+// ----------------------------------------------------------------
 function auth_rate(string $action, string $subject, int $limit, int $interval=900): void {
     $key=hash('sha256',$action.'|'.($_SERVER['REMOTE_ADDR']??'unknown').'|'.$subject);
     $cutoff=date('Y-m-d H:i:s',time()-$interval);
     if (aeriq_auth_rate_attempts($key,$cutoff)>$limit) auth_responder(429,['error'=>'Demasiados intentos. Vuelve a intentarlo más tarde.']);
 }
-/**
- * Diseño lógico: email: Text --> auth_find() --> Text
- * Descripción: Procesa auth find y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// email: Text --> auth_find() --> None | Usuario
+//
+// ----------------------------------------------------------------
 function auth_find(string $email): ?array {
     return aeriq_auth_user_by_email($email);
 }
-/**
- * Diseño lógico: user: Text --> auth_login_allowed()
- * Descripción: Procesa auth login allowed y devuelve el resultado correspondiente..
- */
+// ----------------------------------------------------------------
+//
+// user: Usuario --> auth_login_allowed() --> 0 | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function auth_login_allowed(array $user): void {
     $a=aeriq_access((int)$user['id']);
     if ((int)$a['cambiar_clave']) {
         if (!$a['invitacion_expira_en'] || strtotime($a['invitacion_expira_en'])<=time()) throw new AeriqError('La invitación ha caducado. Recupera el acceso para activar tu cuenta.','forbidden');
     } elseif (!(int)$a['activo']) throw new AeriqError('Cuenta desactivada. Contacta con tu organización.','forbidden');
 }
-/**
- * Diseño lógico: user: Text --> auth_public() --> Text
- * Descripción: Procesa auth public y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// user: Usuario --> auth_public() --> Datos
+//
+// ----------------------------------------------------------------
 function auth_public(array $user): array {
     $a=aeriq_access((int)$user['id']);
     auth_login_allowed($user);
@@ -126,10 +157,12 @@ function auth_public(array $user): array {
         'organizationId'=>$a['organizacion_id'],'organization'=>$a['organizacion'],'campaign'=>$a['campana'],
         'mustChangePassword'=>(bool)$a['cambiar_clave']];
 }
-/**
- * Diseño lógico: auth_current() --> Text
- * Descripción: Procesa auth current y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: modifica la sesión
+// auth_current() --> None | Datos
+//
+// ----------------------------------------------------------------
 function auth_current(): ?array {
     if (empty($_SESSION['user_id'])) return null;
     $id=(int)$_SESSION['user_id'];
@@ -140,32 +173,43 @@ function auth_current(): ?array {
     if (!$user) {unset($_SESSION['user_id']);return null;}
     $_SESSION['last_seen']=time();return $user;
 }
-/**
- * Diseño lógico: auth_require_user() --> Text
- * Descripción: Procesa auth require user y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// # effects: escribe la respuesta HTTP
+// auth_require_user() --> Usuario
+//
+// ----------------------------------------------------------------
 function auth_require_user(): array {
     $u=auth_current(); if (!$u) auth_responder(401,['error'=>'Debes iniciar sesión']);auth_login_allowed($u);return $u;
 }
-/**
- * Diseño lógico: id: Z --> auth_login_session()
- * Descripción: Procesa auth login session y devuelve el resultado correspondiente..
- */
+// ----------------------------------------------------------------
+//
+// # effects: modifica la sesión
+// id: N --> auth_login_session()
+//
+// ----------------------------------------------------------------
 function auth_login_session(int $id): void {
     session_regenerate_id(true);
     $_SESSION['user_id']=$id;
     $_SESSION['last_seen']=time();
     $_SESSION['csrf']=bin2hex(random_bytes(24));
 }
+
+// ================================================================
+// BLOQUE · Códigos de verificación por correo
+// Este bloque: genera, envía y comprueba los códigos de recuperación y verificación.
+// ================================================================
 /**
  * Correo de recuperación (T34, T35): código de seis cifras y enlace que abre recuperar.html con el correo y el
  * código ya puestos. El código caduca a los 10 minutos y se borra al usarse, así que el enlace también.
  * Que mail() acepte el mensaje no garantiza que llegue a la bandeja de entrada.
  */
-/**
- * Diseño lógico: recipient: Text, code: Text, purpose: Text --> auth_send_mail()
- * Descripción: Procesa auth send mail y devuelve el resultado correspondiente..
- */
+// ----------------------------------------------------------------
+//
+// # effects: envía correo, escribe la respuesta HTTP
+// recipient: Text, code: Text, purpose: Text --> auth_send_mail()
+//
+// ----------------------------------------------------------------
 function auth_send_mail(string $recipient,string $code,string $purpose): void {
     if (!filter_var($recipient,FILTER_VALIDATE_EMAIL) || !preg_match('/^[0-9]{6}$/',$code)) {
         auth_responder(422,['error'=>'Datos de correo no válidos.']);
@@ -180,10 +224,12 @@ function auth_send_mail(string $recipient,string $code,string $purpose): void {
     ],'Tu código para recuperar el acceso a AERIQ');
     aeriq_mail($recipient,'AERIQ · Recupera tu contraseña',$mail['text'],null,$mail['html']);
 }
-/**
- * Diseño lógico: userId: Z, purpose: Text, email: Text, throttle: B --> auth_generate_code()
- * Descripción: Procesa auth generate code y devuelve el resultado correspondiente..
- */
+// ----------------------------------------------------------------
+//
+// # effects: envía correo, escribe la respuesta HTTP
+// user_id: N, purpose: Text, email: Text, throttle: B --> auth_generate_code()
+//
+// ----------------------------------------------------------------
 function auth_generate_code(int $userId,string $purpose,string $email,bool $throttle=true): void {
     if ($throttle) {
         $old=aeriq_auth_code_sent_at($userId,$purpose);
@@ -201,10 +247,11 @@ function auth_generate_code(int $userId,string $purpose,string $email,bool $thro
  * Devuelve 'valido', 'caducado' (vencido, usado o bloqueado) o 'incorrecto'. Un código incorrecto cuenta como
  * intento, igual que al guardar: así no sirve para adivinar códigos.
  */
-/**
- * Diseño lógico: id: Z, purpose: Text, code: Text --> auth_check_code() --> Text
- * Descripción: Procesa auth check code y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// id: N, purpose: Text, code: Text --> auth_check_code() --> Text
+//
+// ----------------------------------------------------------------
 function auth_check_code(int $id,string $purpose,string $code): string {
     if (!preg_match('/^[0-9]{6}$/',$code)) return 'incorrecto';
     $row=aeriq_auth_code($id,$purpose);
@@ -213,10 +260,12 @@ function auth_check_code(int $id,string $purpose,string $code): string {
     aeriq_auth_increment_code_attempt($id,$purpose);
     return 'incorrecto';
 }
-/**
- * Diseño lógico: id: Z, purpose: Text, code: Text --> auth_verify_code()
- * Descripción: Procesa auth verify code y devuelve el resultado correspondiente..
- */
+// ----------------------------------------------------------------
+//
+// # effects: escribe la respuesta HTTP
+// id: N, purpose: Text, code: Text --> auth_verify_code()
+//
+// ----------------------------------------------------------------
 function auth_verify_code(int $id,string $purpose,string $code): void {
     if (!preg_match('/^[0-9]{6}$/',$code)) auth_responder(422,['error'=>'Introduce el código de seis cifras']);
     $row=aeriq_auth_code($id,$purpose);

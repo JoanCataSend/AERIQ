@@ -1,7 +1,7 @@
 /*
  * Fichero: StoredReading.java
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/android/app/src/main/java/com/aeriq/app/data.
+ * Descripción: Lectura guardada en el dispositivo, con su posición y estado de envío.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -26,10 +26,13 @@ public final class StoredReading {
                          boolean simulated, long deviceId) → Implementa la operación StoredReading del módulo.
 
      */
-    /**
-     * Diseño lógico: id: Z, value: R, unit: Text, type: Z, date: Text, device: Text, campaign: Text, zone: Text, latitude: Text, longitude: Text, simulated: B, deviceId: Z --> StoredReading() --> Text
-     * Descripción: Describe la operación realizada y su resultado.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + id: N, value: R, unit: Text, type: Z, date: Text, device: Text, campaign: Text, zone: Text, latitude: R, longitude: R, simulated: B, device_id: N
+    //     -->
+    //         StoredReading() -->
+    //
+    // ----------------------------------------------------------------
     public StoredReading(long id, double value, String unit, int type, String date, String device,
                          String campaign, String zone, Double latitude, Double longitude,
                          boolean simulated, long deviceId) {
@@ -47,10 +50,15 @@ public final class StoredReading {
         this.deviceId = deviceId;
     }
 
-    /**
-     * Diseño lógico: data: Text --> fromJson() --> Text
-     * Descripción: Procesa from json y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + data: Datos
+    //     -->
+    //         fromJson() --x
+    //     <--
+    // StoredReading | JSONException
+    //
+    // ----------------------------------------------------------------
     static StoredReading fromJson(JSONObject data) throws JSONException {
         StoredReading result = new StoredReading(data.getLong("id"), data.getDouble("valor"), data.getString("unidad"),
             data.getInt("tipo"), data.getString("capturada_en"), data.getString("dispositivo"),

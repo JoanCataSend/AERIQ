@@ -6,6 +6,14 @@ import java.util.List;
 
 /** Native virtualized list: every observation is readable without a chart or map gesture. */
 public final class AccessibleData {
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // + activity: Pantalla, title: Text, rows: [ Text ]
+    //     -->
+    //         show() --x
+    //
+    // ----------------------------------------------------------------
     public static void show(Activity activity, String title, List<String> rows) {
         if (rows.isEmpty()) {
             new AlertDialog.Builder(activity).setTitle(title).setMessage("No hay valores disponibles en este periodo.")

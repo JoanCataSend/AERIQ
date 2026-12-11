@@ -2,40 +2,46 @@
 /*
  * Fichero: migrate-legacy.php
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de scripts.
+ * Descripción: Migra las medidas del esquema antiguo (tabla Medida) al esquema actual; sin --apply solo simula.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
- */
-/**
- * Diseño lógico: file: Text --> open_database() --> Text
- * Descripción: Describe la operación realizada y su resultado.
  */
 declare(strict_types=1);
 if (PHP_SAPI!=='cli') {http_response_code(404);exit;}
 $opt=getopt('',['source:','target:','apply']);
 if (!isset($opt['source'],$opt['target'])) {fwrite(STDERR,"Uso: php migrate-legacy.php --source=CONFIG_ORIGEN.php --target=CONFIG_DESTINO.php [--apply]\nSin --apply solo muestra el inventario.\n");exit(1);}
 mysqli_report(MYSQLI_REPORT_ERROR|MYSQLI_REPORT_STRICT);
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// file: Text --> open_database() --> Datos
+//
+// ----------------------------------------------------------------
 function open_database(string $file): array {
     $cfg=require $file;
     $db=new mysqli($cfg['host'],$cfg['user'],$cfg['password'],$cfg['database'],(int)$cfg['port']);
     $db->set_charset('utf8mb4');$db->query("SET time_zone='+00:00'");return [$db,$cfg];
 }
-/**
- * Diseño lógico: db: Text, sql: Text, params: Text --> command() --> Text
- * Descripción: Describe la operación realizada y su resultado.
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// db: mysqli, sql: Text, params: [ Datos ] --> command() --> mysqli_stmt
+//
+// ----------------------------------------------------------------
 function command(mysqli $db,string $sql,array $params=[]): mysqli_stmt {
     $s=$db->prepare($sql);if ($params) {$types='';foreach ($params as $v)$types.=is_int($v)?'i':(is_float($v)?'d':'s');$s->bind_param($types,...$params);}$s->execute();return $s;
 }
-/**
- * Diseño lógico: db: Text, sql: Text, p: Text --> rows() --> Text
- * Descripción: Procesa rows y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// db: mysqli, sql: Text, p: Datos --> rows() --> [ Fila ]
+//
+// ----------------------------------------------------------------
 function rows(mysqli $db,string $sql,array $p=[]): array {return command($db,$sql,$p)->get_result()->fetch_all(MYSQLI_ASSOC);}
-/**
- * Diseño lógico: key: Text --> event_id() --> Text
- * Descripción: Procesa event id y devuelve el resultado correspondiente.
- */
+// ----------------------------------------------------------------
+//
+// key: Text --> event_id() --> Text
+//
+// ----------------------------------------------------------------
 function event_id(string $key): string {$h=md5($key);return substr($h,0,8).'-'.substr($h,8,4).'-4'.substr($h,13,3).'-8'.substr($h,17,3).'-'.substr($h,20,12);}
 try {
     [$source,$s]=open_database($opt['source']);[$target,$t]=open_database($opt['target']);

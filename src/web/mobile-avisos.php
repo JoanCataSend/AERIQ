@@ -2,7 +2,7 @@
 /*
  * Fichero: mobile-avisos.php
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/web.
+ * Descripción: Endpoint de avisos entre personas desde Android.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */

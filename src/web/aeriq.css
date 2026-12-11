@@ -1,7 +1,7 @@
 /*
  * Fichero: aeriq.css
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/web.
+ * Descripción: Estilos de las páginas públicas y del mapa.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -724,9 +724,16 @@ body[data-page="mapa"]{overflow-x:hidden}
 .row-actions{display:flex;flex-direction:column;align-items:flex-start;gap:6px;white-space:nowrap}
 .text-link.danger-link{color:#a3372f}
 .text-link.danger-link:hover{color:var(--danger)}
+/* Sensores: la tabla cabe en el panel; los textos largos (operador, batería, fecha) pasan a otra línea
+   y la columna «Acciones» queda siempre a la vista, pegada a la derecha si hay que desplazar. */
+#fleet .devices-table{min-width:0}
 #fleet .devices-table th,#fleet .devices-table td{white-space:normal;padding-left:12px;padding-right:12px}
-#fleet .devices-table td:nth-child(4),#fleet .devices-table td:last-child{white-space:nowrap}
-#fleet .devices-table td:first-child{min-width:150px}
+#fleet .devices-table th{white-space:normal}
+#fleet .devices-table td:first-child{min-width:140px}
+#fleet .devices-table td:nth-child(3),#fleet .devices-table td:nth-child(5){min-width:96px;max-width:190px}
+#fleet .devices-table td:nth-child(4){min-width:96px}
+#fleet .devices-table th:last-child,#fleet .devices-table td:last-child{position:sticky;right:0;white-space:nowrap;background:var(--surface);box-shadow:-1px 0 0 var(--line)}
+#fleet .devices-table tr:hover td:last-child{background:#fafbfa}
 .campaign-meta{margin:0 0 20px;color:var(--ink-3)}
 .campaign-card .stats-grid{margin-bottom:20px}
 .section-gap{margin-top:32px}
@@ -1012,6 +1019,15 @@ form .field-check{margin-top:20px}
 .modal .text-muted{margin-top:6px;color:var(--ink-3);font-size:14.5px}
 .modal form>label:first-of-type{margin-top:20px}
 .modal .button-pair{display:flex;justify-content:flex-end;gap:10px;margin-top:24px}
+/* Eliminar va a la izquierda, separado de Cancelar/Guardar, para no pulsarlo sin querer. */
+.modal .modal-actions{flex-wrap:wrap}
+.modal .modal-actions>.btn-danger-outline{margin-right:auto}
+.btn-danger{background:var(--danger);border-color:var(--danger);color:#fff}
+.btn-danger:hover{background:#8f1e17;border-color:#8f1e17}
+.btn-danger-outline{background:var(--surface);border-color:#e3b4b0;color:var(--danger)}
+.btn-danger-outline:hover{background:var(--danger-tint);border-color:var(--danger)}
+.confirm-modal{width:min(92vw,440px)}
+.confirm-modal #confirm-text{line-height:1.5}
 
 @media (max-width:1050px){
   .split,.account-grid,.workspace-layout{grid-template-columns:1fr}

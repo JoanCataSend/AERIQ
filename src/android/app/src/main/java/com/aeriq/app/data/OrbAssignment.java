@@ -2,7 +2,7 @@ package com.aeriq.app.data;
 /*
  * Fichero: OrbAssignment.java
  * Autor: Codigo Norte
- * Descripción: Archivo fuente de src/android/app/src/main/java/com/aeriq/app/data.
+ * Descripción: Sensor asignado al operador y su campaña, tal como lo devuelve el servidor.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */
@@ -14,13 +14,18 @@ public final class OrbAssignment {
     public final String name, address, campaign;
     public final boolean simulated;
     public final double medium, high;
-    /**
-     * Diseño lógico: data: Text --> OrbAssignment() --> Text
-     * Descripción: Describe la operación realizada y su resultado.
-     */
     public final int batteryPercent;
     public final String batteryAt;
     public final double o3Min, o3Max, temperatureMin, temperatureMax;
+    // ----------------------------------------------------------------
+    //
+    // + data: Datos
+    //     -->
+    //         OrbAssignment() -->
+    //     <--
+    // 0 | JSONException
+    //
+    // ----------------------------------------------------------------
     OrbAssignment(JSONObject data) throws JSONException {
         id = data.getLong("id");
         name = data.getString("nombre");
@@ -39,7 +44,24 @@ public final class OrbAssignment {
         temperatureMax = data.optDouble("temperatura_maxima", 70);
     }
 
+    // ----------------------------------------------------------------
+    //
+    // + json: Datos
+    //     -->
+    //         fromJson() --x
+    //     <--
+    // OrbAssignment | JSONException
+    //
+    // ----------------------------------------------------------------
     public static OrbAssignment fromJson(JSONObject json) throws JSONException { return new OrbAssignment(json); }
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         toJson() <--
+    //     <--
+    // Datos
+    //
+    // ----------------------------------------------------------------
     public JSONObject toJson() {
         return JsonHttp.object("id", id, "nombre", name, "direccion_ble", address, "campana", campaign,
             "campana_id", campaignId, "asignacion_id", assignmentId, "simulado", simulated,
@@ -53,29 +75,44 @@ public final class OrbAssignment {
      * La app lo comprueba antes de enviar para avisar al momento; el servidor vuelve a comprobarlo y guarda la
      * lectura como no válida si está fuera, para dejar constancia.
      */
-    /**
-     * Diseño lógico: typeId: Z, value: R --> inRange() --> B
-     * Descripción: Procesa in range y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + type_id: N, value: R
+    //     -->
+    //         inRange() <--
+    //     <--
+    // B
+    //
+    // ----------------------------------------------------------------
     public boolean inRange(int typeId, double value) {
         if (typeId == 14) return value >= o3Min && value <= o3Max;
         if (typeId == 12) return value >= temperatureMin && value <= temperatureMax;
         return true;
     }
 
-    /**
-     * Diseño lógico: typeId: Z --> range() --> Text
-     * Descripción: Procesa range y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // + type_id: N
+    //     -->
+    //         range() <--
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     public String range(int typeId) {
         if (typeId == 12) return number(temperatureMin) + "–" + number(temperatureMax) + " °C";
         return number(o3Min) + "–" + number(o3Max) + " ppb";
     }
 
-    /**
-     * Diseño lógico: value: R --> number() --> Text
-     * Descripción: Procesa number y devuelve el resultado correspondiente.
-     */
+    // ----------------------------------------------------------------
+    //
+    // - value: R
+    //     -->
+    //         number() --x
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     private static String number(double value) {
         return value == Math.rint(value) ? String.valueOf((long) value) : String.valueOf(value);
     }
