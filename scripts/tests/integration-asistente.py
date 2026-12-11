@@ -24,7 +24,7 @@ import uuid
 
 ROOT=Path(__file__).resolve().parents[2]
 FLAGS=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0
-FAKE={'intent':{},'reply':'Respuesta de prueba.','prompts':[],'auth':[],'url':''}
+FAKE={'meteo':[],'intent':{},'reply':'Respuesta de prueba.','prompts':[],'auth':[],'url':''}
 
 # Diseño lógico: free_port() --> N
 # Descripción: Devuelve un puerto local libre.
@@ -55,6 +55,19 @@ class FakeOllama(http.server.BaseHTTPRequestHandler):
 
     def log_message(self,*_):
         pass
+
+    # Diseño lógico: do_GET()
+    # Descripción: Responde como Open-Meteo (/v1/forecast): tiempo ahora y de 3 días; con FAKE['meteo_caido'], un 503.
+
+    def do_GET(self):
+        FAKE['meteo'].append(self.path)
+        if FAKE.get('meteo_caido') or not self.path.startswith('/v1/forecast'):
+            self.send_response(503);self.send_header('Content-Length','0');self.end_headers();return
+        days=['2026-12-10','2026-12-11','2026-12-12']
+        raw=json.dumps({'current':{'time':'2026-12-10T13:00','temperature_2m':18.5,'apparent_temperature':17.2,'relative_humidity_2m':60,'precipitation':0,'weather_code':2,'wind_speed_10m':12.3},
+            'daily':{'time':days,'weather_code':[2,61,0],'temperature_2m_max':[21.4,16.0,23.1],'temperature_2m_min':[11.2,9.8,10.5],'precipitation_probability_max':[10,80,0],
+                     'precipitation_sum':[0,6.2,0],'uv_index_max':[3.1,1.5,4.0]}}).encode()
+        self.send_response(200);self.send_header('Content-Length',str(len(raw)));self.end_headers();self.wfile.write(raw)
 
 # Diseño lógico: main()
 # Descripción: Prepara el entorno temporal, ejecuta las comprobaciones y lo detiene.
@@ -101,11 +114,19 @@ def main():
             FAKE['url']=url
             # Calles ya guardadas: la prueba no sale a Internet.
             cache={f'{lat:.4f},-0.1000':{'calle':street,'barrio':'','municipio':'Vilaprova'} for lat,street in [(39.0,'Carrer Alt'),(39.0010,'Carrer Baix'),(39.0020,'Carrer Real')]}
-            # Lugares ya situados (Nominatim): un pueblo que contiene los puntos de «Centro» y otro a 3 km de ellos.
-            cache['lugar:vilanova']={'nombre':'Vilanova','lat':39.001,'lon':-0.1,'caja':[38.99,39.01,-0.2,0],'poligonos':[[[-0.2,38.99],[0,38.99],[0,39.01],[-0.2,39.01],[-0.2,38.99]]]}
-            cache['lugar:lejanía']={'nombre':'Lejanía','lat':39.03,'lon':-0.1,'caja':[39.025,39.035,-0.105,-0.095],'poligonos':[]}
+            # Lugares ya situados (Nominatim), sin Internet. El asistente busca por coordenadas, nunca por el nombre de la zona.
+            def spot(name,lat0,lat1,lon0=-0.11,lon1=-0.09):
+                return {'nombre':name,'lat':(lat0+lat1)/2,'lon':(lon0+lon1)/2,'caja':[lat0,lat1,lon0,lon1],'poligonos':[[[lon0,lat0],[lon1,lat0],[lon1,lat1],[lon0,lat1],[lon0,lat0]]]}
+            for name,lat0,lat1 in [('Centro',38.999,39.003),('el Centro',38.999,39.003),('Vilaprova',38.99,39.01),('Vilanova',38.99,39.01),('calle Baix',39.0005,39.0015),
+                                   ('Secreta Alfa',39.499,39.501),('Secreta Beta',39.599,39.601),('Secreta Gamma',39.699,39.701)]:
+                cache['lugar:'+name.lower()]=spot(name,lat0,lat1)
+            cache['lugar:lejanía']={'nombre':'Lejanía','lat':39.03,'lon':-0.1,'caja':[39.0295,39.0305,-0.1005,-0.0995],'poligonos':[]}
+            cache['lugar:madrid']=spot('Madrid',40.3,40.5,-3.8,-3.6);cache['lugar:oliva']=spot('Oliva',38.9,38.93)
+            cache['lugar:baix']=[]  # el mapa no lo conoce
+            cache['municipio:39.00,-0.10']='Vilaprova'
             (web/'server/.calles-cache.json').write_text(json.dumps(cache),encoding='utf-8')
-        (web/'server/AsistenteConfig.php').write_text(f"<?php return ['url'=>'{url}','model'=>'{opt.modelo}','calles'=>{'true' if opt.servir else 'false'}];",encoding='utf-8')
+        weather='' if opt.servir else f",'tiempo'=>'{url}/v1/forecast'"
+        (web/'server/AsistenteConfig.php').write_text(f"<?php return ['url'=>'{url}','model'=>'{opt.modelo}','calles'=>{'true' if opt.servir else 'false'}{weather}];",encoding='utf-8')
         # El servidor de PHP atiende de una en una: la web se pararía mientras la IA piensa. Para --servir, Apache.
         command=[str(Path(opt.apache)/'bin/httpd.exe'),'-X','-f',str(apache_conf(folder,web,Path(opt.apache),Path(opt.php).parent,httpport))] if opt.servir else [opt.php,'-S',f'127.0.0.1:{httpport}','-t',str(web)]
         # Apache solo encuentra las DLL de php_curl (Ollama, calles) si la carpeta de PHP está en el PATH.
@@ -220,34 +241,63 @@ def check(sql,base,web,php):
     # Visitante: solo lo publicado, con todos los campos, y lo descartado no cuenta.
     r=ask('Centro');assert r['scope']=='publico' and len(r['measurements'])==2,r
     top=r['measurements'][0];assert (top['calle'],top['valor'],top['unidad'],top['zona'],top['nivel'],top['origen'],top['estado'])==('Carrer Alt',130,'ppb','Centro','alto','simulado','valida') and top['fecha'].endswith('Z'),top
-    assert 'Carrer Alt' in r['reply'] and 'ppb' not in r['reply'] and 'simulados' in r['reply'] and '499' not in r['all']
-    assert len(ask('calle Baix')['measurements'])==1 and not ask('Baix')['measurements'] and len(ask('Vilaprova')['measurements'])==2
+    # Con datos simulados la IA de prueba no lo dice, así que queda el resumen del servidor: cifra, umbrales de la campaña y consejo.
+    assert 'Carrer Alt' in r['reply'] and '130 ppb' in r['reply'] and 'moderado desde 60 y alto desde 100 ppb' in r['reply'] and 'simulados' in r['reply'] and 'ejercicio intenso' in r['reply'] and '499' not in r['all'],r['reply']
+    assert len(ask('calle Baix')['measurements'])==1 and ask('Baix')['reply'].startswith('No encuentro «Baix» en el mapa') and len(ask('Vilaprova')['measurements'])==2
     # Un lugar situado en el mapa se busca en la base por coordenadas, sin mirar el nombre de la zona; las privadas siguen sin verse.
     r=ask('Vilanova');assert len(r['measurements'])==2 and {m['zona'] for m in r['measurements']}=={'Vilanova'} and 'Vilanova' in r['reply'],r
-    # Sin nada dentro, las más cercanas y a qué distancia (39,001 → 39,03: unos 3,2 km).
-    r=ask('Lejanía');assert r['reply'].startswith('No hay mediciones en Lejanía. Las más cercanas están a unos 3,2 km') and r['measurements'],r['reply']
+    # Sin nada dentro, lo que haya a menos de 5 km, nombrado por el pueblo de sus coordenadas (de 39,001 a 39,03: unos 3,2 km).
+    r=ask('Lejanía');assert r['reply'].startswith('En Lejanía no hay mediciones, pero a unos 3') and {m['zona'] for m in r['measurements']}=={'Vilaprova'},r['reply']
+    # Nada en 5 km: se dice dónde está la medición más cercana.
+    r=ask('Madrid');assert r['reply'].startswith('No hay mediciones en Madrid ni a menos de 5 km') and 'en Vilaprova' in r['reply'] and not r['measurements'],r['reply']
     # Cada cuenta ve lo publicado y lo suyo: (cuenta, zonas privadas visibles).
     for who,visible in [(None,''),('p',''),('a','Alfa'),('b','Beta'),('o1',''),('o2','Alfa')]:
         headers=tokens.get(who);listing=ask('',headers,accion='listar_zonas')
-        assert 'Centro' in listing['reply']
+        # La lista es de pueblos según las coordenadas; lo privado no se nombra (sus coordenadas no salen del servidor).
+        assert 'Vilaprova' in listing['reply'] and ('privadas' in listing['reply'])==(visible!=''),(who,listing['reply'])
         for zone in ['Alfa','Beta','Gamma']:
-            assert (zone in listing['all'])==(zone==visible),(who,zone,listing['reply'])
+            assert zone not in listing['all'],(who,zone,listing['reply'])
             assert bool(ask('Secreta '+zone,headers)['measurements'])==(zone==visible),(who,zone)
     # Las cifras que la IA se inventa se sustituyen por la conclusión del servidor.
     FAKE['reply']='Hay 777 ppb.';r=ask('Centro',accion='calles_a_evitar');assert '777' not in r['reply'] and r['reply'].startswith('Mejor evita: Carrer Alt'),r
     assert '777' not in ask('',accion='informacion')['reply'];FAKE['reply']='Respuesta de prueba.'
+    # La IA redacta con los datos del servidor: se acepta si sus cifras y su nivel están en los datos; si no, queda el resumen.
+    FAKE['reply']='En Secreta Alfa la media ha sido de 71 ppb, un nivel moderado según su campaña. Evita esfuerzos fuertes al mediodía.'
+    r=ask('Secreta Alfa',tokens['a']);assert r['reply']==FAKE['reply'],r['reply']
+    assert 'umbrales de su campaña: moderado desde 60 y alto desde 100 ppb' in r['all'] and 'Consejo (nivel moderado)' in r['all'] and 'Mediciones reales' in r['all']
+    for invented in ['En Secreta Alfa hay 75 ppb.','En Secreta Alfa el nivel es bajo.','En Secreta Alfa el aire está bajo control: 71 ppb, nivel alto.']:
+        FAKE['reply']=invented;r=ask('Secreta Alfa',tokens['a']);assert r['reply'].startswith('En Secreta Alfa la media de ozono ha sido de 71 ppb'),(invented,r['reply'])
+    FAKE['reply']='Respuesta de prueba.'
+    # Tutoriales: solo con las guías y según quién pregunta; un número que no está en las guías se descarta.
+    FAKE['reply']='Te lo explico:\n1. Abre la pestaña **Sensores**.\n2. Pulsa «Registrar sensor».'
+    r=ask('',accion='tutorial');assert r['reply']=='Te lo explico:\n1. Abre la pestaña Sensores.\n2. Pulsa «Registrar sensor».' and 'Registrar un sensor nuevo' in r['all'] and 'visitante' in r['all'],r['reply']
+    assert 'un operador' in ask('',tokens['o1'],accion='tutorial')['all'] and 'un admin de campaña' in ask('',tokens['a'],accion='tutorial')['all']
+    FAKE['reply']='Pulsa el botón 99.';assert ask('',accion='tutorial')['reply'].startswith('Ahora mismo no te lo sé explicar')
+    # El tiempo (Open-Meteo): del lugar situado, citando la fuente; lo inventado se descarta; sin lugar pregunta; caído, lo dice.
+    FAKE['meteo']=[];FAKE['reply']='Ahora en Vilanova hace 18,5 °C y está parcialmente nublado. Es la previsión de Open-Meteo.'
+    r=ask('Vilanova',accion='tiempo');assert r['reply']==FAKE['reply'] and 'latitude=39' in FAKE['meteo'][0] and not r['measurements'],r
+    FAKE['reply']='En Vilanova hace 40 °C según Open-Meteo.';r=ask('Vilanova',accion='tiempo');assert r['reply'].startswith('Ahora en Vilanova hace 18,5 °C, parcialmente nublado'),r['reply']
+    r=ask('Vilanova',accion='tiempo',periodo='manana');assert 'Para mañana en Vilanova: lluvia débil, entre 9,8 °C y 16 °C, con un 80 % de probabilidad' in r['reply'],r['reply']
+    assert ask('',accion='tiempo')['needsClarification']
+    FAKE['meteo_caido']=True;assert ask('Vilanova',accion='tiempo')['reply'].startswith('Ahora mismo no puedo consultar el tiempo');FAKE['meteo_caido']=False
+    FAKE['reply']='Respuesta de prueba.'
+    # Seguimiento: «¿Y en Vilanova?» tras una respuesta sobre el aire es la misma pregunta, aunque la IA diga «fuera de tema».
+    sql('USE aeriq; DELETE FROM limites_acceso');FAKE['intent']={'accion':'fuera_de_tema','lugar':''}
+    data=call({'message':'¿Y en Vilanova?','conversationHistory':[{'role':'user','content':'¿Cómo está el aire en el Centro?'},{'role':'assistant','content':'En el Centro la media de ozono ha sido de 130 ppb.'}]})[1]
+    assert data['measurements'] and data['measurements'][0]['zona']=='Vilanova',data
+    data=call({'message':'¿y en Vilanova?','conversationHistory':[{'role':'user','content':'¿Qué tiempo hace en el Centro?'},{'role':'assistant','content':'Hace 18 °C, según Open-Meteo.'}]})[1]
+    assert 'Vilanova' in data['reply'] and not data['measurements'],data
     # Sin lugar o con fechas imposibles pide aclaración; sin datos lo dice.
     assert ask('')['needsClarification'] and ask('mi zona')['needsClarification'] and ask('Centro',periodo='fechas',desde='2026-02-31')['needsClarification']
-    r=ask('Madrid');assert r['reply'].startswith('No hay mediciones') and not r['measurements']
     assert not ask('Centro',periodo='fechas',desde='2020-01-01',hasta='2020-01-02')['measurements']
     # Lo que el modelo pequeño no entiende lo completa el servidor: lugar sin extraer, seguimientos y previsiones.
     def follow(message,*previous):
         sql('USE aeriq; DELETE FROM limites_acceso');FAKE['intent']={'lugar':''}
         return call({'message':message,'conversationHistory':[{'role':'user','content':p} for p in previous]})[1]
-    assert '«Madrid»' in follow('¿Cómo está el aire en Madrid?')['reply'] and follow('¿Y en mi calle?','¿Cómo está el Centro?')['needsClarification']
-    r=follow('¿Y en los últimos 3 días?','¿Cómo está el Centro?','¿Qué es el ozono?');assert r['measurements'] and 'de los últimos 3 días' in r['reply'],r
-    assert '«Oliva»' in follow('¿Y ayer?','¿Cómo está el Centro?','¿y en Oliva?')['reply']
-    assert follow('¿Cómo estará mañana el Centro?')['reply'].startswith('No hago previsiones') and follow('¿Cómo está el Centro por la mañana?')['measurements']
+    assert 'en Madrid' in follow('¿Cómo está el aire en Madrid?')['reply'] and follow('¿Y en mi calle?','¿Cómo está el aire en el Centro?')['needsClarification']
+    r=follow('¿Y en los últimos 3 días?','¿Cómo está el aire en el Centro?','¿Qué es el ozono?');assert r['measurements'] and 'de los últimos 3 días' in r['reply'],r
+    assert 'en Oliva' in follow('¿Y ayer?','¿Cómo está el aire en el Centro?','¿y en Oliva?')['reply']
+    assert follow('¿Cómo estará mañana el Centro?')['reply'].startswith('No hago previsiones') and follow('¿Cómo está el aire en el Centro por la mañana?')['measurements']
     # Con reales y simuladas se describen todas: primero las reales y después, avisando, las simuladas.
     reading(1,33,39.002,0,200);r=ask('Centro');assert [m['origen'] for m in r['measurements']]==['real','simulado','simulado'] and r['measurements'][0]['valor']==33,r
     assert 'Además hay datos simulados, que no son mediciones reales' in r['reply'] and 'Son datos simulados' not in r['reply'],r['reply']

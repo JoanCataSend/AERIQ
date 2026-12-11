@@ -39,10 +39,15 @@ function ollama_peticion(array $config,array $messages,?array $schema): array {
 function ollama_chat(array $messages,?array $schema=null): string {
     $config=ollama_config();
     [$url,$headers,$body]=ollama_peticion($config,$messages,$schema);
-    $curl=curl_init($url);
-    curl_setopt_array($curl,[CURLOPT_POST=>true,CURLOPT_RETURNTRANSFER=>true,CURLOPT_CONNECTTIMEOUT=>5,CURLOPT_TIMEOUT=>(int)$config['timeout'],
-        CURLOPT_HTTPHEADER=>$headers,CURLOPT_POSTFIELDS=>json_encode($body,JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE)]);
-    $raw=curl_exec($curl);$status=(int)curl_getinfo($curl,CURLINFO_HTTP_CODE);$error=curl_error($curl);curl_close($curl);
+    for ($try=0;;$try++) {
+        $curl=curl_init($url);
+        curl_setopt_array($curl,[CURLOPT_POST=>true,CURLOPT_RETURNTRANSFER=>true,CURLOPT_CONNECTTIMEOUT=>5,CURLOPT_TIMEOUT=>(int)$config['timeout'],
+            CURLOPT_HTTPHEADER=>$headers,CURLOPT_POSTFIELDS=>json_encode($body,JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE)]);
+        $raw=curl_exec($curl);$status=(int)curl_getinfo($curl,CURLINFO_HTTP_CODE);$error=curl_error($curl);curl_close($curl);
+        // Límite por minuto (Groq gratuito): si pide esperar poco, se espera y se reintenta una vez en vez de dar error.
+        if ($status!==429 || $try>0 || !preg_match('/try again in ([\d.]+)s/i',(string)$raw,$wait) || (float)$wait[1]>12) break;
+        usleep((int)(((float)$wait[1]+0.5)*1e6));
+    }
     $data=is_string($raw)?json_decode($raw,true):null;
     $text=$config['api']==='openai'?($data['choices'][0]['message']['content']??null):($data['message']['content']??null);
     // Algunos modelos razonan entre <think> antes de responder: solo interesa la respuesta.

@@ -163,7 +163,7 @@ final class AeriqRepository {
         if ($hours) $where[]=sprintf(AeriqQueryCatalog::MAP_HOURS_FILTER,$hours);
         $fields=$private?AeriqQueryCatalog::MAP_PRIVATE_FIELDS:'';
         $join=$private?AeriqQueryCatalog::MAP_PRIVATE_JOIN:'';
-        $query=AeriqQueryCatalog::Q_AERIQ_MAP_DATA_1.AeriqQueryCatalog::UMBRALES_O3.$fields.AeriqQueryCatalog::Q_AERIQ_MAP_DATA_2.AeriqQueryCatalog::JOIN_UMBRALES_O3.$join.AeriqQueryCatalog::Q_AERIQ_MAP_DATA_3.implode(AeriqQueryCatalog::Q_AERIQ_MAP_DATA_4,$where).AeriqQueryCatalog::Q_AERIQ_MAP_DATA_5.$limit;
+        $query=AeriqQueryCatalog::MAP_CELL_OPEN.AeriqQueryCatalog::Q_AERIQ_MAP_DATA_1.AeriqQueryCatalog::UMBRALES_O3.$fields.AeriqQueryCatalog::MAP_CELL_RANK.AeriqQueryCatalog::Q_AERIQ_MAP_DATA_2.AeriqQueryCatalog::JOIN_UMBRALES_O3.$join.AeriqQueryCatalog::Q_AERIQ_MAP_DATA_3.implode(AeriqQueryCatalog::Q_AERIQ_MAP_DATA_4,$where).AeriqQueryCatalog::MAP_CELL_CLOSE.$limit;
         return self::rows($query,$params);
     }
 

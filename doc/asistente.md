@@ -53,21 +53,34 @@ Así se pregunta siempre como visitante, porque las cuentas son del servidor. El
 
 ## Cómo funciona
 
-1. La IA clasifica la pregunta en una de cinco acciones (estado del aire, calles a evitar, listar zonas, información, fuera de tema) y extrae el lugar y el periodo. Solo puede devolver ese JSON; no escribe SQL.
-2. El servidor busca las mediciones que esa persona puede ver, las agrupa por calle y calcula niveles y conclusión.
-3. El servidor escribe la conclusión, corta y sin cifras (los informes son otra función). La IA no la reescribe: al probarlo, el modelo pequeño cambiaba el sentido de los consejos. Solo redacta las respuestas generales (qué es AERIQ, el sensor…), y si mete un número que no está en la información del proyecto se descarta.
+1. La IA clasifica la pregunta en una de siete acciones (estado del aire, calles a evitar, listar zonas, información, tutorial, tiempo, fuera de tema) y extrae el lugar y el periodo. Solo puede devolver ese JSON; no escribe SQL. Si la pregunta empieza por «¿Y en…?» y la IA la toma como fuera de tema, el servidor repite la acción de la respuesta anterior (aire o tiempo) en el lugar nuevo.
+2. El servidor sitúa el lugar en el mapa, busca por coordenadas las mediciones que esa persona puede ver, las agrupa por pueblo y calle y calcula media, máximo, nivel y umbrales.
+3. El servidor convierte eso en una lista de **hechos** (cifras en ppb, nivel, umbrales de la campaña, fecha de la última lectura, si son simuladas, consejo fijo) y la IA los cuenta con naturalidad. La respuesta de la IA se descarta, y queda el resumen escrito por el servidor, si: pone un número que no está en los hechos, atribuye un nivel que no corresponde, se calla que hay datos simulados o pasa de 1.200 caracteres. Las respuestas generales (qué es AERIQ, el sensor…) siguen la misma regla con la información del proyecto.
+
+Estilo: `server/AsistenteEjemplos.php` guarda ejemplos de pregunta y respuesta con el tono que queremos. Para «enseñarle», añade ahí un par `P:` / `R:`. Se usan solo como modelo de estilo: sus cifras no valen para ninguna respuesta.
+
+**Ozono con cifra, referencia y consejo.** Cada respuesta da la media en ppb, el máximo, el nivel y con qué umbrales se ha calculado («moderado desde 60 y alto desde 100 ppb», los de la campaña, que no son límites legales). El consejo por nivel está escrito en `ASISTENTE_CONSEJOS` (`server/Asistente.php`): es general, no médico, y la IA puede decirlo con otras palabras pero no inventar otro.
+
+**Tutoriales.** «¿Cómo añado un sensor?», «¿cómo saco un informe en PDF?»: la IA explica los pasos usando solo `server/AsistenteGuias.php`, sacado de las pantallas reales de la web y la app. Si cambia un botón o una pestaña, hay que cambiarlo ahí. Se le dice quién pregunta (visitante, operador, admin de campaña o admin principal) para que avise si eso lo hace otra persona. Se envían solo las dos guías que más se parecen a la pregunta, para no gastar el límite de Groq. Si la IA pone un número que no está en las guías, se responde con un aviso genérico.
+
+**Tiempo.** «¿Qué tiempo hace en Gandia?», «¿va a llover mañana en Oliva?»: el servidor sitúa el lugar y pide a [Open-Meteo](https://open-meteo.com/) (gratis, sin clave) el tiempo actual y la previsión de 3 días. Se le envían solo coordenadas redondeadas del lugar preguntado. La respuesta dice siempre que es la previsión de Open-Meteo y no una medición de AERIQ. Con `'tiempo'=>false` en `AsistenteConfig.php` se desactiva; con una URL, se usa otra compatible. El ozono sigue sin previsiones.
 
 Reglas:
 
 - **Todas, separadas.** Se describen las reales y, si también hay simuladas de ese lugar y periodo, se añaden aparte («Además hay datos simulados, que no son mediciones reales: …»). Si solo hay simuladas, la respuesta lo dice.
 - **Sin periodo**, usa las 24 horas anteriores a la última medición del lugar, e indica la fecha si no es reciente.
-- **No hace previsiones**: si preguntan por mañana, lo dice.
-- **Sin lugar**, usa el último del que se habló; si no hay, pregunta cuál. **Sin datos**, lo dice y enumera las zonas que sí tienen.
+- **No hace previsiones del ozono**: si preguntan por mañana, lo dice. Del tiempo sí (Open-Meteo).
+- **Sin lugar**, usa el último del que se habló; si no hay, pregunta cuál y enumera los pueblos con mediciones.
 - Solo ozono, en ppb. Solo lecturas válidas: las descartadas (HU35) no se usan. No existe un estado «pendiente de revisión» en la base.
-- **Dónde busca: por coordenadas.** El lugar de la pregunta («Bellreguard», «playa de Gandia») se sitúa en el mapa con Nominatim (OpenStreetMap), que da su punto, su recuadro y, si lo tiene, su contorno. Después se buscan en la base las mediciones por coordenadas: las que caen dentro del contorno (o, sin contorno, a menos de su radio, entre 1 y 2,5 km). No importa en qué zona o campaña estén guardadas: una ruta por Bellreguard guardada en la campaña del campus sale al preguntar por Bellreguard, y no al preguntar por Gandia.
-- **Si no hay nada dentro**, usa las más cercanas (hasta 20 km) y lo dice: «No hay mediciones en Oliva. Las más cercanas están a unos 4,3 km: …». Esos puntos se nombran por el pueblo de sus coordenadas, no por su zona (como mucho tres consultas nuevas por pregunta; las demás toman el pueblo de un punto vecino ya conocido o, la primera vez, el nombre de su zona).
-- **Por nombre de zona** solo cuando el lugar no se puede situar (sin Internet, o un nombre que el mapa no conoce, como «Recinto municipal») o no hay nada en 20 km. Las lecturas sin GPS solo se encuentran así.
-- Cada lugar y cada pueblo se consulta una vez y se guarda en `server/.calles-cache.json`, con una consulta por segundo como pide Nominatim. A Nominatim van el nombre escrito y, para nombrar puntos cercanos, coordenadas redondeadas a 1 km solo de campañas publicadas. Las calles salen de Photon, también solo de lo publicado; si Photon no responde, contesta por pueblos sin nombrar calles.
+- **Dónde busca: solo por coordenadas.** Nunca mira cómo se llaman las zonas ni las campañas.
+  1. Sitúa el lugar de la pregunta en OpenStreetMap (Nominatim): cualquier pueblo, barrio, calle o país, del mundo entero («Miramar», «Beniopa», «Lituania»). Si el nombre se repite, prefiere el de alrededor de donde hay mediciones: «Miramar» es el de la Safor, no el de Florida.
+  2. Busca en la base las mediciones que caen **dentro** del lugar: dentro de su contorno o, si no tiene (una calle, una playa), a menos de la mitad de su tamaño, entre 150 m y 1 km.
+  3. Si no hay ninguna dentro, busca **a menos de 5 km** del borde y lo dice: «En Oliva no hay mediciones, pero a unos 1,7 km sí: el ozono medio es alto en Guardamar de la Safor, Bellreguard».
+  4. Si tampoco, lo dice y añade dónde está la medición más cercana: «No hay mediciones en Lituania ni a menos de 5 km… La medición más cercana está a unos 2.563 km, en Gandía».
+  5. Si el mapa no conoce el nombre: «No encuentro «X» en el mapa». Sin Internet: «Ahora mismo no puedo buscar «X» en el mapa».
+- **Nombres por coordenadas.** Lo de dentro lleva el nombre del lugar preguntado; lo de alrededor, el pueblo al que pertenecen sus coordenadas (Nominatim). Como mucho cinco pueblos nuevos por pregunta; los demás toman el de un punto vecino o, la primera vez, «otros puntos cercanos». La lista de lugares con mediciones también son pueblos por coordenadas.
+- Las lecturas sin GPS no tienen dónde situarse, así que el asistente no las usa.
+- Cada lugar y cada pueblo se consulta una vez y se guarda en `server/.calles-cache.json`, con una consulta por segundo como pide Nominatim. A Nominatim van el nombre escrito, un recuadro de la zona con mediciones (para elegir entre lugares con el mismo nombre) y, para nombrar pueblos, coordenadas redondeadas a 1 km solo de lo publicado. Las calles salen de Photon, también solo de lo publicado; si Photon no responde, contesta por pueblos sin nombrar calles. Lo privado no sale del servidor: en la lista se resume como «mediciones privadas de tu organización».
 
 ## Quién ve qué
 
@@ -81,6 +94,8 @@ Es el mismo reparto que el mapa de la organización. Los permisos salen de la se
 
 ## Pruebas
 
-`python -X utf8 scripts/tests/integration-asistente.py` usa una IA falsa, sin Ollama ni Internet: aislamiento entre dos organizaciones, visitante, roles, formato de los datos, cifras inventadas, aclaraciones y errores HTTP. No mide lo bien que entiende las preguntas el modelo real: eso se prueba a mano con `--servir`.
+`python -X utf8 scripts/tests/integration-asistente.py` usa una IA y un Open-Meteo falsos, sin Ollama ni Internet: aislamiento entre dos organizaciones, visitante, roles, formato de los datos, cifras y niveles inventados, redacción con umbrales y consejo, tutoriales según el rol, tiempo (y servicio caído), seguimientos «¿y en…?», aclaraciones y errores HTTP. No mide lo bien que entiende las preguntas el modelo real: eso se prueba a mano con `--servir`.
 
-Límite conocido: el control de la IA comprueba los números, no cada palabra, así que una respuesta general («¿qué es el ozono?») puede llevar alguna imprecisión.
+Límite conocido: el control de la IA comprueba los números, el nivel y el aviso de simulados, no cada palabra, así que una respuesta general («¿qué es el ozono?») puede llevar alguna imprecisión.
+
+Groq gratuito limita las palabras enviadas por minuto. Si responde 429 pidiendo esperar menos de 12 segundos, el servidor espera y reintenta una vez; si no, la web muestra «El asistente ha recibido muchas preguntas…».

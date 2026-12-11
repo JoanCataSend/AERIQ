@@ -1375,3 +1375,6 @@ th[aria-sort="ascending"] .sort-button,th[aria-sort="descending"] .sort-button{c
 .plan-link:hover .plan-go svg{transform:translateX(3px)}
 @media (prefers-reduced-motion:reduce){.plan-link,.plan-link .plan-go svg{transition:none}.plan-link:hover{transform:none}}
 .legend-states:not(:has(li:not([hidden]))){display:none}
+
+/* Hero: capturas reales del mapa (web y móvil), sin superposiciones de maqueta */
+.laptop-screen img.hero-shot,.phone-screen img.hero-shot{inset:0;left:0;width:100%;height:100%;margin:0;object-fit:cover;object-position:center top}

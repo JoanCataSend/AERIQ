@@ -11,7 +11,7 @@ declare(strict_types=1);
 final class Geocoder {
     private array $cache=[];
     private bool $changed=false;
-    private int $reverse=3;
+    private int $reverse=5;
     private static float $nominatim=0.0;
     private float $deadline;
     /**
@@ -48,19 +48,20 @@ final class Geocoder {
             'barrio'=>(string)($p['district']??$p['locality']??''),'municipio'=>(string)($p['city']??(($p['osm_key']??'')==='place'?($p['name']??''):''))];
     }
     /**
-     * Diseño lógico: name: Text --> lugar() --> lugar?: Text
+     * Diseño lógico: name: Text, near?: [R] --> lugar() --> lugar?: Text
      * Descripción: Dónde está un pueblo, barrio o playa: ['nombre'=>Text, 'lat'=>R, 'lon'=>R, 'caja'=>[latMin, latMax, lonMin, lonMax],
      * 'poligonos'=>[[[lon, lat]]]] (el contorno puede faltar), [] si no existe o null si no se ha podido consultar.
-     * Solo se envía el nombre escrito, nunca coordenadas. Cada nombre se consulta una vez y se guarda.
+     * Cualquier lugar del mundo; near [lonMin, latMax, lonMax, latMin] da preferencia a los de esa zona («Miramar» de la Safor
+     * y no el de Florida). Solo se envía el nombre escrito y ese recuadro. Cada nombre se consulta una vez y se guarda.
      */
-    public function lugar(string $name): ?array {
+    public function lugar(string $name,?array $near=null): ?array {
         $key='lugar:'.mb_strtolower(trim($name),'UTF-8');
         if (isset($this->cache[$key])) return $this->cache[$key];
         if (!$this->online) return null;
         // Nominatim pide identificar la aplicación y no más de una consulta por segundo: aquí es una por lugar nuevo.
         self::esperar();
-        $curl=curl_init('https://nominatim.openstreetmap.org/search?'.http_build_query(['q'=>$name,'format'=>'jsonv2','limit'=>1,'countrycodes'=>'es',
-            'polygon_geojson'=>1,'polygon_threshold'=>0.0003,'accept-language'=>'es']));
+        $curl=curl_init('https://nominatim.openstreetmap.org/search?'.http_build_query(['q'=>$name,'format'=>'jsonv2','limit'=>1,
+            'polygon_geojson'=>1,'polygon_threshold'=>0.0003,'accept-language'=>'es']+($near?['viewbox'=>implode(',',array_map(fn($v)=>round($v,2),$near))]:[])));
         $options=[CURLOPT_RETURNTRANSFER=>true,CURLOPT_CONNECTTIMEOUT=>3,CURLOPT_TIMEOUT=>6,CURLOPT_USERAGENT=>'AERIQ-asistente/1.0 (proyecto universitario UPV)'];
         if (defined('CURLSSLOPT_NATIVE_CA')) $options[CURLOPT_SSL_OPTIONS]=CURLSSLOPT_NATIVE_CA;
         curl_setopt_array($curl,$options);
@@ -77,9 +78,33 @@ final class Geocoder {
             'caja'=>array_map('floatval',$hit['boundingbox']),'poligonos'=>$polygons];
     }
     /**
+     * Diseño lógico: extra: N --> permitir()
+     * Descripción: Permite más consultas de pueblos en esta petición (la lista de lugares con mediciones necesita varias).
+     */
+    public function permitir(int $extra): void { $this->reverse+=$extra; }
+    /**
+     * Diseño lógico: lugar: Text, lat: R, lon: R --> distancia() --> metros: R
+     * Descripción: Metros desde el punto hasta el lugar: 0 si cae dentro del contorno, hasta el borde si está fuera,
+     * y hasta su centro si el lugar no tiene contorno.
+     */
+    public static function distancia(array $lugar,float $lat,float $lon): float {
+        $perLon=111320*cos(deg2rad($lat));
+        if (!$lugar['poligonos']) return hypot(($lat-$lugar['lat'])*111320,($lon-$lugar['lon'])*$perLon);
+        if (self::dentro($lugar,$lat,$lon)) return 0.0;
+        $best=INF;
+        foreach ($lugar['poligonos'] as $ring) for ($i=1;$i<count($ring);$i++) {
+            // Distancia a cada tramo del borde, en metros sobre un plano local.
+            $ax=($ring[$i-1][0]-$lon)*$perLon;$ay=($ring[$i-1][1]-$lat)*111320;$bx=($ring[$i][0]-$lon)*$perLon;$by=($ring[$i][1]-$lat)*111320;
+            $dx=$bx-$ax;$dy=$by-$ay;$len=$dx*$dx+$dy*$dy;
+            $t=$len>0?max(0,min(1,-($ax*$dx+$ay*$dy)/$len)):0;
+            $best=min($best,hypot($ax+$t*$dx,$ay+$t*$dy));
+        }
+        return $best;
+    }
+    /**
      * Diseño lógico: lat: R, lon: R --> municipio() --> nombre?: Text
      * Descripción: Pueblo al que pertenece una coordenada (Nominatim), con precisión de un kilómetro; '' si no se sabe
-     * o null si no se ha podido consultar. Como mucho tres consultas nuevas por petición, para respetar a Nominatim.
+     * o null si no se ha podido consultar. Como mucho cinco consultas nuevas por petición (ampliable), para respetar a Nominatim.
      */
     public function municipio(float $lat,float $lon): ?string {
         $key=sprintf('municipio:%.2F,%.2F',$lat,$lon);

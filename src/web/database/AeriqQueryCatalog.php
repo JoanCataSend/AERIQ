@@ -152,7 +152,11 @@ final class AeriqQueryCatalog {
     public const Q_AERIQ_MAP_DATA_2 = ' FROM mediciones l JOIN asignaciones a ON a.id=l.asignacion_id JOIN magnitudes t ON t.id=l.magnitud_id JOIN campanas c ON c.id=a.campana_id JOIN zonas z ON z.id=c.zona_id ';
     public const Q_AERIQ_MAP_DATA_3 = ' WHERE ';
     public const Q_AERIQ_MAP_DATA_4 = ' AND ';
-    public const Q_AERIQ_MAP_DATA_5 = ' ORDER BY l.capturada_en DESC,l.id DESC LIMIT ';
+    // Solo la lectura más reciente de cada celda de unos 2,5 m por campaña: el mapa ya descarta las repetidas a menos de 5 m
+    // (AeriqDomain.support), y así un sensor quieto durante horas no llena el cupo y deja fuera los recorridos.
+    public const MAP_CELL_RANK = ',ROW_NUMBER() OVER (PARTITION BY c.id,FLOOR(l.latitud*40000),FLOOR(l.longitud*40000) ORDER BY l.capturada_en DESC,l.id DESC) AS celda_orden';
+    public const MAP_CELL_OPEN = 'SELECT * FROM (';
+    public const MAP_CELL_CLOSE = ') l WHERE l.celda_orden=1 ORDER BY l.capturada_en DESC,l.id DESC LIMIT ';
     public const Q_AERIQ_REQUEST_1 = 'SELECT id,codigo,nombre,mide_superficie FROM servicios WHERE codigo=? AND activo=1';
     public const Q_AERIQ_REQUEST_2 = 'SELECT id,nombre FROM tipos_organizacion WHERE codigo=? AND activo=1';
     public const Q_AERIQ_REQUEST_3 = 'SELECT id,nombre FROM objetivos_medicion WHERE activo=1 AND codigo IN (';

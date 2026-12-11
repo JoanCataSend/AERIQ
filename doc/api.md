@@ -76,7 +76,7 @@ Las mismas acciones y reglas que los avisos de `portal.php` (`?action=notices|no
 
 ## Público: `public.php`
 
-GET `?action=map&mode=real|simulated&hours=24|168|0` devuelve `measurements,mode,hours,truncated`; `0` significa histórico completo dentro del límite. Solo incluye ozono válido con coordenadas y publicación de campaña autorizada. Máximo 10.000 lecturas recientes del filtro, sin identidad del trabajador ni del sensor: con el mapa público no se puede reconstruir el recorrido de nadie.
+GET `?action=map&mode=real|simulated&hours=24|168|0` devuelve `measurements,mode,hours,truncated`; `0` significa histórico completo dentro del límite. Solo incluye ozono válido con coordenadas y publicación de campaña autorizada. De cada celda de unos 2,5 m por campaña solo se envía la lectura más reciente (el mapa ya une las que están a menos de 5 m), así un sensor que pasa horas quieto no ocupa el cupo y no deja fuera los recorridos. Máximo 10.000 lecturas recientes del filtro, sin identidad del trabajador ni del sensor: con el mapa público no se puede reconstruir el recorrido de nadie.
 
 GET `?action=services` devuelve los catálogos del formulario comercial:
 - `services`: código, nombre, descripción y `mide_superficie` de cada servicio activo (`kits`, `estudio`, `asesoramiento`), ordenados por `servicios.orden`.
@@ -103,10 +103,10 @@ Identidad: sin sesión responde con datos públicos. Android envía `X-AERIQ-Tok
 Respuesta 200:
 
 ```json
-{"reply":"…","measurements":[{"zona":"Playa de Gandia","calle":"Carrer de Cibeles","municipio":"Gandia","valor":84,"unidad":"ppb","fecha":"2026-12-06T12:05:00Z","media":62.3,"maximo":87,"mediciones":24,"nivel":"moderado","nivelMaximo":"moderado","origen":"simulado","estado":"valida"}],"needsClarification":false,"scope":"publico"}
+{"reply":"…","measurements":[{"zona":"Playa de Gandia","calle":"Carrer de Cibeles","municipio":"Gandia","valor":84,"unidad":"ppb","fecha":"2026-12-06T12:05:00Z","media":62.3,"maximo":87,"mediciones":24,"nivel":"moderado","nivelMaximo":"moderado","umbralMedio":60,"umbralAlto":100,"origen":"simulado","estado":"valida"}],"needsClarification":false,"scope":"publico"}
 ```
 
-`reply` es la conclusión en texto plano, corta y sin cifras; las cifras van en `measurements`. `valor` y `fecha` son de la última medición (UTC); `calle` y `municipio` pueden ser `null`. Primero van las filas reales y después las simuladas (`origen`). `needsClarification` indica que falta la zona o las fechas. `scope` es `publico` u `organizacion`.
+`reply` es la respuesta en texto plano (puede llevar saltos de línea en los pasos de un tutorial). Cuando habla del ozono incluye la media en ppb, el nivel, los umbrales y un consejo; sus cifras siempre salen de `measurements`. En preguntas del tiempo (Open-Meteo) o de uso, `measurements` va vacío. `umbralMedio` y `umbralAlto` son los umbrales de la campaña con los que se calcula `nivel`. `valor` y `fecha` son de la última medición (UTC); `calle` y `municipio` pueden ser `null`. Primero van las filas reales y después las simuladas (`origen`). `zona` es el lugar según las coordenadas (el preguntado o el pueblo de alrededor), no la zona de la campaña. `needsClarification` indica que falta la zona o las fechas. `scope` es `publico` u `organizacion`.
 
 Errores `{error, retryable, field?}`: 400 petición no válida, 401 token caducado, 403 CSRF, 428 cuenta sin activar, 429 más de 20 preguntas en 5 minutos, 500 y 503 (la IA no responde) con `retryable: true`. Los 400 de JSON mal formado y los 429 solo llevan `error`. La primera respuesta puede tardar bastante mientras se carga el modelo: usa 5 minutos de espera máxima en el cliente. Ver [asistente](asistente.md).
 

@@ -606,7 +606,7 @@ function aeriq_map_data(?array $access,array $query): array {
     // Solo el mapa de la organización identifica el AERIQ (para dibujar su ruta); el público no lo expone.
     $rows=AeriqRepository::mapMeasurements($mode,$hours,$authorization,(bool)$access,AERIQ_MAPA_MAX+1);
     $truncated=count($rows)>AERIQ_MAPA_MAX;$rows=array_slice($rows,0,AERIQ_MAPA_MAX);
-    foreach ($rows as &$r) {foreach (['valor','latitud','longitud','umbral_medio','umbral_alto'] as $k)$r[$k]=(float)$r[$k];$r['simulado']=(bool)$r['simulado'];$r['radio_m']=(int)$r['radio_m'];if($access)$r['dispositivo_id']=(int)$r['dispositivo_id'];}
+    foreach ($rows as &$r) {unset($r['celda_orden']);foreach (['valor','latitud','longitud','umbral_medio','umbral_alto'] as $k)$r[$k]=(float)$r[$k];$r['simulado']=(bool)$r['simulado'];$r['radio_m']=(int)$r['radio_m'];if($access)$r['dispositivo_id']=(int)$r['dispositivo_id'];}
     unset($r);return ['measurements'=>$rows,'truncated'=>$truncated,'mode'=>$mode,'hours'=>$hours];
 }
 /**

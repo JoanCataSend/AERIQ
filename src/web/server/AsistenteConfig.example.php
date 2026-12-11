@@ -15,6 +15,7 @@ return [
     'url'     => 'http://127.0.0.1:11434',
     'model'   => 'qwen3.5:2b-q4_K_M',      // o 'qwen3.5:4b' si el portátil puede con él
     'timeout' => 120,                      // segundos de espera por cada respuesta del modelo
+    // 'tiempo' => false,                  // sin consultas del tiempo (por defecto, Open-Meteo, gratis y sin clave)
 ];
 
 // En Plesk (o cualquier servidor sin Ollama): Groq, gratis con límites diarios y sin tarjeta.

@@ -10,6 +10,9 @@ declare(strict_types=1);
 require_once __DIR__.'/AeriqCore.php';
 require_once __DIR__.'/../communication/OllamaClient.php';
 require_once __DIR__.'/../communication/Geocoder.php';
+require_once __DIR__.'/../communication/Meteo.php';
+require_once __DIR__.'/AsistenteGuias.php';
+require_once __DIR__.'/AsistenteEjemplos.php';
 
 // Lo único que el asistente sabe del proyecto. Si cambia el producto, se cambia aquí.
 const ASISTENTE_CONOCIMIENTO=<<<'TXT'
@@ -23,8 +26,16 @@ const ASISTENTE_CONOCIMIENTO=<<<'TXT'
 - Las mediciones son orientativas y no sustituyen a las estaciones oficiales.
 - El ozono a nivel del suelo se forma con sol y calor a partir de otros contaminantes, y suele ser más alto a mediodía y por la tarde. Puede irritar ojos, garganta y pulmones; afecta más a niños, mayores y personas con asma. Si el nivel es alto conviene evitar el ejercicio intenso al aire libre. Para dudas de salud, hay que consultar a un médico.
 TXT;
-const ASISTENTE_ACCIONES=['estado_aire','calles_a_evitar','listar_zonas','informacion','fuera_de_tema'];
-const ASISTENTE_PERIODOS=['sin_indicar','hoy','ayer','ultimos_7_dias','ultimos_30_dias','todo','fechas'];
+const ASISTENTE_ACCIONES=['estado_aire','calles_a_evitar','listar_zonas','informacion','tutorial','tiempo','fuera_de_tema'];
+// Consejos fijos por nivel: los escribe el equipo, no la IA. Son generales y no sustituyen a un médico.
+const ASISTENTE_CONSEJOS=[
+    'bajo'=>'Puedes pasear o hacer deporte al aire libre con normalidad.',
+    'moderado'=>'Si eres sensible al ozono (asma, niños o personas mayores), evita los esfuerzos fuertes al aire libre en las horas de más sol, de mediodía a media tarde.',
+    'alto'=>'Mejor evita el ejercicio intenso al aire libre, sobre todo de mediodía a media tarde; a primera hora y al anochecer suele haber menos ozono. Si notas molestias en los ojos, la garganta o al respirar, consulta a un médico.',
+];
+// Hasta dónde se buscan mediciones alrededor del lugar preguntado, en metros.
+const ASISTENTE_RADIO=5000;
+const ASISTENTE_PERIODOS=['sin_indicar','hoy','ayer','ultimos_7_dias','ultimos_30_dias','todo','fechas','manana'];
 
 /**
  * Diseño lógico: access?: Acceso, data: Text --> aeriq_assistant() --> respuesta: Text
@@ -34,37 +45,49 @@ function aeriq_assistant(?array $access,array $data): array {
     [$message,$history]=asistente_entrada($data);
     $authorization=asistente_permisos($access);
     $answer=fn(string $reply,array $extra=[])=>$extra+['reply'=>$reply,'measurements'=>[],'needsClarification'=>false,'scope'=>$authorization?'organizacion':'publico'];
-    $intent=asistente_interpretar($message,$history);
-    if ($intent['accion']==='fuera_de_tema') return $answer('Solo puedo ayudarte con la calidad del aire, el ozono y AERIQ. Por ejemplo, pregúntame cómo está el aire en una zona o qué calles evitar.');
+    $intent=asistente_seguimiento(asistente_interpretar($message,$history),$message,$history);
+    if ($intent['accion']==='fuera_de_tema') return $answer('Eso se me escapa: yo te puedo ayudar con el ozono y la calidad del aire, el tiempo que hace y cómo usar AERIQ. Por ejemplo, pregúntame cómo está el aire en tu pueblo, si va a llover mañana o cómo añadir un sensor.');
     if ($intent['accion']==='informacion') return $answer(asistente_informar($message,$history));
+    if ($intent['accion']==='tutorial') return $answer(asistente_tutorial($message,$history,$access));
 
+    $geocoder=new Geocoder(__DIR__.'/.calles-cache.json',25,8,(bool)(ollama_config()['calles']??true));
+    $done=function(string $reply,array $extra=[]) use ($answer,$geocoder) {$geocoder->save();return $answer($reply,$extra);};
+    if ($intent['accion']==='tiempo') {
+        [$reply,$clarify]=asistente_tiempo(asistente_completar($intent,$message,$history),$message,$authorization,$geocoder);
+        return $done($reply,['needsClarification'=>$clarify]);
+    }
     if ($intent['accion']==='listar_zonas') {
-        $zones=asistente_zonas($authorization);
-        return $answer($zones?'Hay mediciones de ozono en: '.implode(', ',$zones).'. ¿De cuál quieres saber más?':'Todavía no hay ninguna medición que pueda enseñarte.');
+        $towns=asistente_pueblos($authorization,$geocoder);
+        return $done($towns?'Hay mediciones de ozono en: '.implode(', ',$towns).'. ¿De cuál quieres saber más?':'Todavía no hay ninguna medición que pueda enseñarte.');
     }
     // «Mañana» como día, no «por la mañana» ni «esta mañana».
     if (preg_match('/(?<!la )(?<!esta )\bmañana\b|\bpr[oó]xim[oa]s?\b|\bque viene\b/iu',$message)) return $answer('No hago previsiones: solo puedo contarte lo que ya se ha medido. Pregúntame cómo está el aire ahora o cómo ha estado estos días.');
-    $intent=asistente_completar($intent,$message,$history,$authorization);
+    $intent=asistente_completar($intent,$message,$history);
     if (!asistente_palabras($intent['lugar'])) {
-        $zones=asistente_zonas($authorization);
-        return $answer($zones?'¿De qué zona, calle o población quieres saberlo? Tengo mediciones en: '.implode(', ',$zones).'.':'Todavía no hay ninguna medición que pueda enseñarte.',['needsClarification'=>(bool)$zones]);
+        $towns=asistente_pueblos($authorization,$geocoder);
+        return $done($towns?'¿De qué pueblo, barrio o calle quieres saberlo? Tengo mediciones en: '.implode(', ',$towns).'.':'Todavía no hay ninguna medición que pueda enseñarte.',['needsClarification'=>(bool)$towns]);
     }
     $window=asistente_periodo($intent);
     if ($window===null) return $answer('¿De qué fechas quieres saberlo? Puedes decirme, por ejemplo, hoy, ayer, los últimos 7 días o del 1 al 5 de diciembre.',['needsClarification'=>true]);
-    $geocoder=new Geocoder(__DIR__.'/.calles-cache.json',25,8,(bool)(ollama_config()['calles']??true));
     $result=asistente_buscar($intent['lugar'],$window,$authorization,$geocoder);
-    $geocoder->save();
-    if (!$result['real'] && !$result['simulado']) {
-        $zones=asistente_zonas($authorization);
-        return $answer('No hay mediciones de «'.$intent['lugar'].'»'.($window['texto']!==''?' '.$window['texto']:'').', así que no puedo decirte cómo está el aire allí. No tener datos no significa que esté limpio.'.($zones?' Sí tengo mediciones en: '.implode(', ',$zones).'.':''));
+    $place=$result['lugar']['nombre']??$intent['lugar'];$when=$window['texto']!==''?' '.$window['texto']:'';
+    if ($result['estado']==='sin_mapa') return $done('Ahora mismo no puedo buscar «'.$intent['lugar'].'» en el mapa. Inténtalo de nuevo en un momento.');
+    if ($result['estado']==='no_existe') return $done('No encuentro «'.$intent['lugar'].'» en el mapa. Prueba con el nombre de un pueblo, un barrio o una calle.');
+    if ($result['estado']==='nada') {
+        $closest=$result['masCercana'];
+        return $done('No hay mediciones en '.$place.' ni a menos de '.asistente_distancia(ASISTENTE_RADIO).$when.', así que no puedo decirte cómo está el aire allí. No tener datos no significa que esté limpio.'
+            .($closest?' La medición más cercana está a unos '.asistente_distancia($closest['distancia']).($closest['pueblo']!==''?', en '.$closest['pueblo']:'').'.':''));
     }
     // Se describen todas: primero las reales y, aparte y avisando, las simuladas.
     $avoid=$intent['accion']==='calles_a_evitar';$real=asistente_resumir($result['real'],false);$simulated=asistente_resumir($result['simulado'],true);
     $summary=$real?asistente_resumen($real,$avoid):asistente_resumen($simulated,$avoid);
-    if ($window['texto']!=='') $summary='Con las mediciones '.$window['texto'].': '.lcfirst($summary);
-    if ($result['lejos']!==null) $summary='No hay mediciones en '.$result['lugar'].'. Las más cercanas están a unos '.asistente_distancia($result['lejos']).': '.lcfirst($summary);
+    if ($result['estado']==='cerca') $summary='En '.$place.' no hay mediciones'.$when.', pero a unos '.asistente_distancia($result['distancia']).' sí. '.$summary;
+    elseif ($when!=='') $summary='Con las mediciones'.$when.': '.lcfirst($summary);
     if ($real && $simulated) $summary.=' Además hay datos simulados, que no son mediciones reales: '.lcfirst(asistente_resumen($simulated,$avoid,false));
-    return $answer($summary,['measurements'=>array_merge($real,$simulated)]);
+    $summary.=' '.ASISTENTE_CONSEJOS[asistente_peor(array_merge($real,$simulated))];
+    // La IA lo cuenta con naturalidad a partir de los mismos datos; si se inventa algo, se queda el resumen del servidor.
+    $facts=asistente_hechos($result,$place,$window,$real,$simulated,$avoid);
+    return $done(asistente_redactar($message,$facts,$summary,(bool)$simulated),['measurements'=>array_merge($real,$simulated)]);
 }
 /**
  * Diseño lógico: data: Text --> asistente_entrada() --> (mensaje: Text, historial: [Text])
@@ -109,10 +132,12 @@ accion:
 - estado_aire: cómo está o estuvo el aire, el ozono o la contaminación en un lugar, o si se puede pasear o hacer deporte allí. También si pregunta por un día pasado.
 - calles_a_evitar: qué calles o zonas evitar, o por dónde es mejor pasar.
 - listar_zonas: en qué sitios hay mediciones.
-- informacion: saludos, qué es AERIQ, el sensor AERIQ y sus piezas, la app, precios, kits, cuentas, qué es el ozono o sus efectos en general.
+- informacion: saludos, qué es AERIQ, el sensor AERIQ y sus piezas, la app, precios, kits, qué es el ozono o sus efectos en general.
+- tutorial: cómo se hace algo en la web o en la app de AERIQ: añadir o asignar un sensor, añadir operadores, crear campañas, publicar en el mapa, informes, CSV, medir, mensajes, contraseña, pedir un kit.
+- tiempo: el tiempo meteorológico de un lugar: temperatura, lluvia, viento, nubes, sol, calor, frío, hoy o los próximos días.
 - fuera_de_tema: cualquier otra cosa.
 lugar: la calle, zona o población, tal como la escribe la persona. Si no la dice en la pregunta, usa la última de las preguntas anteriores. Si no hay ninguna, deja "".
-periodo: hoy (solo si dice hoy), ayer, ultimos_7_dias (últimos días, esta semana), ultimos_30_dias (este mes), todo (siempre, histórico), fechas (días concretos) o sin_indicar (ahora, o no lo dice).
+periodo: hoy (solo si dice hoy), ayer, manana (mañana o pasado mañana, solo para el tiempo), ultimos_7_dias (últimos días, esta semana), ultimos_30_dias (este mes), todo (siempre, histórico), fechas (días concretos) o sin_indicar (ahora, o no lo dice).
 desde y hasta: solo con periodo fechas, en formato AAAA-MM-DD. Si no, "".
 Ejemplos:
 "¿Cómo está el aire en la playa de Gandia?" -> {"accion":"estado_aire","lugar":"playa de Gandia","periodo":"sin_indicar","desde":"","hasta":""}
@@ -124,6 +149,11 @@ Ejemplos:
 "¿Cómo estuvo el aire en Oliva del 2 al 4 de marzo?" -> {"accion":"estado_aire","lugar":"Oliva","periodo":"fechas","desde":"{$now->format('Y')}-03-02","hasta":"{$now->format('Y')}-03-04"}
 "Preguntas anteriores: - ¿Cómo está el aire en Oliva? Pregunta: ¿Y ayer?" -> {"accion":"estado_aire","lugar":"Oliva","periodo":"ayer","desde":"","hasta":""}
 "Preguntas anteriores: - ¿Qué calles evito en Oliva? Pregunta: ¿y en Dénia?" -> {"accion":"calles_a_evitar","lugar":"Dénia","periodo":"sin_indicar","desde":"","hasta":""}
+"¿Cómo añado un sensor nuevo?" -> {"accion":"tutorial","lugar":"","periodo":"sin_indicar","desde":"","hasta":""}
+"como saco un informe en pdf" -> {"accion":"tutorial","lugar":"","periodo":"sin_indicar","desde":"","hasta":""}
+"¿Qué tiempo hace en Gandia?" -> {"accion":"tiempo","lugar":"Gandia","periodo":"sin_indicar","desde":"","hasta":""}
+"¿Va a llover mañana en Oliva?" -> {"accion":"tiempo","lugar":"Oliva","periodo":"manana","desde":"","hasta":""}
+"Preguntas anteriores: - ¿Qué tiempo hace en Gandia? Pregunta: ¿y en Dénia?" -> {"accion":"tiempo","lugar":"Dénia","periodo":"sin_indicar","desde":"","hasta":""}
 "Escríbeme un poema" -> {"accion":"fuera_de_tema","lugar":"","periodo":"sin_indicar","desde":"","hasta":""}
 TXT;
     $text=['type'=>'string'];
@@ -139,27 +169,15 @@ TXT;
     return $intent;
 }
 /**
- * Diseño lógico: intent: Text, message: Text, history: [Text], authorization: Text --> asistente_completar() --> intencion: Text
- * Descripción: Corrige lo que más falla en un modelo pequeño: zonas conocidas que no ve o con una errata, el lugar de la pregunta anterior y los días de la semana.
+ * Diseño lógico: intent: Text, message: Text, history: [Text] --> asistente_completar() --> intencion: Text
+ * Descripción: Corrige lo que más falla en un modelo pequeño: el lugar que no extrae, el de la pregunta anterior y los días de la semana.
  */
-function asistente_completar(array $intent,string $message,array $history,array $authorization): array {
-    $zones=[];
-    foreach ([false,true] as $simulated) foreach (AeriqRepository::assistantCells($simulated,null,null,$authorization) as $c) $zones[$c['zona']]=true;
-    $known=array_values(array_unique(asistente_palabras(implode(' ',array_keys($zones)))));
-    // Una letra de diferencia cuenta como errata, solo en palabras largas.
-    $fix=function(string $word) use ($known): string {
-        if (strlen($word)>=6 && !in_array($word,$known,true)) foreach ($known as $k) if (levenshtein($word,$k)===1) return $k;
-        return $word;
-    };
-    $words=fn(string $text)=>array_map($fix,asistente_palabras($text));
-    $place=$words($intent['lugar']);$said=$words($message);$named=array_values(array_unique(array_intersect($said,$known)));
-    if ($named && !array_intersect($place,$said)) $intent['lugar']=implode(' ',$named);
-    elseif ($place && $place!==asistente_palabras($intent['lugar'])) $intent['lugar']=implode(' ',$place);
-    elseif (!$place) {
-        // «¿Y ayer?»: vale el último lugar del que se habló, aunque no tenga mediciones.
+function asistente_completar(array $intent,string $message,array $history): array {
+    if (!asistente_palabras($intent['lugar'])) {
+        // «¿Y ayer?»: vale el último lugar del que se habló.
         $previous=array_column(array_filter($history,fn($h)=>$h['role']==='user'),'content');
         foreach ([$message,...array_reverse($previous)] as $text) {
-            $intent['lugar']=implode(' ',array_unique(array_intersect($words($text),$known)))?:asistente_lugar($text);
+            $intent['lugar']=asistente_lugar($text);
             // «En mi calle» es un sitio, pero no sabemos cuál: hay que preguntarlo.
             if ($intent['lugar']!=='' || preg_match('/\b(aqu[ií]|mi|cerca)\b/iu',$text)) break;
         }
@@ -198,15 +216,15 @@ function asistente_lugar(string $text): string {
  * Descripción: Preguntas generales, contestadas solo con ASISTENTE_CONOCIMIENTO.
  */
 function asistente_informar(string $message,array $history): string {
-    $reply=ollama_chat([['role'=>'system','content'=>"Eres el asistente de AERIQ. Responde en español, con amabilidad, en un máximo de 4 frases y sin Markdown. Usa solo esta información; si la respuesta no está aquí, di que no lo sabes. No digas cómo está el aire en ningún lugar.\n".ASISTENTE_CONOCIMIENTO],...$history,['role'=>'user','content'=>$message]]);
-    return asistente_cifras_validas($reply,ASISTENTE_CONOCIMIENTO)?$reply:'No tengo ese dato. Puedo contarte qué es AERIQ, cómo funciona el sensor, qué ofrece Código Norte o cómo está el ozono en las zonas medidas.';
+    $reply=asistente_limpiar(ollama_chat([['role'=>'system','content'=>"Eres el asistente de AERIQ. Responde en español, de forma cercana y natural, como una persona del equipo que conoce bien el proyecto, en un máximo de 4 frases y sin Markdown. Usa solo esta información; si la respuesta no está aquí, dilo con sencillez. No digas cómo está el aire en ningún lugar.\n".ASISTENTE_CONOCIMIENTO."\nAsí nos gusta hablar (solo el estilo; sus datos no valen para esta respuesta):\n".ASISTENTE_EJEMPLOS],...$history,['role'=>'user','content'=>$message]]));
+    return $reply!=='' && asistente_cifras_validas($reply,ASISTENTE_CONOCIMIENTO)?$reply:'No tengo ese dato. Puedo contarte qué es AERIQ, cómo funciona el sensor, qué ofrece Código Norte o cómo está el ozono en las zonas medidas.';
 }
 /**
  * Diseño lógico: reply: Text, source: Text --> asistente_cifras_validas() --> B
  * Descripción: Falso si la respuesta contiene algún número que no aparece en la fuente: la IA se lo ha inventado.
  */
 function asistente_cifras_validas(string $reply,string $source): bool {
-    $numbers=function(string $text): array {preg_match_all('/\d+(?:[.,]\d+)?/',$text,$m);return array_map(fn($n)=>str_replace(',','.',$n),$m[0]);};
+    $numbers=function(string $text): array {preg_match_all('/\d+(?:[.,]\d+)?/',$text,$m);return array_map(fn($n)=>(string)(0+str_replace(',','.',$n)),$m[0]);};
     return !array_diff($numbers($reply),$numbers($source));
 }
 /**
@@ -245,108 +263,90 @@ function asistente_periodo(array $intent): ?array {
 }
 /**
  * Diseño lógico: place: Text, window: Text, authorization: Text, geocoder: Geocoder --> asistente_buscar() --> resultado: Text
- * Descripción: Mediciones de ese lugar, reales y simuladas por separado. Si el lugar se puede situar en el mapa, se buscan en la base
- * por coordenadas (las de dentro del lugar o, si no hay, las más cercanas); si no, por el nombre de la zona. Sin periodo, el último día medido.
+ * Descripción: Sitúa el lugar en el mapa (OpenStreetMap) y busca en la base las mediciones por coordenadas: las de dentro del lugar
+ * o, si no hay, las de menos de 5 km. Da igual cómo se llamen la zona o la campaña. Reales y simuladas por separado.
+ * estado: dentro, cerca (con distancia), nada (con la medición más cercana), no_existe o sin_mapa.
  */
 function asistente_buscar(string $place,array $window,array $authorization,Geocoder $geocoder): array {
-    $spot=$geocoder->lugar($place);
-    foreach ($spot?[$spot,null]:[null] as $where) {
-        $result=['real'=>[],'simulado'=>[]];$far=[];
-        foreach ([false,true] as $simulated) {
-            $find=fn(?string $from,?string $to)=>$where?asistente_cerca($where,$simulated,$from,$to,$authorization,$geocoder)
-                :['cells'=>asistente_filtrar(AeriqRepository::assistantCells($simulated,$from,$to,$authorization),$place,$geocoder),'lejos'=>null];
-            $found=$find($window['desde'],$window['hasta']);
-            if ($found['cells'] && !empty($window['reciente'])) {
-                $from=(new DateTimeImmutable(max(array_column($found['cells'],'ultima')),new DateTimeZone('UTC')))->modify('-24 hours')->format('Y-m-d H:i:s');
-                $found=$find($from,null);
-            }
-            $result[$simulated?'simulado':'real']=$found['cells'];
-            if ($found['cells']) $far[$simulated?'simulado':'real']=$found['lejos'];
+    // Todo lo que puede ver esta persona, para dar preferencia a los lugares de esa zona y para la medición más cercana.
+    $all=array_merge(AeriqRepository::assistantCells(false,null,null,$authorization),AeriqRepository::assistantCells(true,null,null,$authorization));
+    $located=array_values(array_filter($all,fn($c)=>$c['lat']!==null));
+    $spot=$geocoder->lugar($place,asistente_zona_datos($authorization));
+    if ($spot===null) return ['estado'=>'sin_mapa'];
+    if (!$spot) return ['estado'=>'no_existe'];
+    // Recuadro del lugar ampliado 5 km: lo de fuera no puede estar a menos de 5 km.
+    [$latMin,$latMax,$lonMin,$lonMax]=$spot['caja'];$perLon=111320*cos(deg2rad($spot['lat']));$dLat=ASISTENTE_RADIO/111320;$dLon=ASISTENTE_RADIO/$perLon;
+    $box=[$latMin-$dLat,$latMax+$dLat,$lonMin-$dLon,$lonMax+$dLon];
+    // Sin contorno (una calle, una playa), «dentro» es a menos de la mitad de su recuadro: entre 150 m y 1 km.
+    $inner=$spot['poligonos']?0:max(150,min(1000,hypot(($latMax-$latMin)*111320,($lonMax-$lonMin)*$perLon)/2));
+    $find=function(bool $simulated,?string $from,?string $to) use ($spot,$box,$inner,$authorization): array {
+        $found=['dentro'=>[],'cerca'=>[]];
+        foreach (AeriqRepository::assistantCells($simulated,$from,$to,$authorization,$box) as $c) {
+            if ($c['lat']===null) continue;
+            $c['distancia']=max(0,Geocoder::distancia($spot,(float)$c['lat'],(float)$c['lon'])-$inner);
+            if ($c['distancia']<=0) $found['dentro'][]=$c; elseif ($c['distancia']<=ASISTENTE_RADIO) $found['cerca'][]=$c;
         }
-        // Si unas están dentro del lugar, las otras solo cuentan si también lo están: nada de mezclar con otro sitio.
-        foreach (['real','simulado'] as $a) foreach (['real','simulado'] as $b)
-            if ($a!==$b && array_key_exists($a,$far) && $far[$a]===null && ($far[$b]??null)!==null) {$result[$b]=[];unset($far[$b]);}
-        $result['lejos']=$far?($far['real']??$far['simulado']??null):null;
-        if (array_key_exists('real',$far) && array_key_exists('simulado',$far) && $far['real']!==null) $result['lejos']=min($far['real'],$far['simulado']);
-        // Situado pero sin nada en 20 km: puede ser el nombre de una zona que el mapa no conoce («Recinto municipal»).
-        if ($result['real'] || $result['simulado']) return $result+['lugar'=>$where['nombre']??null];
+        return $found;
+    };
+    $found=[0=>$find(false,$window['desde'],$window['hasta']),1=>$find(true,$window['desde'],$window['hasta'])];
+    // Si algo cae dentro del lugar, solo cuenta lo de dentro; si no, lo de alrededor.
+    $tier=$found[0]['dentro'] || $found[1]['dentro']?'dentro':'cerca';
+    $result=['estado'=>$tier,'lugar'=>$spot,'real'=>$found[0][$tier],'simulado'=>$found[1][$tier]];
+    if (!empty($window['reciente'])) foreach ([0,1] as $simulated) {
+        // Sin periodo: el último día medido de lo encontrado.
+        $cells=$result[$simulated?'simulado':'real'];
+        if (!$cells) continue;
+        $from=(new DateTimeImmutable(max(array_column($cells,'ultima')),new DateTimeZone('UTC')))->modify('-24 hours')->format('Y-m-d H:i:s');
+        $result[$simulated?'simulado':'real']=$find((bool)$simulated,$from,null)[$tier];
     }
-    return $result+['lugar'=>null];
-}
-/**
- * Diseño lógico: spot: Text, simulated: B, from?: Text, to?: Text, authorization: Text, geocoder: Geocoder --> asistente_cerca() --> (cells: [Text], lejos?: R)
- * Descripción: Puntos de la base dentro del lugar (su contorno o, sin contorno, su radio). Si no hay ninguno, los más cercanos
- * hasta 20 km, con su distancia en metros en «lejos».
- */
-function asistente_cerca(array $spot,bool $simulated,?string $from,?string $to,array $authorization,Geocoder $geocoder): array {
-    $lat=$spot['lat'];$lon=$spot['lon'];$perLon=111320*cos(deg2rad($lat));
-    $meters=fn(float $a,float $b)=>hypot(($a-$lat)*111320,($b-$lon)*$perLon);
-    [$latMin,$latMax,$lonMin,$lonMax]=$spot['caja'];
-    // Radio del lugar: media diagonal de su recuadro, entre 1 y 2,5 km.
-    $radius=max(1000,min(2500,hypot(($latMax-$latMin)*111320,($lonMax-$lonMin)*$perLon)/2));
-    $reach=20000/111320;
-    $cells=AeriqRepository::assistantCells($simulated,$from,$to,$authorization,[$lat-$reach,$lat+$reach,$lon-$reach*111320/$perLon,$lon+$reach*111320/$perLon]);
-    $inside=[];$near=[];
-    foreach ($cells as $c) {
-        if ($c['lat']===null) continue;
-        $c['distancia']=$meters((float)$c['lat'],(float)$c['lon']);
-        $in=$spot['poligonos']?Geocoder::dentro($spot,(float)$c['lat'],(float)$c['lon']):$c['distancia']<=$radius;
-        if ($in) $inside[]=['zona'=>$spot['nombre'],'municipio'=>$spot['nombre'],'calle'=>'','barrio'=>'']+$c;
-        elseif ($c['distancia']<=20000) $near[]=$c+['municipio'=>'','calle'=>'','barrio'=>''];
+    if (!$result['real'] && !$result['simulado']) {
+        // Nada en 5 km: se dice cuál es la medición más cercana de todas y en qué pueblo está.
+        $closest=null;
+        foreach ($located as $c) {$d=Geocoder::distancia($spot,(float)$c['lat'],(float)$c['lon']);if (!$closest || $d<$closest['distancia']) $closest=$c+['distancia'=>$d];}
+        $town=$closest && (int)$closest['publicar']?(string)$geocoder->municipio((float)$closest['lat'],(float)$closest['lon']):'';
+        return ['estado'=>'nada','lugar'=>$spot,'masCercana'=>$closest?['distancia'=>$closest['distancia'],'pueblo'=>$town]:null];
     }
-    if ($inside) {
-        // La calle solo se busca para lo publicado: las coordenadas privadas no salen del servidor.
-        foreach ($inside as &$c) if ((int)$c['publicar']) $c=array_merge($c,array_intersect_key($geocoder->place((float)$c['lat'],(float)$c['lon'])??[],['calle'=>1,'barrio'=>1]));
+    if ($tier==='dentro') {
+        foreach (['real','simulado'] as $k) foreach ($result[$k] as &$c) {
+            $c=['zona'=>$spot['nombre'],'municipio'=>$spot['nombre'],'calle'=>'','barrio'=>'']+$c;
+            // La calle solo se busca para lo publicado: las coordenadas privadas no salen del servidor.
+            if ((int)$c['publicar']) $c=array_merge($c,array_intersect_key($geocoder->place((float)$c['lat'],(float)$c['lon'])??[],['calle'=>1,'barrio'=>1]));
+        }
         unset($c);
-        return ['cells'=>$inside,'lejos'=>null];
+        return $result;
     }
-    if (!$near) return ['cells'=>[],'lejos'=>null];
-    // Lo más cercano: el punto más próximo y todo lo que quede a menos de 1 km más que él.
-    $closest=min(array_column($near,'distancia'));
-    $near=array_values(array_filter($near,fn($c)=>$c['distancia']<=$closest+1000));
-    // Se nombran por el pueblo de sus coordenadas, no por el nombre de su zona. Solo lo publicado sale del servidor.
-    foreach ($near as &$c) if ((int)$c['publicar'] && ($town=$geocoder->municipio((float)$c['lat'],(float)$c['lon']))) $c['zona']=$c['municipio']=$town;
-    unset($c);
-    // Los que aún no tienen pueblo consultado toman el de un punto vecino ya conocido (a menos de 1,5 km).
-    $named=array_values(array_filter($near,fn($c)=>$c['municipio']!==''));
-    foreach ($near as &$c) if ($c['municipio']==='') foreach ($named as $n)
-        if (hypot(((float)$c['lat']-(float)$n['lat'])*111320,((float)$c['lon']-(float)$n['lon'])*$perLon)<=1500) {$c['zona']=$c['municipio']=$n['municipio'];break;}
-    unset($c);
-    return ['cells'=>$near,'lejos'=>$closest];
+    $result['distancia']=min(array_column(array_merge($result['real'],$result['simulado']),'distancia'));
+    // Se nombran juntas para que unas puedan tomar el pueblo de las otras si están al lado.
+    $named=asistente_nombrar(array_merge($result['real'],$result['simulado']),$geocoder);
+    $result['real']=array_slice($named,0,count($result['real']));$result['simulado']=array_slice($named,count($result['real']));
+    return $result;
 }
 /**
- * Diseño lógico: cells: [Text], place: Text, geocoder: Geocoder --> asistente_filtrar() --> [Text]
- * Descripción: Deja los puntos cuyo lugar contiene todas las palabras buscadas y les pone la calle.
+ * Diseño lógico: cells: [Text], geocoder: Geocoder --> asistente_nombrar() --> [Text]
+ * Descripción: Pone a cada punto el pueblo de sus coordenadas, nunca el nombre de su zona. Los que aún no tienen pueblo consultado
+ * toman el de un punto vecino (a menos de 1,5 km); si no, «otros puntos cercanos». Solo lo publicado sale del servidor.
  */
-function asistente_filtrar(array $cells,string $place,Geocoder $geocoder): array {
-    $wanted=asistente_palabras($place);$towns=[];
-    // Las coordenadas de campañas privadas no salen del servidor: solo se busca la calle de lo publicado.
-    $locate=fn(array $c)=>(int)$c['publicar'] && $c['lat']!==null?$geocoder->place((float)$c['lat'],(float)$c['lon']):null;
+function asistente_nombrar(array $cells,Geocoder $geocoder): array {
     foreach ($cells as &$c) {
-        $area=$c['lat']===null?'':round((float)$c['lat'],2).','.round((float)$c['lon'],2);
-        // Basta un punto por kilómetro para saber el municipio.
-        if ((int)$c['publicar'] && $area!=='' && !array_key_exists($area,$towns)) $towns[$area]=$locate($c)['municipio']??'';
-        $c['municipio']=(int)$c['publicar']?($towns[$area]??''):'';$c['calle']='';$c['barrio']='';
+        $town=(int)$c['publicar']?(string)$geocoder->municipio((float)$c['lat'],(float)$c['lon']):'';
+        $c=['zona'=>$town,'municipio'=>$town,'calle'=>'','barrio'=>'']+$c;
     }
     unset($c);
-    // «Valencia» no es el Camí Vell de València: para buscar por calle hay que decir «calle», «paseo»… o dos palabras de su nombre.
-    $street=count($wanted)>1 || preg_match('/(calle|carrer|avenida|avinguda|paseo|passeig|plaza|pla[çc]a|cam[ií])/iu',$place);
-    $matches=fn(array $c)=>!array_diff($wanted,asistente_palabras($c['zona'].' '.$c['municipio'].' '.$c['barrio'].($street?' '.$c['calle']:'')));
-    $found=array_values(array_filter($cells,$matches));
-    // Si no es una zona ni un municipio, puede ser una calle.
-    $byStreet=!$found;$result=[];
-    foreach ($byStreet?$cells:$found as $c) {
-        $c=array_merge($c,$locate($c)??[]);
-        if (!$byStreet || $matches($c)) $result[]=$c;
+    $named=array_values(array_filter($cells,fn($c)=>$c['municipio']!==''));
+    foreach ($cells as &$c) if ($c['municipio']==='') {
+        foreach ($named as $n) if (hypot(((float)$c['lat']-(float)$n['lat'])*111320,((float)$c['lon']-(float)$n['lon'])*111320*cos(deg2rad((float)$c['lat'])))<=1500) {$c['zona']=$c['municipio']=$n['municipio'];break;}
+        if ($c['zona']==='') $c['zona']='otros puntos cercanos';
     }
-    return $result;
+    unset($c);
+    return $cells;
 }
 /**
  * Diseño lógico: meters: R --> asistente_distancia() --> Text
  * Descripción: Distancia legible: «600 m» o «3,4 km».
  */
 function asistente_distancia(float $meters): string {
-    return $meters<1000?(round($meters/100)*100).' m':str_replace('.',',',(string)round($meters/1000,1)).' km';
+    if ($meters<1000) return (round($meters/100)*100).' m';
+    return $meters<10000?str_replace('.',',',(string)round($meters/1000,1)).' km':number_format($meters/1000,0,',','.').' km';
 }
 /**
  * Diseño lógico: value: R, medium: R, high: R --> asistente_nivel() --> Text
@@ -370,6 +370,7 @@ function asistente_resumir(array $cells,bool $simulated): array {
         $mean=$g['suma']/$g['n'];
         return ['zona'=>$g['zona'],'calle'=>$g['calle'],'municipio'=>$g['municipio'],'valor'=>round($g['valor'],1),'unidad'=>$g['unidad'],'fecha'=>str_replace(' ','T',substr($g['ultima'],0,19)).'Z',
             'media'=>round($mean,1),'maximo'=>round($g['maximo'],1),'mediciones'=>$g['n'],'nivel'=>asistente_nivel($mean,$g['medio'],$g['alto']),'nivelMaximo'=>asistente_nivel($g['maximo'],$g['medio'],$g['alto']),
+            'umbralMedio'=>round($g['medio'],1),'umbralAlto'=>round($g['alto'],1),
             'origen'=>$simulated?'simulado':'real','estado'=>'valida'];
     },array_values($groups));
     usort($rows,fn($a,$b)=>$b['media']<=>$a['media']);
@@ -393,13 +394,17 @@ function asistente_resumen(array $measurements,bool $avoid,bool $label=true): st
     $names=fn(string $level)=>asistente_nombres(array_filter($measurements,fn($m)=>$m['nivel']===$level));
     $high=$names('alto');$medium=$names('moderado');$low=$names('bajo');$text=[];
     if ($avoid) {
-        if ($high!=='') $text[]='Mejor evita: '.$high.', con ozono alto.';
-        if ($medium!=='') $text[]='Con precaución: '.$medium.', con ozono moderado.';
-        if ($low!=='') $text[]='Sin problema por ozono: '.$low.', con nivel bajo.';
+        $listed=fn(string $level)=>implode(', ',array_map(fn($m)=>asistente_nombres([$m]).' ('.asistente_numero($m['media']).' '.$m['unidad'].' de media)',array_values(array_filter($measurements,fn($m)=>$m['nivel']===$level))));
+        if ($high!=='') $text[]='Mejor evita: '.$listed('alto').', con ozono alto.';
+        if ($medium!=='') $text[]='Con precaución: '.$listed('moderado').', con ozono moderado.';
+        if ($low!=='') $text[]='Sin problema por ozono: '.$listed('bajo').', con nivel bajo.';
+        $text[]=asistente_umbrales($measurements);
         if ($high==='' && $medium==='') $text[]='De lo medido, no hay ningún sitio que evitar.';
         $text[]='Del resto de calles no hay mediciones.';
     } else {
-        foreach (['alto'=>$high,'moderado'=>$medium,'bajo'=>$low] as $level=>$list) if ($list!=='') $text[]='El ozono medio es '.$level.' en '.$list.'.';
+        foreach (array_slice($measurements,0,4) as $m) $text[]='En '.asistente_nombres([$m]).' la media de ozono ha sido de '.asistente_numero($m['media']).' '.$m['unidad'].' (máximo '.asistente_numero($m['maximo']).'), un nivel '.$m['nivel'].'.';
+        if (count($measurements)>4) $text[]='Hay '.(count($measurements)-4).' puntos más con mediciones.';
+        $text[]=asistente_umbrales($measurements);
         if (array_filter($measurements,fn($m)=>$m['nivelMaximo']==='alto' && $m['nivel']!=='alto')) $text[]='Ha habido algún pico alto.';
     }
     if ($label && $measurements[0]['origen']==='simulado') $text[]='Son datos simulados.';
@@ -407,12 +412,177 @@ function asistente_resumen(array $measurements,bool $avoid,bool $label=true): st
     if (strtotime($latest)<time()-86400) $text[]='No hay mediciones de las últimas horas: las más recientes de esta consulta son del '.(new DateTimeImmutable($latest))->setTimezone(new DateTimeZone('Europe/Madrid'))->format('d/m/Y').'.';
     return implode(' ',$text);
 }
+
 /**
- * Diseño lógico: authorization: Text --> asistente_zonas() --> [Text]
- * Descripción: Zonas con mediciones que puede ver esta persona; avisa de las que solo tienen datos simulados.
+ * Diseño lógico: authorization: Text, geocoder: Geocoder --> asistente_pueblos() --> [Text]
+ * Descripción: Pueblos donde hay mediciones que puede ver esta persona, según sus coordenadas; avisa de los que solo tienen
+ * datos simulados. Lo privado no sale del servidor, así que se resume como «mediciones privadas de tu organización».
  */
-function asistente_zonas(array $authorization): array {
-    $zones=[];
-    foreach ([false,true] as $simulated) foreach (AeriqRepository::assistantCells($simulated,null,null,$authorization) as $c) $zones[$c['zona']]??=$c['zona'].($simulated?' (datos simulados)':'');
-    return array_slice(array_values($zones),0,10);
+function asistente_pueblos(array $authorization,Geocoder $geocoder): array {
+    $geocoder->permitir(5);$towns=[];$private=false;
+    foreach ([false,true] as $simulated) {
+        $cells=array_values(array_filter(AeriqRepository::assistantCells($simulated,null,null,$authorization),fn($c)=>$c['lat']!==null));
+        $private=$private || (bool)array_filter($cells,fn($c)=>!(int)$c['publicar']);
+        // Un punto por kilómetro basta para saber el pueblo.
+        $seen=[];
+        foreach ($cells as $c) if ((int)$c['publicar']) $seen[round((float)$c['lat'],2).','.round((float)$c['lon'],2)]??=$c;
+        foreach (asistente_nombrar(array_values($seen),$geocoder) as $c) if ($c['municipio']!=='') $towns[$c['municipio']]??=$c['municipio'].($simulated?' (datos simulados)':'');
+    }
+    $list=array_slice(array_values($towns),0,10);
+    if ($private) $list[]='mediciones privadas de tu organización';
+    return $list;
+}
+
+/**
+ * Diseño lógico: intent: Text, message: Text, history: [Text] --> asistente_seguimiento() --> intencion: Text
+ * Descripción: «¿Y en Oliva?» después de hablar del aire o del tiempo es la misma pregunta en otro sitio, aunque la IA lo
+ * haya tomado como fuera de tema. Se deduce de la última respuesta del asistente.
+ */
+function asistente_seguimiento(array $intent,string $message,array $history): array {
+    if (!in_array($intent['accion'],['fuera_de_tema','informacion'],true) || !preg_match('/^\W*(y|e|i)\s+/iu',$message)) return $intent;
+    $replies=array_column(array_filter($history,fn($h)=>$h['role']==='assistant'),'content');
+    $questions=array_column(array_filter($history,fn($h)=>$h['role']==='user'),'content');
+    $last=end($replies)?:'';$asked=end($questions)?:'';
+    if (preg_match('/Open-Meteo|°C|lluvia|temperatura/u',$last)) $action='tiempo';
+    elseif (preg_match('/ppb|ozono|mediciones/iu',$last)) $action=preg_match('/evit/iu',$asked)?'calles_a_evitar':'estado_aire';
+    else return $intent;
+    return array_merge($intent,['accion'=>$action,'lugar'=>$intent['lugar']!==''?$intent['lugar']:asistente_lugar($message)]);
+}
+/**
+ * Diseño lógico: message: Text, history: [Text], access?: Acceso --> asistente_tutorial() --> respuesta: Text
+ * Descripción: Explica paso a paso cómo hacer algo, solo con ASISTENTE_GUIAS y teniendo en cuenta quién pregunta.
+ */
+function asistente_tutorial(string $message,array $history,?array $access): string {
+    $who=match (true) {
+        $access===null=>'una persona sin cuenta (visitante). Si lo que pide necesita cuenta, explícale quién puede hacerlo y que las cuentas las crea el administrador de su organización.',
+        aeriq_can($access,'campanas.gestionar')=>'el administrador principal de su organización.',
+        aeriq_can($access,'equipo.gestionar')=>'un admin de campaña.',
+        aeriq_can($access,'mediciones.registrar')=>'un operador. Si pide algo que hace el admin de campaña, díselo y explícale qué puede hacer él.',
+        default=>'una cuenta sin permisos de organización.',
+    };
+    $reply=asistente_limpiar(ollama_chat([['role'=>'system','content'=>"Eres el asistente de AERIQ. Explica en español, de forma cercana y sin saludar, cómo hacer lo que te piden, paso a paso: una frase corta de entrada y luego los pasos numerados (1., 2., …), uno por línea, como máximo 8. Sin Markdown: nada de asteriscos ni almohadillas. Usa solo estas guías; si no cubren lo que piden, dilo y sugiere escribir a Código Norte desde «Solicitar presupuesto». Quien pregunta es $who\n\n".asistente_guias_para($message,$history)],...$history,['role'=>'user','content'=>$message]]));
+    return $reply!=='' && asistente_cifras_validas($reply,ASISTENTE_GUIAS.ASISTENTE_CONOCIMIENTO.' 1 2 3 4 5 6 7 8')?$reply:'Ahora mismo no te lo sé explicar bien. Las guías de uso están en la web: el panel de tu organización se abre desde «Mi campaña» cuando inicias sesión. Si te atascas, escribe a Código Norte desde «Solicitar presupuesto».';
+}
+/**
+ * Diseño lógico: message: Text, history: [Text] --> asistente_guias_para() --> Text
+ * Descripción: La introducción de las guías y las dos que más palabras comparten con la pregunta (todas si ninguna).
+ * Así se envía menos texto a la IA: el límite de Groq gratuito es por palabras enviadas por minuto.
+ */
+function asistente_guias_para(string $message,array $history): string {
+    $sections=preg_split('/\n\s*\n/u',trim(ASISTENTE_GUIAS));$intro=array_shift($sections);
+    $previous=array_column(array_filter($history,fn($h)=>$h['role']==='user'),'content');
+    $stems=fn(string $text)=>array_unique(array_map(fn($w)=>mb_substr($w,0,5,'UTF-8'),array_filter(asistente_palabras($text),fn($w)=>mb_strlen($w,'UTF-8')>3)));
+    $asked=$stems($message.' '.(end($previous)?:''));$scores=[];
+    foreach ($sections as $i=>$section) $scores[$i]=count(array_intersect($asked,$stems(strtok($section,"\n"))))*3+count(array_intersect($asked,$stems($section)));
+    arsort($scores);$best=array_slice(array_keys(array_filter($scores)),0,2);
+    return $intro."\n\n".($best?implode("\n\n",array_map(fn($i)=>$sections[$i],$best)):implode("\n\n",$sections));
+}
+/**
+ * Diseño lógico: intent: Text, message: Text, authorization: Text, geocoder: Geocoder --> asistente_tiempo() --> (respuesta: Text, aclarar: B)
+ * Descripción: Tiempo de un lugar con Open-Meteo: ahora, hoy, mañana o pasado mañana. Siempre dice de dónde sale el dato.
+ */
+function asistente_tiempo(array $intent,string $message,array $authorization,Geocoder $geocoder): array {
+    if (!asistente_palabras($intent['lugar'])) return ['¿De qué pueblo o ciudad quieres saber el tiempo?',true];
+    $url=ollama_config()['tiempo']??'https://api.open-meteo.com/v1/forecast';
+    $spot=$url?$geocoder->lugar($intent['lugar'],asistente_zona_datos($authorization)):null;
+    if ($spot===[]) return ['No encuentro «'.$intent['lugar'].'» en el mapa. Prueba con el nombre de un pueblo o una ciudad.',false];
+    $weather=$spot?meteo_consultar((float)$spot['lat'],(float)$spot['lon'],(string)$url):null;
+    if (!$weather) return ['Ahora mismo no puedo consultar el tiempo. Inténtalo de nuevo en un momento.',false];
+    $day=preg_match('/pasado\s+mañana/iu',$message)?2:($intent['periodo']==='manana' || preg_match('/(?<!la )(?<!esta )\bmañana\b/iu',$message)?1:0);
+    $n=fn($v,string $unit)=>$v===null?'sin dato':asistente_numero((float)$v).' '.$unit;
+    $d=$weather['dias'][$day]??$weather['dias'][0];$label=['hoy','mañana','pasado mañana'][$day];$now=$weather['ahora'];
+    $facts=['Lugar: '.$spot['nombre'].'. Fuente: previsión de Open-Meteo; no lo miden los sensores de AERIQ.'];
+    if ($day===0) $facts[]='Ahora ('.substr($now['hora'],11,5).'): '.$n($now['temperatura'],'°C').', sensación de '.$n($now['sensacion'],'°C').', '.$now['cielo'].', humedad del '.$n($now['humedad'],'%').', viento de '.$n($now['viento'],'km/h').'.';
+    $facts[]=ucfirst($label).': '.$d['cielo'].', máxima de '.$n($d['maxima'],'°C').' y mínima de '.$n($d['minima'],'°C').', probabilidad de lluvia del '.$n($d['probLluvia'],'%').', lluvia prevista de '.$n($d['lluvia'],'mm').', índice UV máximo de '.$n($d['uv'],'').'.';
+    if ((float)($d['uv']??0)>=6 && (float)($d['maxima']??0)>=25) $facts[]='Con mucho sol y calor el ozono suele subir de mediodía a media tarde.';
+    $fallback=($day===0?'Ahora en '.$spot['nombre'].' hace '.$n($now['temperatura'],'°C').', '.$now['cielo'].'. ':'').'Para '.$label.' en '.$spot['nombre'].': '.$d['cielo'].', entre '.$n($d['minima'],'°C').' y '.$n($d['maxima'],'°C').', con un '.$n($d['probLluvia'],'%').' de probabilidad de lluvia. Es la previsión de Open-Meteo, no lo miden los sensores de AERIQ.';
+    $reply=asistente_redactar($message,implode("\n",$facts),$fallback,false,'Di que es la previsión de Open-Meteo y no una medición de AERIQ. No hables de niveles de ozono salvo la frase sobre el sol si aparece.');
+    return [str_contains($reply,'Open-Meteo')?$reply:$fallback,false];
+}
+/**
+ * Diseño lógico: authorization: Text --> asistente_zona_datos() --> recuadro?: [R]
+ * Descripción: Recuadro de donde hay mediciones visibles (más 0,3°), para elegir entre lugares con el mismo nombre.
+ */
+function asistente_zona_datos(array $authorization): ?array {
+    $located=array_filter(array_merge(AeriqRepository::assistantCells(false,null,null,$authorization),AeriqRepository::assistantCells(true,null,null,$authorization)),fn($c)=>$c['lat']!==null);
+    return $located?[min(array_column($located,'lon'))-0.3,max(array_column($located,'lat'))+0.3,max(array_column($located,'lon'))+0.3,min(array_column($located,'lat'))-0.3]:null;
+}
+/**
+ * Diseño lógico: result: Text, place: Text, window: Text, real: [Text], simulated: [Text], avoid: B --> asistente_hechos() --> Text
+ * Descripción: Los datos calculados por el servidor, en frases, para que la IA los cuente. Es lo único que puede usar.
+ */
+function asistente_hechos(array $result,string $place,array $window,array $real,array $simulated,bool $avoid): string {
+    $facts=['Lugar preguntado: '.$place.'.'];
+    $facts[]=$result['estado']==='cerca'?'Dentro de '.$place.' no hay mediciones; las más cercanas están a unos '.asistente_distancia($result['distancia']).' (se busca hasta 5 km).':'Las mediciones están dentro de '.$place.'.';
+    $facts[]=$window['texto']!==''?'Periodo: mediciones '.$window['texto'].'.':'Periodo: las 24 horas anteriores a la última medición de la zona.';
+    $line=fn(array $m)=>'- '.asistente_nombres([$m]).': media de '.asistente_numero($m['media']).' '.$m['unidad'].', máximo de '.asistente_numero($m['maximo']).' '.$m['unidad'].', '.$m['mediciones'].' lecturas, nivel '.$m['nivel']
+        .' (umbrales de su campaña: moderado desde '.asistente_numero($m['umbralMedio']).' y alto desde '.asistente_numero($m['umbralAlto']).' '.$m['unidad'].'). Última lectura: '.asistente_numero($m['valor']).' '.$m['unidad'].' el '.asistente_fecha($m['fecha']).'.';
+    if ($real) $facts[]="Mediciones reales:\n".implode("\n",array_map($line,$real));
+    if ($simulated) $facts[]="Datos simulados (de prueba, NO son mediciones reales; hay que decirlo):\n".implode("\n",array_map($line,$simulated));
+    if (array_filter(array_merge($real,$simulated),fn($m)=>$m['nivelMaximo']==='alto' && $m['nivel']!=='alto')) $facts[]='Ha habido algún pico de nivel alto.';
+    $latest=max(array_column(array_merge($real,$simulated),'fecha'));
+    if (strtotime($latest)<time()-86400) $facts[]='No hay mediciones de las últimas horas: las más recientes son del '.asistente_fecha($latest).'.';
+    $worst=asistente_peor(array_merge($real,$simulated));
+    $facts[]='Consejo (nivel '.$worst.'): '.ASISTENTE_CONSEJOS[$worst];
+    if ($avoid) $facts[]='La persona pregunta qué calles o zonas evitar: di cuáles tienen más ozono y cuáles menos. Del resto de calles no hay mediciones.';
+    $facts[]='Las mediciones son orientativas y no sustituyen a las estaciones oficiales.';
+    return implode("\n",$facts);
+}
+/**
+ * Diseño lógico: message: Text, facts: Text, fallback: Text, simulated: B, extra: Text --> asistente_redactar() --> Text
+ * Descripción: La IA redacta la respuesta con los datos del servidor. Se descarta (y se usa el resumen del servidor) si pone
+ * una cifra que no está en los datos, un nivel que no corresponde o se calla que hay datos simulados.
+ */
+function asistente_redactar(string $message,string $facts,string $fallback,bool $simulated,string $extra=''): string {
+    try {
+        $reply=asistente_limpiar(ollama_chat([['role'=>'system','content'=>"Eres el asistente de AERIQ, un mapa de ozono y calidad del aire. Contesta a la pregunta en español, de forma cercana y natural y sin saludar, como una persona que sabe del tema: entre 2 y 5 frases, sin Markdown ni listas. Usa SOLO los datos de abajo: no añadas cifras, distancias, lugares ni fechas que no estén. Da siempre la cifra con su unidad, el nivel y según qué umbrales. Incluye el consejo, con tus palabras si quieres. Si hay datos simulados, di claramente que son simulados y no mediciones reales. Si los datos no son recientes, dilo. No hagas previsiones del ozono. $extra\n\nAsí nos gusta hablar (solo el estilo; sus datos no valen para esta respuesta):\n".ASISTENTE_EJEMPLOS."\n\nDatos:\n".$facts],['role'=>'user','content'=>$message]]));
+    } catch (AeriqError $e) {
+        return $fallback;
+    }
+    // El nivel que la respuesta atribuye a un lugar («nivel alto», «ha estado bajo») tiene que ser uno de los calculados.
+    $level='(alto|alta|moderado|moderada|bajo|baja)\b';
+    preg_match_all('/\b(?:nivel|niveles)\s+(?:de\s+ozono\s+)?(?:es\s+|ha\s+sido\s+|fue\s+)?'.$level.'|\b(?:ha\s+estado|est[aá]|estuvo|era|es)\s+(?:muy\s+|bastante\s+|algo\s+)?'.$level.'/iu',$reply,$said);
+    preg_match_all('/\bnivel (alto|moderado|bajo)\b/iu',$facts,$known);
+    $levels=fn(array $words)=>array_unique(array_map(fn($w)=>rtrim(mb_strtolower($w,'UTF-8'),'ao'),array_filter($words)));
+    $ok=$reply!=='' && mb_strlen($reply,'UTF-8')<=1200 && asistente_cifras_validas($reply,$facts) && !array_diff($levels(array_merge($said[1],$said[2])),$levels($known[1]))
+        && (!$simulated || preg_match('/simulad/iu',$reply));
+    if (!$ok) error_log('AERIQ asistente: redacción descartada '.mb_substr($reply,0,200,'UTF-8'));
+    return $ok?$reply:$fallback;
+}
+/**
+ * Diseño lógico: text: Text --> asistente_limpiar() --> Text
+ * Descripción: Quita el Markdown que a veces añade la IA (negritas, títulos) y los espacios sobrantes.
+ */
+function asistente_limpiar(string $text): string {
+    return trim(preg_replace(['/\*\*|__|^#+\s*/mu','/[ \t]+\n/u','/\n{3,}/u'],['',"\n","\n\n"],$text));
+}
+/**
+ * Diseño lógico: measurements: [Text] --> asistente_peor() --> Text
+ * Descripción: El peor nivel medio de las filas, para elegir el consejo.
+ */
+function asistente_peor(array $measurements): string {
+    $levels=array_column($measurements,'nivel');
+    return in_array('alto',$levels,true)?'alto':(in_array('moderado',$levels,true)?'moderado':'bajo');
+}
+/**
+ * Diseño lógico: measurements: [Text] --> asistente_umbrales() --> Text
+ * Descripción: Con qué umbrales se ha calculado el nivel. Son los de cada campaña, no límites legales.
+ */
+function asistente_umbrales(array $measurements): string {
+    $pairs=array_unique(array_map(fn($m)=>asistente_numero($m['umbralMedio']).'|'.asistente_numero($m['umbralAlto']).'|'.$m['unidad'],$measurements));
+    if (count($pairs)>1) return 'Cada nivel se calcula con los umbrales de su campaña, que no son límites legales.';
+    [$medium,$high,$unit]=explode('|',reset($pairs));
+    return 'El nivel sale de los umbrales de su campaña: moderado desde '.$medium.' y alto desde '.$high.' '.$unit.' (no son límites legales).';
+}
+/**
+ * Diseño lógico: value: R --> asistente_numero() --> Text
+ * Descripción: Número con coma decimal y sin decimales sobrantes: «112», «95,4».
+ */
+function asistente_numero(float $value): string { return str_replace('.',',',(string)round($value,1)); }
+/**
+ * Diseño lógico: iso: Text --> asistente_fecha() --> Text
+ * Descripción: Fecha y hora de España, «05/12/2026 a las 13:31».
+ */
+function asistente_fecha(string $iso): string {
+    return (new DateTimeImmutable($iso))->setTimezone(new DateTimeZone('Europe/Madrid'))->format('d/m/Y \a \l\a\s H:i');
 }
