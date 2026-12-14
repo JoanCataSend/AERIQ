@@ -110,6 +110,33 @@ function options(id,rows,label){const select=document.getElementById(id),value=s
 function fill(form,data,scroll=true){for(const [key,value] of Object.entries(data)){const field=form.elements.namedItem(key);if(!field)continue;if(field.type==='checkbox')field.checked=Boolean(Number(value));else field.value=value??'';}if(scroll)form.scrollIntoView({behavior:'smooth',block:'center'});}
 // ----------------------------------------------------------------
 //
+// # effects: modifica la página (DOM)
+// title: Text, text: Text, accept: Text --> aeriqConfirm() --> B
+//
+// Ventana de aviso antes de una acción que no se puede deshacer. Devuelve true si se acepta.
+//
+// ----------------------------------------------------------------
+function aeriqConfirm({title,text,accept='Eliminar'}){
+  const dialog=document.querySelector('#confirm-modal');
+  if(!dialog)return Promise.resolve(window.confirm(`${title}\n\n${text}`));
+  // Fuera de cualquier sección: así se ve aunque se abra desde otra ventana o desde una sección oculta.
+  if(dialog.parentElement!==document.body)document.body.append(dialog);
+  dialog.querySelector('#confirm-title').textContent=title;dialog.querySelector('#confirm-text').textContent=text;
+  dialog.querySelector('#confirm-ok').textContent=accept;dialog.returnValue='cancel';
+  return new Promise(resolve=>{dialog.addEventListener('close',()=>resolve(dialog.returnValue==='ok'),{once:true});dialog.showModal();});
+}
+window.aeriqConfirm=aeriqConfirm;
+// Teléfono de las cuentas: solo cifras (9, empezando por 6, 7, 8 o 9). Lo demás no se llega a escribir;
+// al pegar «+34 612 34 56 78» se quitan el prefijo y los separadores.
+for(const input of document.querySelectorAll('#worker-form [name="phone"],#worker-edit-form [name="phone"]')){
+  input.addEventListener('input',()=>{
+    let digits=input.value.replace(/\D/g,'');if(/^(00)?34[6789]\d{8}$/.test(digits))digits=digits.slice(-9);
+    digits=digits.slice(0,9);if(digits!==input.value)input.value=digits;
+    input.setCustomValidity(digits===''||/^[6789]\d{8}$/.test(digits)?'':'El teléfono debe tener 9 cifras y empezar por 6, 7, 8 o 9.');
+  });
+}
+// ----------------------------------------------------------------
+//
 // form: Elemento --> payload() --> Datos
 //
 // ----------------------------------------------------------------
@@ -215,7 +242,7 @@ function renderWorkers(){
         //
         // ----------------------------------------------------------------
         const act=(text,run,cls='text-link')=>{const b=el('button',text);b.type='button';b.className=cls;b.onclick=()=>run(b);td.append(b);};
-        const call=async(b,action,body)=>{b.disabled=true;try{const r=await Aeriq.portal(action,body);aeriqStatus(portalFeedback,r.message||'Cambios guardados.','ok');await refresh();}catch(e){aeriqStatus(portalFeedback,e.message,'error');b.disabled=false;}};
+        const call=async(b,action,body)=>{b.disabled=true;try{const r=await Aeriq.portal(action,body);aeriqStatus(portalFeedback,r.message||'Cambios guardados.','ok');await refresh();dispatchEvent(new Event('aeriq:team-changed'));}catch(e){aeriqStatus(portalFeedback,e.message,'error');b.disabled=false;}};
         act('Editar',()=>editWorker(w));
         if(!Number(w.verificado))act('Reenviar invitación',b=>call(b,'worker-invite',{id:w.id}));
         else if(Number(w.activo))act('Desactivar',b=>{
@@ -237,12 +264,27 @@ function renderWorkers(){
 // w: R --> editWorker()
 //
 // ----------------------------------------------------------------
+let editingWorker=null;
 function editWorker(w){
-  const f=document.querySelector('#worker-edit-form');f.reset();
-  fill(f,{id:w.id,name:w.nombre,last:w.apellidos,phone:w.telefono||''});
+  const f=document.querySelector('#worker-edit-form');f.reset();editingWorker=w;
+  fill(f,{id:w.id,name:w.nombre,last:w.apellidos,phone:w.telefono||''},false);
   document.querySelector('#worker-edit-email').value=w.email;document.querySelector('#worker-edit-title').textContent='Editar datos de '+w.nombre;
+  // Sin activar todavía, borrar la cuenta es cancelar (eliminar) la invitación.
+  document.querySelector('#worker-delete').textContent=Number(w.verificado)?'Eliminar cuenta':'Eliminar invitación';
   document.querySelector('#worker-modal').showModal();
 }
+document.querySelector('#worker-delete')?.addEventListener('click',async e=>{
+  const w=editingWorker,b=e.currentTarget;if(!w)return;
+  const name=`${w.nombre} ${w.apellidos}`.trim(),pending=!Number(w.verificado);
+  const ok=await aeriqConfirm({
+    title:pending?`¿Eliminar la invitación de ${name}?`:`¿Eliminar la cuenta de ${name}?`,
+    text:pending?'El enlace del correo dejará de funcionar y la persona desaparecerá del equipo.':'Ya no podrá entrar en la web ni en la app y desaparecerá del equipo. Si ya ha medido, sus lecturas se conservan sin sus datos personales y su sensor queda sin operador. No se puede deshacer.',
+    accept:pending?'Eliminar invitación':'Eliminar cuenta'});
+  if(!ok)return;
+  b.disabled=true;
+  try{const r=await Aeriq.portal('worker-delete',{id:w.id});document.querySelector('#worker-modal').close();aeriqStatus(portalFeedback,r.message,'ok');await refresh();dispatchEvent(new Event('aeriq:team-changed'));}
+  catch(error){aeriqStatus(portalFeedback,error.message,'error');}finally{b.disabled=false;}
+});
 document.querySelector('#worker-modal-close')?.addEventListener('click',()=>document.querySelector('#worker-modal').close());
 document.querySelector('#worker-edit-form')?.addEventListener('submit',async e=>{
   e.preventDefault();const f=e.currentTarget,b=f.querySelector('[type="submit"]');b.disabled=true;
@@ -752,8 +794,9 @@ function printReport(){
       else sec.append(h('p',{class:'note'},'Ninguna lectura alcanza el umbral medio de su campaña en este periodo.'));
     }
     sec.append(h('h3',{},'Anexo: lecturas'));
-    const rows=s.set.slice(0,ANNEX_MAX).map(r=>({cells:[AeriqDomain.when(r.capturada_en,{seconds:true}),r.dispositivo,`${r.campana} / ${r.zona}`,`${r.valor} ${r.unidad}`,s.thermal?'—':levelOf(r),s.simulated?'Simulado':'Real']}));
-    reportTable(sec,'Anexo: lecturas',['Fecha','Sensor','Campaña / zona','Valor','Nivel','Origen'],rows);
+    // Tabla normal, no desplegable: en el PDF un bloque plegado no se imprime, y el anexo debe verse entero.
+    const rows=s.set.slice(0,ANNEX_MAX).map(r=>[AeriqDomain.when(r.capturada_en,{seconds:true}),r.dispositivo,`${r.campana} / ${r.zona}`,`${r.valor} ${r.unidad}`,s.thermal?'—':levelOf(r),s.simulated?'Simulado':'Real']);
+    sec.append(tableOf(['Fecha','Sensor','Campaña / zona','Valor','Nivel','Origen'],rows));
     if(s.set.length>ANNEX_MAX)sec.append(h('p',{class:'note'},`Se muestran las primeras ${ANNEX_MAX} de ${s.set.length} lecturas. El listado completo está en «Descargar CSV».`));
   });
   if(report.discarded?.length){const sec=h('section',{});body.append(sec);sec.append(h('h2',{},`Mediciones descartadas · ${report.discarded.length}`),h('p',{class:'note'},'Guardadas como no válidas: no se usan en ningún cálculo de este informe.'),

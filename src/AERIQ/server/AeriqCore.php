@@ -75,7 +75,7 @@ function aeriq_portal_access(array $user,string $action,string $method,array $fi
     if (str_starts_with($action,'notice')) return $access;
 
     if ($action==='campaign' && $method==='POST') return aeriq_ready($user,'campanas.gestionar');
-    if (($action==='device' || $action==='campaign-settings') && $method==='POST') return aeriq_ready($user,'equipo.gestionar');
+    if (in_array($action,['device','device-delete','campaign-settings'],true) && $method==='POST') return aeriq_ready($user,'equipo.gestionar');
     if ($action==='readings' && $method==='GET') {
         $access=aeriq_ready($user,'informes.ver');
         if (!empty($filters['export'])) aeriq_ready($user,'datos.exportar');
@@ -85,7 +85,7 @@ function aeriq_portal_access(array $user,string $action,string $method,array $fi
         if (!aeriq_can($access,'campanas.gestionar') && !aeriq_can($access,'equipo.gestionar')) throw new AeriqError('Tu función no permite crear cuentas.','forbidden');
         return $access;
     }
-    if (in_array($action,['dashboard','worker-edit','worker-status','worker-invite'],true)) {
+    if (in_array($action,['dashboard','worker-edit','worker-status','worker-invite','worker-delete'],true)) {
         if (!aeriq_can($access,'informes.ver') && !aeriq_can($access,'campanas.gestionar')) throw new AeriqError('Tu función no permite esta operación.','forbidden');
         return $access;
     }
@@ -187,12 +187,24 @@ function aeriq_password_changed(int $id): void {
 
 // ----------------------------------------------------------------
 //
+// v: Datos --> aeriq_phone() --> Text | Error{ msg: Text }
+//
+// Teléfono opcional de una cuenta: vacío o 9 cifras que empiezan por 6, 7, 8 o 9 (como en el formulario público).
+//
+// ----------------------------------------------------------------
+function aeriq_phone(mixed $v): string {
+    $phone=is_string($v)?trim($v):'';
+    if ($phone!=='' && !preg_match('/^[6789][0-9]{8}$/D',$phone)) throw new AeriqError('El teléfono debe tener 9 cifras y empezar por 6, 7, 8 o 9.','invalid_input','phone');
+    return $phone;
+}
+// ----------------------------------------------------------------
+//
 // # effects: lee la base de datos, envía correo
 // a: Acceso, d: Datos --> aeriq_worker() --> Datos | Error{ msg: Text }
 //
 // ----------------------------------------------------------------
 function aeriq_worker(array $a,array $d): array {
-    $org=aeriq_org($a);$email=auth_email($d['email']??'');$name=auth_string($d['name']??'',90);$last=auth_string($d['last']??'',120);$phone=aeriq_text($d['phone']??'',40,true);
+    $org=aeriq_org($a);$email=auth_email($d['email']??'');$name=auth_string($d['name']??'',90);$last=auth_string($d['last']??'',120);$phone=aeriq_phone($d['phone']??'');
     // El admin principal crea el admin de una campaña; el admin de campaña crea operadores de la suya.
     // El rol y la campaña los decide el servidor, nunca el formulario.
     if (aeriq_can($a,'campanas.gestionar')) {
@@ -258,7 +270,7 @@ function aeriq_managed(array $a,int $id): array {
 // ----------------------------------------------------------------
 function aeriq_worker_edit(array $a,array $d): array {
     $u=aeriq_managed($a,aeriq_int($d['id']??null));
-    $phone=trim(is_string($d['phone']??null)?$d['phone']:'');if (mb_strlen($phone)>40) throw new AeriqError('Teléfono demasiado largo.','invalid_input','phone');
+    $phone=aeriq_phone($d['phone']??'');
     AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_WORKER_EDIT_1,[auth_string($d['name']??'',90),auth_string($d['last']??'',120),$phone,(int)$u['id']]);
     return ['ok'=>true,'message'=>'Datos guardados.'];
 }
@@ -284,6 +296,35 @@ function aeriq_worker_status(array $a,array $d): array {
         AeriqRepository::commit();
     } catch (Throwable $e) {AeriqRepository::rollback();throw $e;}
     return ['ok'=>true,'message'=>'Cuenta desactivada. Su AERIQ queda libre para asignarlo a otra persona.'];
+}
+// ----------------------------------------------------------------
+//
+// # effects: escribe en la base de datos
+// a: Acceso, d: Datos --> aeriq_worker_delete() --> Datos | Error{ msg: Text }
+//
+// Una invitación sin usar o una cuenta sin historial se borra del todo. Si ya tuvo un sensor o avisos,
+// se anonimiza y se desactiva: sus lecturas conservan su asignación histórica, su sensor sigue en la
+// campaña (sin operador) y su correo queda libre.
+//
+// ----------------------------------------------------------------
+function aeriq_worker_delete(array $a,array $d): array {
+    $u=aeriq_managed($a,aeriq_int($d['id']??null));$id=(int)$u['id'];
+    AeriqRepository::begin();
+    try {
+        $history=(int)AeriqRepository::one(AeriqQueryCatalog::Q_AERIQ_WORKER_DELETE_1,[$id,$id,$id,$id])['historial'];
+        if ($history===0) AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_WORKER_DELETE_2,[$id]);
+        else {
+            AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_WORKER_STATUS_4,[$id]);
+            AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_WORKER_STATUS_3,[$id]);
+            AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_WORKER_DELETE_4,[$id]);
+            AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_WORKER_DELETE_5,[$id]);
+            AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_WORKER_DELETE_3,[$id]);
+        }
+        AeriqRepository::commit();
+    } catch (Throwable $e) {AeriqRepository::rollback();throw $e;}
+    $who=trim($u['nombre'].' '.$u['apellidos']);
+    if ($history===0) return ['ok'=>true,'message'=>$u['verificado_en']?"Cuenta de $who eliminada.":"Invitación de $who cancelada."];
+    return ['ok'=>true,'message'=>"Cuenta de $who eliminada. Sus lecturas se conservan sin sus datos personales y su sensor queda sin operador."];
 }
 // ----------------------------------------------------------------
 //
@@ -409,6 +450,37 @@ function aeriq_device_save(array $a,array $d): array {
         }
         AeriqRepository::commit();return ['ok'=>true,'id'=>$id];
     } catch (Throwable $e) {AeriqRepository::rollback();throw $e;}
+}
+// ----------------------------------------------------------------
+//
+// # effects: escribe en la base de datos
+// a: Acceso, d: Datos --> aeriq_device_delete() --> Datos | Error{ msg: Text }
+//
+// Un sensor sin mediciones reales se borra con sus asignaciones y lecturas simuladas. Si tiene mediciones
+// reales, no se pierden: el sensor se da de baja y se cierra su asignación.
+//
+// ----------------------------------------------------------------
+function aeriq_device_delete(array $a,array $d): array {
+    $org=aeriq_org($a);$id=aeriq_int($d['id']??null);$scope=aeriq_campaign($a);
+    if (!$scope) throw new AeriqError('Solo el admin de una campaña gestiona sus AERIQ.','forbidden');
+    if (!AeriqRepository::deviceBelongsToCampaign($id,$org,$scope)) throw new AeriqError('El AERIQ no pertenece a tu campaña.','not_found');
+    AeriqRepository::begin();
+    try {
+        if (!AeriqRepository::one(AeriqQueryCatalog::Q_AERIQ_DEVICE_SAVE_5,[$id,$org])) throw new AeriqError('Dispositivo no disponible en tu organización.','not_found');
+        $real=(int)AeriqRepository::one(AeriqQueryCatalog::Q_AERIQ_DEVICE_DELETE_1,[$id])['reales'];
+        if ($real>0) {
+            AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_DEVICE_DELETE_6,[$id]);
+            AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_DEVICE_SAVE_9,[$id]);
+        } else {
+            AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_DEVICE_DELETE_2,[$id]);
+            AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_DEVICE_DELETE_3,[$id]);
+            AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_DEVICE_DELETE_4,[$id]);
+            AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_DEVICE_DELETE_5,[$id,$org]);
+        }
+        AeriqRepository::commit();
+    } catch (Throwable $e) {AeriqRepository::rollback();throw $e;}
+    if ($real>0) return ['ok'=>true,'deleted'=>false,'message'=>($real===1?'Tiene 1 medición real':'Tiene '.$real.' mediciones reales').': para no perderlas se ha dado de baja en vez de borrarse.'];
+    return ['ok'=>true,'deleted'=>true,'message'=>'Sensor eliminado.'];
 }
 
 // ----------------------------------------------------------------
