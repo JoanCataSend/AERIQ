@@ -389,7 +389,8 @@ function aeriq_campaign_settings(array $a,array $d): array {
     $id=aeriq_campaign($a);if (!$id) throw new AeriqError('Tu cuenta no tiene campaña asignada.','forbidden');
     $mid=aeriq_number($d['medium']??null,0,65535);$high=aeriq_number($d['high']??null,0,65535);
     if ($high<=$mid) throw new AeriqError('El umbral alto debe superar al moderado.','invalid_input','high');
-    $radius=aeriq_int($d['radius']??30,20,50);$public=aeriq_bool($d['public']??false);
+    // T61: el radio admite hasta 100 m.
+    $radius=aeriq_int($d['radius']??30,20,100);$public=aeriq_bool($d['public']??false);
     AeriqRepository::begin();
     try {
         AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_CAMPAIGN_SETTINGS_1,[$public,$radius,$id,aeriq_org($a)]);
@@ -575,32 +576,6 @@ function aeriq_discard_reason(array $magnitude,int $assignment,int $type,float $
     return abs($value-$mean)>(float)$magnitude['salto_maximo']?'anomala':null;
 }
 
-/**
- * Batería que el AERIQ anuncia por BLE, enviada por la app de quien lo tiene asignado.
- * Solo AERIQ reales: un AERIQ simulado no tiene batería que medir. Para no llenar la tabla,
- * el mismo porcentaje en menos de 10 minutos no crea otra fila.
- */
-// ----------------------------------------------------------------
-//
-// # effects: lee la base de datos
-// a: Acceso, d: Datos --> aeriq_battery() --> Datos | Error{ msg: Text }
-//
-// ----------------------------------------------------------------
-function aeriq_battery(array $a,array $d): array {
-    $device=aeriq_int($d['deviceId']??null);$percent=aeriq_int($d['percent']??null,0,100);
-    $captured=aeriq_capture_time($d['capturedAt']??'');
-    $sensor=AeriqRepository::one(AeriqQueryCatalog::Q_AERIQ_BATTERY_1,[$device,aeriq_org($a),(int)$a['usuario_id']]);
-    if (!$sensor || !(int)$sensor['activo']) throw new AeriqError('AERIQ no asignado o inactivo.','forbidden');
-    if ((int)$sensor['simulado']) throw new AeriqError('Un AERIQ simulado no tiene batería que registrar.');
-    if (strtoupper((string)($d['address']??''))!==$sensor['direccion_ble']) throw new AeriqError('El anuncio no corresponde al AERIQ asignado.','forbidden');
-    $last=AeriqRepository::one(AeriqQueryCatalog::Q_AERIQ_BATTERY_2,[$device]);
-    if ($last && (int)$last['porcentaje']===$percent && strtotime($captured.' UTC')-strtotime($last['capturada_en'].' UTC')<600) {
-        return ['ok'=>true,'stored'=>false,'percent'=>$percent];
-    }
-    AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_BATTERY_3,[$device,$percent,$captured,(int)$a['usuario_id']]);
-    return ['ok'=>true,'stored'=>true,'percent'=>$percent];
-}
-
 // ================================================================
 // BLOQUE · Panel, lecturas e informes
 // Este bloque: datos del panel de la organización y de los informes, siempre filtrados por la
@@ -747,11 +722,11 @@ function aeriq_readings_filter(array $a,array $filters): array {
 // Consulta el mapa público o el mapa autorizado de una organización.
 //
 // ----------------------------------------------------------------
-function aeriq_consultar_mapa(?array $access,string $scope,string $source,int $hours): array {
+function aeriq_consultar_mapa(?array $access,string $scope,string $source,int $hours,string $magnitude='ozono'): array {
     if (!in_array($scope,['publico','organizacion','propio'],true)) throw new AeriqError('Ámbito del mapa no válido.');
     if (!in_array($source,['real','simulated','simulada'],true)) throw new AeriqError('Procedencia del mapa no válida.');
     if (!in_array($hours,[0,24,168],true)) throw new AeriqError('Periodo del mapa no válido.');
-    $query=['mode'=>$source==='simulada'?'simulated':$source,'hours'=>$hours];
+    $query=['mode'=>$source==='simulada'?'simulated':$source,'hours'=>$hours,'magnitude'=>$magnitude];
     if ($scope==='publico') return aeriq_map_data(null,$query);
     if ($access===null) throw new AeriqError('Inicia sesión para consultar este mapa.','unauthenticated');
     return aeriq_map_data($access,$query);
@@ -774,8 +749,22 @@ function aeriq_map_hours(mixed $value): int {
 //
 // ----------------------------------------------------------------
 function aeriq_public_map(array $query): array {
-    return aeriq_consultar_mapa(null,'publico',(string)($query['mode']??'real'),aeriq_map_hours($query['hours']??24));
+    return aeriq_consultar_mapa(null,'publico',(string)($query['mode']??'real'),aeriq_map_hours($query['hours']??24),aeriq_map_magnitude($query['magnitude']??'ozono'));
 }
+// ----------------------------------------------------------------
+//
+// value: Datos --> aeriq_map_magnitude() --> Text | Error{ msg: Text }
+//
+// T69: el mapa muestra ozono (por defecto) o la temperatura del sensor.
+//
+// ----------------------------------------------------------------
+function aeriq_map_magnitude(mixed $value): string {
+    $magnitude=is_string($value)?$value:'';
+    if (!isset(AERIQ_MAPA_MAGNITUDES[$magnitude])) throw new AeriqError('Magnitud del mapa no válida: elige ozono o temperatura.');
+    return $magnitude;
+}
+// Magnitudes del mapa y su id en la tabla magnitudes.
+const AERIQ_MAPA_MAGNITUDES=['ozono'=>14,'temperatura'=>12];
 // ----------------------------------------------------------------
 //
 // # effects: lee la base de datos
@@ -785,16 +774,20 @@ function aeriq_public_map(array $query): array {
 function aeriq_map_data(?array $access,array $query): array {
     $mode=$query['mode']??'real';if (!in_array($mode,['real','simulated'],true)) throw new AeriqError('Selecciona datos reales o simulados.');
     $hours=aeriq_int($query['hours']??24,0,168);if(!in_array($hours,[0,24,168],true))throw new AeriqError('Periodo no válido.');
+    $magnitude=aeriq_map_magnitude($query['magnitude']??'ozono');$temperature=$magnitude==='temperatura';
     $authorization=[];
     if ($access) {
         $authorization=['organizationId'=>aeriq_org($access),'campaignId'=>aeriq_campaign($access)];
         if (!aeriq_can($access,'informes.ver')) $authorization['workerId']=(int)$access['usuario_id'];
     }
     // Solo el mapa de la organización identifica el AERIQ (para dibujar su ruta); el público no lo expone.
-    $rows=AeriqRepository::mapMeasurements($mode,$hours,$authorization,(bool)$access,AERIQ_MAPA_MAX+1);
+    $rows=AeriqRepository::mapMeasurements($mode,$hours,$authorization,(bool)$access,AERIQ_MAPA_MAX+1,AERIQ_MAPA_MAGNITUDES[$magnitude]);
     $truncated=count($rows)>AERIQ_MAPA_MAX;$rows=array_slice($rows,0,AERIQ_MAPA_MAX);
-    foreach ($rows as &$r) {unset($r['celda_orden']);foreach (['valor','latitud','longitud','umbral_medio','umbral_alto'] as $k)$r[$k]=(float)$r[$k];$r['simulado']=(bool)$r['simulado'];$r['radio_m']=(int)$r['radio_m'];if($access)$r['dispositivo_id']=(int)$r['dispositivo_id'];}
-    unset($r);return ['measurements'=>$rows,'truncated'=>$truncated,'mode'=>$mode,'hours'=>$hours];
+    foreach ($rows as &$r) {unset($r['celda_orden']);foreach (['valor','latitud','longitud','umbral_medio','umbral_alto'] as $k)$r[$k]=(float)$r[$k];$r['simulado']=(bool)$r['simulado'];$r['radio_m']=(int)$r['radio_m'];if($access)$r['dispositivo_id']=(int)$r['dispositivo_id'];
+        // T69: la temperatura no tiene umbrales de calidad del aire; se envía sin ellos para no darle nivel de ozono.
+        if ($temperature) {$r['umbral_medio']=null;$r['umbral_alto']=null;}
+        $r['magnitud']=$magnitude;}
+    unset($r);return ['measurements'=>$rows,'truncated'=>$truncated,'mode'=>$mode,'hours'=>$hours,'magnitude'=>$magnitude];
 }
 const AERIQ_MAPA_MAX=10000;
 const AERIQ_PROVINCIAS=['A Coruña','Álava','Albacete','Alicante','Almería','Asturias','Ávila','Badajoz','Barcelona','Bizkaia','Burgos','Cáceres','Cádiz','Cantabria','Castellón','Ceuta','Ciudad Real','Córdoba','Cuenca','Gipuzkoa','Girona','Granada','Guadalajara','Huelva','Huesca','Illes Balears','Jaén','La Rioja','Las Palmas','León','Lleida','Lugo','Madrid','Málaga','Melilla','Murcia','Navarra','Ourense','Palencia','Pontevedra','Salamanca','Santa Cruz de Tenerife','Segovia','Sevilla','Soria','Tarragona','Teruel','Toledo','Valencia','Valladolid','Zamora','Zaragoza'];

@@ -466,6 +466,12 @@ body[data-page="mapa"]{overflow-x:hidden}
 .map-assistant:hover svg{transform:none}
 .map-legend strong{display:block;font-size:13.5px;font-weight:600}
 .map-legend .scale-strip{height:8px;margin-top:10px}
+/* T60: umbrales marcados sobre la rampa de la leyenda. */
+.scale-ticks{position:relative;height:15px;font-size:11px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.scale-ticks span{position:absolute;top:2px;transform:translateX(-50%)}
+.scale-ticks span::before{content:'';position:absolute;left:50%;top:-5px;width:1px;height:5px;background:currentColor}
+.map-legend p.legend-thresholds{margin-top:6px}
+.map-legend p.legend-thresholds:empty{display:none}
 .map-legend .scale-labels{font-size:12.5px;margin-top:8px}
 .map-legend .scale-labels span:nth-child(2){text-align:center}
 .map-legend .scale-labels span:nth-child(3){text-align:right}
@@ -575,7 +581,7 @@ body[data-page="mapa"]{overflow-x:hidden}
   .map-legend{left:12px;right:12px;top:auto;bottom:var(--map-bottom);width:auto;max-width:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:8px 12px;border-radius:12px;font-size:13px}
   .map-legend strong{font-size:13px}
   .map-legend strong::after{content:':'}
-  .map-legend .scale-strip,.map-legend p{display:none}
+  .map-legend .scale-strip,.map-legend .scale-ticks,.map-legend p{display:none}
   .map-legend .scale-labels{display:contents}
   .map-legend .scale-labels span{display:inline-flex;align-items:center;gap:5px;color:var(--ink-2)}
   .map-legend .scale-labels span::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--low)}
@@ -1157,11 +1163,6 @@ form .field-check{margin-top:20px}
 .op-status::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--line-strong)}
 .op-status.on{color:var(--brand-ink)}
 .op-status.on::before{background:var(--low);box-shadow:0 0 0 4px rgba(33,156,114,.18)}
-.op-battery{display:grid;gap:6px}
-.op-battery-bar{height:10px;border-radius:999px;background:var(--alt);overflow:hidden}
-.op-battery-bar span{display:block;height:100%;width:0;border-radius:inherit;background:var(--line-strong)}
-.op-battery-bar span.high{background:var(--low)}.op-battery-bar span.mid{background:var(--mid)}.op-battery-bar span.low{background:var(--high)}
-.op-battery small{color:var(--ink-3);font-size:13px}
 .op-facts{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:16px 0 0;font-size:14px}
 .op-facts dt{color:var(--ink-3)}.op-facts dd{margin:0;text-align:right;color:var(--ink)}
 .op-scale{display:grid;grid-template-columns:1fr 1fr 1fr;height:10px;border-radius:999px;overflow:hidden;margin:14px 0}
@@ -1179,10 +1180,53 @@ form .field-check{margin-top:20px}
 .level-tag::before{content:'';width:8px;height:8px;border-radius:50%}
 .level-tag.bajo::before{background:var(--low)}.level-tag.moderado::before{background:var(--mid)}.level-tag.alto::before{background:var(--high)}
 @media (max-width:980px){.op-grid{grid-template-columns:1fr}}
+/* T72: resumen de actividad del portador. */
+.activity-panel{margin-top:16px}
+.activity-panel .segmented,.segmented.compare-three{grid-template-columns:repeat(3,1fr)}
+.activity-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:4px 0 10px}
+@media (max-width:620px){.activity-stats{grid-template-columns:1fr}}
+/* T75: estaciones oficiales. Rombo oscuro, distinto de los puntos y zonas de AERIQ. */
+.station-mark span{display:block;margin:4px;width:14px;height:14px;transform:rotate(45deg);background:#28343a;border:2px solid #fff;border-radius:3px;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.station-popup strong{display:block;font-size:15px}
+.station-popup p{margin:4px 0;font-size:12.5px;color:var(--ink-3)}
+.station-popup dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:8px 0}
+.station-popup dt{font-weight:600}
+.station-popup dd{margin:0;font-variant-numeric:tabular-nums}
+/* T73: comparar zonas. Zona A en ámbar y zona B en verde, como en la app. */
+.compare-controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.7fr) minmax(0,1.3fr) minmax(0,1.3fr);gap:14px;align-items:end;margin:8px 0 12px}
+.compare-controls label{display:grid;gap:6px;font-size:14px;font-weight:550}
+.compare-controls select{min-height:40px;width:100%}
+.compare-label{display:block;margin-bottom:6px;font-size:14px;font-weight:550}
+#compare-status:empty{display:none}
+#compare-status.is-error{color:var(--danger)}
+.compare-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.compare-card{border:1px solid var(--line);border-radius:16px;padding:16px 18px;background:var(--surface)}
+.compare-card header{display:flex;gap:10px;align-items:flex-start}
+.compare-card h3{margin:0;font-size:16px;line-height:1.35;overflow-wrap:anywhere}
+.compare-swatch{flex:none;width:12px;height:12px;border-radius:50%;margin-top:4px}
+.compare-a .compare-swatch{background:var(--mid)}.compare-b .compare-swatch{background:var(--low)}
+.compare-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 8px}
+.compare-stats dt{font-size:13px;color:var(--ink-3)}
+.compare-stats dd{margin:2px 0 0;font-size:20px;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
+.compare-stats dd small{font-size:12px;font-weight:500;color:var(--ink-3)}
+.compare-meta{margin:0;font-size:13px;color:var(--ink-3)}
+.compare-card .level-tag{margin:8px 0 0;font-size:13px;color:var(--ink-3)}
+.level-tag.neutral::before{background:#9aa5a1}
+.compare-diff{margin:14px 0 0;font-weight:550}
+.compare-empty{margin:8px 0;color:var(--ink-3)}
+.compare-chart{margin:16px 0 0}
+.compare-chart svg{width:100%;height:auto;display:block}
+.compare-chart figcaption{font-size:13px;color:var(--ink-3);margin-top:6px}
+.compare-grid-line{stroke:var(--line);stroke-width:1}
+.compare-axis{font-size:11px;fill:var(--ink-3)}
+.compare-line{fill:none;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.compare-line.compare-a{stroke:var(--mid)}.compare-line.compare-b{stroke:var(--low)}
+.compare-dot.compare-a{fill:var(--mid)}.compare-dot.compare-b{fill:var(--low)}
+@media (max-width:980px){.compare-controls{grid-template-columns:1fr 1fr}}
+@media (max-width:620px){.compare-controls,.compare-grid{grid-template-columns:1fr}}
 .op-card .op-device{color:var(--ink)}
 .op-grid+.panel{margin-top:16px}
 #operator-campaign .campaign-progress{margin-bottom:0}
-.op-battery-bar{background:var(--surface);border:1px solid var(--line)}
 
 /* Requisitos de la contraseña nueva (T33): se marcan en verde según se cumplen. */
 .password-rules{list-style:none;margin:6px 0 16px;padding:10px 12px;border-radius:12px;background:var(--alt);font-size:.86rem;line-height:1.5;color:var(--ink-3)}
@@ -1226,7 +1270,7 @@ form .field-check{margin-top:20px}
 @media (max-width:700px){.report-franjas{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* Tabla de dispositivos (T43-T45): paneles que filtran, filtros combinables y cabeceras que ordenan. */
-.device-panels{grid-template-columns:repeat(4,minmax(0,1fr))}
+.device-panels{grid-template-columns:repeat(5,minmax(0,1fr))}
 .stat-button{text-align:left;font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:2px solid transparent;transition:border-color .2s,background-color .2s}
 .stat-button:hover{border-color:var(--line-strong)}
 .stat-button.selected{border-color:var(--brand);background:var(--brand-tint)}
@@ -1242,6 +1286,12 @@ form .field-check{margin-top:20px}
 .sort-arrow{font-size:.75em;color:var(--brand);min-width:1em}
 th[aria-sort="ascending"] .sort-button,th[aria-sort="descending"] .sort-button{color:var(--brand)}
 @media (max-width:900px){.device-panels{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* T57: tiempo relativo de la última medición y leyenda con el margen de cada estado. */
+.device-ago{display:block;color:var(--ink-3);font-size:12.5px}
+.device-legend{display:grid;grid-template-columns:max-content 1fr;gap:6px 12px;align-items:center;margin:14px 0 0;font-size:13.5px;color:var(--ink-2)}
+.device-legend dt{margin:0}.device-legend dd{margin:0}
+/* T59: Editar y Mensaje en la misma celda. */
+.device-actions{display:inline-flex;flex-wrap:wrap;gap:4px 14px}
 
 /* HU35: lecturas descartadas en el informe (constancia, fuera de los cálculos). */
 .report-discarded{border-top:1px dashed var(--line-strong)}

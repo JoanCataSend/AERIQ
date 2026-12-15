@@ -13,7 +13,6 @@ final class AeriqQueryCatalog {
     public const PUEDE_MEDIR = "EXISTS (SELECT 1 FROM rol_permisos rp JOIN permisos p ON p.id=rp.permiso_id WHERE rp.rol_id=u.rol_id AND p.codigo='mediciones.registrar')";
     public const UMBRALES_O3 = 'COALESCE(cu.umbral_medio,mo.umbral_medio_defecto) AS umbral_medio,COALESCE(cu.umbral_alto,mo.umbral_alto_defecto) AS umbral_alto';
     public const JOIN_UMBRALES_O3 = 'LEFT JOIN campana_umbrales cu ON cu.campana_id=c.id AND cu.magnitud_id=14 JOIN magnitudes mo ON mo.id=14';
-    public const BATERIA = '(SELECT b.porcentaje FROM lecturas_bateria b WHERE b.dispositivo_id=d.id ORDER BY b.capturada_en DESC,b.id DESC LIMIT 1) AS bateria_pct,(SELECT MAX(b.capturada_en) FROM lecturas_bateria b WHERE b.dispositivo_id=d.id) AS bateria_en';
     public const UMBRALES_LECTURA = 'COALESCE(cu.umbral_medio,t.umbral_medio_defecto) AS umbral_medio,COALESCE(cu.umbral_alto,t.umbral_alto_defecto) AS umbral_alto';
     public const CAMPANA_ORB = '(SELECT h.campana_id FROM asignaciones h WHERE h.dispositivo_id=d.id ORDER BY h.iniciada_en DESC,h.id DESC LIMIT 1)';
     public const ESTADO_CAMPANA = "CASE WHEN UTC_DATE()<c.inicio THEN 'programada' WHEN UTC_DATE()>c.fin THEN 'finalizada' ELSE 'activa' END AS estado";
@@ -28,6 +27,8 @@ final class AeriqQueryCatalog {
     public const REPORT_DATE_FILTER = 'l.capturada_en %s ?';
     public const MAP_VALID_FILTER = 'l.valida=1';
     public const MAP_OZONE_FILTER = 'l.magnitud_id=14';
+    // T69: el mapa elige magnitud (14 ozono, 12 temperatura del sensor).
+    public const MAP_MAGNITUDE_FILTER = 'l.magnitud_id=?';
     public const MAP_LATITUDE_FILTER = 'l.latitud IS NOT NULL';
     public const MAP_LONGITUDE_FILTER = 'l.longitud IS NOT NULL';
     public const MAP_SOURCE_FILTER = 'l.simulado=?';
@@ -82,7 +83,7 @@ final class AeriqQueryCatalog {
     public const Q_AERIQ_MY_CAMPAIGN_3 = ' FROM campanas c JOIN zonas z ON z.id=c.zona_id ';
     public const Q_AERIQ_MY_CAMPAIGN_4 = ' WHERE c.id=? AND c.organizacion_id=?';
     public const Q_AERIQ_MY_CAMPAIGN_5 = "SELECT u.nombre,u.apellidos,u.email FROM usuarios u JOIN roles r ON r.id=u.rol_id WHERE u.campana_id=? AND r.codigo='admin_campana' AND u.activo=1 ORDER BY u.nombre";
-    public const Q_AERIQ_MY_CAMPAIGN_6 = 'SELECT d.id,d.nombre,d.simulado,a.iniciada_en,';
+    public const Q_AERIQ_MY_CAMPAIGN_6 = 'SELECT d.id,d.nombre,d.simulado,a.iniciada_en';
     public const Q_AERIQ_MY_CAMPAIGN_7 = ' FROM asignaciones a JOIN dispositivos d ON d.id=a.dispositivo_id WHERE a.trabajador_id=? AND a.finalizada_en IS NULL LIMIT 1';
     public const Q_AERIQ_MY_CAMPAIGN_8 = 'SELECT m.capturada_en,t.nombre AS magnitud,m.valor,t.unidad FROM mediciones m JOIN asignaciones a ON a.id=m.asignacion_id JOIN magnitudes t ON t.id=m.magnitud_id WHERE a.trabajador_id=? AND a.campana_id=? AND m.valida=1 ORDER BY m.capturada_en DESC LIMIT 20';
     public const Q_AERIQ_CAMPAIGN_SETTINGS_1 = 'UPDATE campanas SET publicar=?,radio_m=? WHERE id=? AND organizacion_id=?';
@@ -108,7 +109,7 @@ final class AeriqQueryCatalog {
     public const Q_AERIQ_DEVICE_DELETE_5 = 'DELETE FROM dispositivos WHERE id=? AND organizacion_id=?';
     public const Q_AERIQ_DEVICE_DELETE_6 = 'UPDATE dispositivos SET activo=0 WHERE id=?';
     public const Q_AERIQ_ASSIGNMENTS_1 = 'SELECT d.id,d.nombre,d.direccion_ble,a.id AS asignacion_id,a.campana_id,c.nombre AS campana,z.nombre AS zona,c.publicar,';
-    public const Q_AERIQ_ASSIGNMENTS_2 = ',mo.valor_minimo AS o3_minimo,mo.valor_maximo AS o3_maximo,(SELECT valor_minimo FROM magnitudes WHERE id=12) AS temperatura_minima,(SELECT valor_maximo FROM magnitudes WHERE id=12) AS temperatura_maxima,d.simulado,';
+    public const Q_AERIQ_ASSIGNMENTS_2 = ',mo.valor_minimo AS o3_minimo,mo.valor_maximo AS o3_maximo,(SELECT valor_minimo FROM magnitudes WHERE id=12) AS temperatura_minima,(SELECT valor_maximo FROM magnitudes WHERE id=12) AS temperatura_maxima,d.simulado';
     public const Q_AERIQ_ASSIGNMENTS_3 = ' FROM asignaciones a JOIN dispositivos d ON d.id=a.dispositivo_id JOIN campanas c ON c.id=a.campana_id JOIN zonas z ON z.id=c.zona_id ';
     public const Q_AERIQ_ASSIGNMENTS_4 = ' WHERE a.organizacion_id=? AND a.trabajador_id=? AND a.finalizada_en IS NULL AND d.activo=1 AND c.activa=1 AND UTC_DATE() BETWEEN c.inicio AND c.fin';
     public const Q_AERIQ_INGEST_1 = 'SELECT t.* FROM magnitudes t JOIN modelo_magnitudes mm ON mm.magnitud_id=t.id JOIN dispositivos d ON d.modelo_id=mm.modelo_id WHERE t.id=? AND d.id=?';
@@ -116,9 +117,6 @@ final class AeriqQueryCatalog {
     public const Q_AERIQ_INGEST_3 = 'SELECT m.*,a.trabajador_id,a.dispositivo_id,a.campana_id FROM mediciones m JOIN asignaciones a ON a.id=m.asignacion_id WHERE m.evento=?';
     public const Q_AERIQ_INGEST_4 = 'INSERT INTO mediciones(evento,asignacion_id,magnitud_id,valor,capturada_en,latitud,longitud,precision_m,contador,rssi,simulado,valida,motivo_descarte) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)';
     public const Q_AERIQ_DISCARD_REASON_1 = "SELECT valor FROM mediciones WHERE asignacion_id=? AND magnitud_id=? AND capturada_en<? AND capturada_en>=? AND (motivo_descarte IS NULL OR motivo_descarte<>'fuera_de_rango') ORDER BY capturada_en DESC,id DESC LIMIT 5";
-    public const Q_AERIQ_BATTERY_1 = 'SELECT d.id,d.direccion_ble,d.activo,d.simulado FROM dispositivos d JOIN asignaciones a ON a.dispositivo_id=d.id AND a.finalizada_en IS NULL WHERE d.id=? AND d.organizacion_id=? AND a.trabajador_id=?';
-    public const Q_AERIQ_BATTERY_2 = 'SELECT porcentaje,capturada_en FROM lecturas_bateria WHERE dispositivo_id=? ORDER BY capturada_en DESC,id DESC LIMIT 1';
-    public const Q_AERIQ_BATTERY_3 = 'INSERT INTO lecturas_bateria(dispositivo_id,porcentaje,capturada_en,usuario_id) VALUES(?,?,?,?)';
     public const Q_AERIQ_WORKER_HISTORY_1 = 'SELECT m.id,m.precision_m,a.id AS asignacion_id,a.dispositivo_id,a.campana_id,m.valor,t.unidad,m.magnitud_id AS tipo,m.capturada_en,m.latitud,m.longitud,m.simulado,d.nombre AS dispositivo,c.nombre AS campana,z.nombre AS zona,';
     public const Q_AERIQ_WORKER_HISTORY_2 = ' FROM mediciones m JOIN asignaciones a ON a.id=m.asignacion_id JOIN dispositivos d ON d.id=a.dispositivo_id JOIN campanas c ON c.id=a.campana_id JOIN zonas z ON z.id=c.zona_id JOIN magnitudes t ON t.id=m.magnitud_id LEFT JOIN campana_umbrales cu ON cu.campana_id=c.id AND cu.magnitud_id=m.magnitud_id WHERE a.organizacion_id=? AND a.trabajador_id=? AND m.valida=1 ORDER BY m.capturada_en DESC,m.id DESC LIMIT 1000';
     public const Q_AERIQ_DASHBOARD_1 = 'SELECT umbral_medio_defecto AS umbral_medio,umbral_alto_defecto AS umbral_alto FROM magnitudes WHERE id=14';
@@ -139,7 +137,7 @@ final class AeriqQueryCatalog {
     public const Q_AERIQ_DASHBOARD_16 = '';
     public const Q_AERIQ_DASHBOARD_17 = ' ORDER BY nombre';
     public const Q_AERIQ_DASHBOARD_18 = 'SELECT codigo,nombre,descripcion FROM roles WHERE codigo=?';
-    public const Q_AERIQ_DASHBOARD_19 = 'SELECT d.*,md.nombre AS modelo,';
+    public const Q_AERIQ_DASHBOARD_19 = 'SELECT d.*,md.nombre AS modelo';
     public const Q_AERIQ_DASHBOARD_20 = ',a.trabajador_id,a.campana_id,TRIM(CONCAT(u.nombre,\' \',u.apellidos)) AS trabajador,c.nombre AS campana,(SELECT MAX(m.capturada_en) FROM mediciones m JOIN asignaciones h ON h.id=m.asignacion_id WHERE h.dispositivo_id=d.id) AS ultima_medicion,(SELECT MAX(m.recibida_en) FROM mediciones m JOIN asignaciones h ON h.id=m.asignacion_id WHERE h.dispositivo_id=d.id) AS ultima_recepcion FROM dispositivos d JOIN modelos_dispositivo md ON md.id=d.modelo_id LEFT JOIN asignaciones a ON a.dispositivo_id=d.id AND a.finalizada_en IS NULL LEFT JOIN usuarios u ON u.id=a.trabajador_id LEFT JOIN campanas c ON c.id=a.campana_id WHERE d.organizacion_id=?';
     public const Q_AERIQ_DASHBOARD_21 = ' ORDER BY d.nombre';
     public const Q_AERIQ_READINGS_1 = 'SELECT l.id,l.evento,a.dispositivo_id,a.campana_id,l.magnitud_id AS tipo,l.valor,t.unidad,l.capturada_en,l.latitud,l.longitud,l.simulado,d.nombre AS dispositivo,c.nombre AS campana,z.nombre AS zona,';

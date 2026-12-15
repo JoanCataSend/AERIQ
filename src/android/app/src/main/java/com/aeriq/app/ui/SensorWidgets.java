@@ -2,7 +2,7 @@ package com.aeriq.app.ui;
 /*
  * Fichero: SensorWidgets.java
  * Autor: Codigo Norte
- * Descripción: Piezas de la pantalla Mi sensor: estado, batería y lectura en directo.
+ * Descripción: Piezas de la pantalla Mi sensor: estado y lectura en directo.
  * Fecha: 2026-09-25
  * Copyright (c) 2026 Codigo Norte
  */

@@ -192,7 +192,7 @@
   function distance(a,b){const rad=Math.PI/180;const dlat=(a[0]-b[0])*rad,dlon=(a[1]-b[1])*rad;const h=Math.sin(dlat/2)**2+Math.cos(a[0]*rad)*Math.cos(b[0]*rad)*Math.sin(dlon/2)**2;return 6371000*2*Math.asin(Math.min(1,Math.sqrt(h)));}
   // Interpolación IDW local acotada (T25/HU28). Mismos parámetros y pasos que PublicReadings.java; ver doc/interpolacion.md.
   const INTERPOLACION=Object.freeze({
-    radioMin:20,radioMax:50, // rango admitido del radio (m); fuera de él no se estima
+    radioMin:20,radioMax:100, // rango admitido del radio (m); fuera de él no se estima (T61: hasta 100 m)
     radio:30,                // radio por defecto; cada campaña guarda el suyo en campanas.radio_m
     minPosiciones:3,         // posiciones de soporte distintas exigidas dentro del radio
     separacionMin:5,         // lecturas más juntas (m) cuentan como una sola posición: deriva del GPS
@@ -275,7 +275,7 @@
   }
   /**
    * Estimación en un punto a partir de posiciones de soporte (resultado de support).
-   * motivo: null (hay valor) · 'radio' (fuera de 20–50 m) · 'lejos' (ninguna posición en el radio: sin datos)
+   * motivo: null (hay valor) · 'radio' (fuera de 20–100 m) · 'lejos' (ninguna posición en el radio: sin datos)
    * · 'insuficiente' (menos de minPosiciones) · 'mezcla' (campañas, unidades u orígenes distintos).
    */
   // ----------------------------------------------------------------
@@ -310,6 +310,14 @@
   // v: R, info: Datos --> shown() --> Text
   //
   // ----------------------------------------------------------------
+  // ----------------------------------------------------------------
+  //
+  // v: R --> grados() --> Text
+  //
+  // T69: temperatura con un decimal y coma («21,5»).
+  //
+  // ----------------------------------------------------------------
+  const grados=v=>Number(v).toFixed(1).replace('.',',');
   function shown(v,info){const m=Number(info.umbral_medio),h=Number(info.umbral_alto),r=Math.round(v);
     return level(r,m,h)===level(v,m,h)?String(r):v.toFixed(1).replace('.',',');}
   // ----------------------------------------------------------------
@@ -319,6 +327,12 @@
   // ----------------------------------------------------------------
   function describe(e,radius,info={},options){
     const o={...INTERPOLACION,...options},positions=`${e.posiciones} ${e.posiciones===1?'posición':'posiciones'} en ${radius} m`;
+    // T69: la temperatura es la del sensor, no la del aire, y no tiene niveles.
+    if(info.magnitud==='temperatura'){
+      if(e.valor!==null)return {titulo:`Temperatura del sensor: ${grados(e.valor)} °C`,
+        detalle:`${positions} · la más cercana a ${Math.round(e.cercana)} m. `+(e.propia?'Junto a esa medición se muestra su valor medido':'Valor interpolado, no medido')+'. Es la temperatura del sensor, no la del aire'+(info.simulado?' · datos simulados.':'.')};
+      if(e.motivo==='insuficiente')return {titulo:'Datos insuficientes',detalle:`${positions}; hacen falta ${o.minPosiciones}. No se estima la temperatura.`};
+    }
     if(e.valor!==null)return {titulo:`Estimación: ${shown(e.valor,info)} ${info.unidad} · ${level(e.valor,Number(info.umbral_medio),Number(info.umbral_alto))}`,
       detalle:`${positions} · la más cercana a ${Math.round(e.cercana)} m. `+(e.propia?'Junto a esa medición se muestra su valor medido':'Valor interpolado, no medido')+(info.simulado?' · datos simulados.':'.')};
     if(e.motivo==='insuficiente')return {titulo:'Datos insuficientes',detalle:`${positions}; hacen falta ${o.minPosiciones}. No se asigna nivel de ozono.`};
@@ -331,6 +345,46 @@
   // ----------------------------------------------------------------
   function interpolate(point,rows,radius,options){return estimate(point,support(rows,options),radius,options).valor;}
   const ZONA=Object.freeze({sinDatos:0,insuficiente:1,bajo:2,moderado:3,alto:4});
+  /**
+   * Degradado de color (T60, sustituye al difuminado de T54). Cada zona se pinta con el color de su valor estimado
+   * sobre una rampa continua; como la estimación IDW cambia de forma continua en el espacio, el paso de una zona a
+   * otra sale degradado sin difuminar el lienzo. La mezcla solo ocurre en una banda estrecha alrededor de cada umbral
+   * (±15 % del moderado, ±10 % del alto): fuera de ella el color coincide con el nivel que se lee al pulsar.
+   * Mismos colores y tramos que PublicReadings.java.
+   */
+  const COLORES=Object.freeze({bajo:[33,156,114],moderado:[238,162,45],alto:[227,91,93]});
+  // T69: temperatura del sensor (°C). Escala fija por grados (azul frío → rojo calor), sin niveles de calidad del aire.
+  // Mismas paradas que PublicReadings.TEMPERATURE_STOPS.
+  const RAMPA_TEMPERATURA=Object.freeze([[0,[44,92,190]],[10,[62,160,200]],[20,[240,200,70]],[30,[238,140,45]],[40,[200,50,60]]]);
+  // ----------------------------------------------------------------
+  //
+  // medio: R, alto: R --> rampa() --> [ [valor: R, rgb: [N, N, N]] ]
+  //
+  // ----------------------------------------------------------------
+  function rampa(medio,alto){
+    const m=Number(medio),a=Number(alto);
+    if(!Number.isFinite(m)||!Number.isFinite(a)||a<=m)return [[0,COLORES.bajo]];
+    // Las bandas no se pisan aunque los umbrales estén muy juntos.
+    const top=Math.min(m*1.15,(m+a)/2),bottom=Math.max(a*.9,(m+a)/2);
+    return [[m*.85,COLORES.bajo],[top,COLORES.moderado],[bottom,COLORES.moderado],[a*1.1,COLORES.alto]];
+  }
+  // ----------------------------------------------------------------
+  //
+  // value: R, stops: [ [R, [N, N, N]] ] --> colorRampa() --> [N, N, N]
+  //
+  // Color de un valor sobre la rampa: interpolación lineal entre las dos paradas que lo rodean.
+  //
+  // ----------------------------------------------------------------
+  function colorRampa(value,stops){
+    const v=Number(value);if(!stops.length)return [0,0,0];
+    if(!(v>stops[0][0]))return stops[0][1].slice();
+    for(let i=1;i<stops.length;i++){
+      const [v1,c1]=stops[i];if(v>v1)continue;
+      const [v0,c0]=stops[i-1],t=v1>v0?(v-v0)/(v1-v0):1;
+      return [0,1,2].map(k=>Math.round(c0[k]+(c1[k]-c0[k])*t));
+    }
+    return stops[stops.length-1][1].slice();
+  }
   // ----------------------------------------------------------------
   //
   // values: [ Datos ], min: R, max: R --> span() --> Datos
@@ -349,7 +403,9 @@
    * umbral_medio, umbral_alto}], con samples ya reducidas por support(). Solo se evalúan los puntos cercanos
    * a alguna posición. Si varios grupos alcanzan un punto, sus estimaciones se combinan (T47) y un valor estimado
    * gana a «datos insuficientes».
-   * Devuelve {filas, columnas, estados (Uint8Array con ZONA, fila a fila), evaluadas, recortado}.
+   * Devuelve {filas, columnas, estados (Uint8Array con ZONA, fila a fila), valores (Float32Array con el valor
+   * estimado, NaN sin valor), grupos (Int32Array con el grupo cuyos umbrales mandan, -1 sin valor), evaluadas, recortado}.
+   * valores y grupos sirven para pintar el degradado (T60); estados, para el nivel.
    */
   // ----------------------------------------------------------------
   //
@@ -393,14 +449,15 @@
         }
       }
     }
+    const values=new Float32Array(R*C).fill(NaN),which=new Int32Array(R*C).fill(-1);
     for(let k=0;k<states.length;k++){
-      let value=null,g=null;
-      if(exactG[k]>=0){value=exactV[k];g=groups[exactG[k]];}
-      else if(sumW[k]>0){value=sumV[k]/sumW[k];g=groups[owner[k]];}
-      if(value!==null)states[k]=ZONA[level(value,Number(g.umbral_medio),Number(g.umbral_alto))];
+      let value=null,gi=-1;
+      if(exactG[k]>=0){value=exactV[k];gi=exactG[k];}
+      else if(sumW[k]>0){value=sumV[k]/sumW[k];gi=owner[k];}
+      if(value!==null){const g=groups[gi];states[k]=ZONA[level(value,Number(g.umbral_medio),Number(g.umbral_alto))];values[k]=value;which[k]=gi;}
       else if(insufficient[k])states[k]=ZONA.insuficiente;
     }
-    return {filas:R,columnas:C,estados:states,evaluadas:evaluated,recortado:clipped};
+    return {filas:R,columnas:C,estados:states,valores:values,grupos:which,evaluadas:evaluated,recortado:clipped};
   }
   // Batería del AERIQ (mismos tramos que sus LED): alta > 60 %, media 20–60 %, baja < 20 %.
   // Sin dato no se inventa nada: «Sin datos» hasta que el AERIQ con medidor la envíe.
@@ -431,16 +488,6 @@
     const p=n=>String(n).padStart(2,'0');let out=`${d.getDate()} ${MESES[d.getMonth()]} ${d.getFullYear()}`;
     if(hour&&!/^\d{4}-\d{2}-\d{2}$/.test(text))out+=`, ${p(d.getHours())}:${p(d.getMinutes())}`+(seconds?':'+p(d.getSeconds()):'');
     return out;
-  }
-  // ----------------------------------------------------------------
-  //
-  // percent: Datos, at: Datos --> battery() --> Text
-  //
-  // ----------------------------------------------------------------
-  function battery(percent,at){
-    if(percent===null||percent===undefined||percent===''||!Number.isFinite(Number(percent)))return 'Sin datos';
-    const p=Number(percent),tier=p>60?'alta':p>=20?'media':'baja';
-    return `${p} % · ${tier}`+(at?` · ${when(at)}`:'');
   }
   /**
    * Ruta de un AERIQ: sus posiciones en orden de captura, partida en tramos cuando pasan más de
@@ -492,6 +539,14 @@
   //
   // ----------------------------------------------------------------
   const distanceText=m=>m<1000?`${Math.round(m)} m`:`${(m/1000).toLocaleString('es-ES',{maximumFractionDigits:1})} km`;
+  // ----------------------------------------------------------------
+  //
+  // s: N --> durationText() --> Text
+  //
+  // T72: tiempo midiendo en horas y minutos («3 h 20 min», «45 min»). Mismo formato que la app.
+  //
+  // ----------------------------------------------------------------
+  const durationText=s=>{const m=Math.round(Math.max(0,Number(s)||0)/60),h=Math.floor(m/60),r=m%60;return h?(r?`${h} h ${r} min`:`${h} h`):`${r} min`;};
 
   // ================================================================
   // BLOQUE · Cobertura
@@ -522,6 +577,6 @@
     return places.map(p=>({lat:p.lat,lng:p.lng,count:p.count,south:p.south,west:p.west,north:p.north,east:p.east,
       name:[...p.names].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'es'))[0]?.[0]||'Zona con mediciones'})).sort((a,b)=>b.count-a.count);
   }
-  const api={level,csv,statistics,routeDistance,distanceText,autoGroup,peaks,verdict,FRANJAS,sharedThresholds,distance,INTERPOLACION,groupKey,support,ownRadii,estimate,describe,interpolate,ZONA,raster,route,battery,when,coverage};
+  const api={level,csv,statistics,routeDistance,distanceText,durationText,autoGroup,peaks,verdict,FRANJAS,sharedThresholds,distance,INTERPOLACION,groupKey,support,ownRadii,estimate,describe,interpolate,ZONA,COLORES,RAMPA_TEMPERATURA,rampa,colorRampa,grados,raster,route,when,coverage};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.AeriqDomain=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

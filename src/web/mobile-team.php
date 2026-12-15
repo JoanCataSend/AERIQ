@@ -15,6 +15,10 @@ require_once __DIR__.'/server/AeriqHttp.php';
  * (solo operadores de su campaña, un sensor por operador, la asignación anterior se cierra). Ver doc/api.md.
  */
 try {
+    // T73: comparación de zonas con los datos de su campaña (mismo cálculo que portal.php?action=compare).
+    if (($_SERVER['REQUEST_METHOD']??'GET')==='GET' && ($_GET['action']??'')==='compare') {
+        require_once __DIR__.'/server/Comparacion.php';auth_responder(200,aeriq_compare(aeriq_ready(aeriq_mobile_user(),'informes.ver'),$_GET));
+    }
     $a=aeriq_ready(aeriq_mobile_user(),'equipo.gestionar');$method=$_SERVER['REQUEST_METHOD']??'GET';
     if ($method==='GET') {
         $d=aeriq_dashboard($a);

@@ -21,7 +21,7 @@ assert.equal(domain.interpolate([39,-.16],points,30),null);
 assert.equal(domain.interpolate([38.99666,-.16599],[points[0],points[0],points[0]],30),null);
 assert.equal(domain.interpolate([38.99666,-.16599],[...points.slice(0,2),{...points[2],simulado:true}],30),null);
 assert.equal(domain.interpolate([38.99666,-.16599],[...points.slice(0,2),{...points[2],unidad:'µg/m³'}],30),null);
-assert.equal(domain.interpolate([38.99666,-.16599],points,51),null);
+assert.equal(domain.interpolate([38.99666,-.16599],points,101),null);
 const v=domain.interpolate([38.99666,-.16599],points,30);assert(v>=50&&v<=90);
 
 // ---- T25: validación con casos densos, dispersos y simulados ----
@@ -33,7 +33,7 @@ const v=domain.interpolate([38.99666,-.16599],points,30);assert(v>=50&&v<=90);
 // ----------------------------------------------------------------
 const near=(a,b)=>assert(Math.abs(a-b)<1e-6,`${a} ≠ ${b}`);
 const P=domain.INTERPOLACION;
-assert.deepEqual([P.radioMin,P.radioMax,P.radio,P.minPosiciones,P.separacionMin,P.potencia,P.distanciaMin,P.celda,P.zonaPropia,P.zonaPropiaMax],[20,50,30,3,5,3,1,10,.5,15]);
+assert.deepEqual([P.radioMin,P.radioMax,P.radio,P.minPosiciones,P.separacionMin,P.potencia,P.distanciaMin,P.celda,P.zonaPropia,P.zonaPropiaMax],[20,100,30,3,5,3,1,10,.5,15]);
 assert(Object.isFrozen(P));
 // ----------------------------------------------------------------
 //
@@ -100,9 +100,23 @@ const mixed=[...simulated.slice(0,14),{...simulated[14],simulado:false}];
 assert.equal(domain.estimate([38.99682,-0.16552],domain.support(mixed),30).motivo,'mezcla');
 assert.equal(domain.estimate([38.99682,-0.16552],domain.support([...dense.slice(0,14),{...dense[14],unidad:'µg/m³'}]),30).motivo,'mezcla');
 assert.equal(domain.estimate([38.99682,-0.16552],domain.support([...dense.slice(0,14),{...dense[14],campaignId:2}]),30).motivo,'mezcla');
-// Límites del radio: 20 y 50 valen; 19, 51 y valores no numéricos no estiman nada.
-for(const r of [19,51,NaN,undefined,0])assert.equal(domain.estimate([38.9967,-0.1658],support,r).motivo,'radio');
-for(const r of [20,50])assert.equal(domain.estimate([38.9967,-0.1658],support,r).motivo,null);
+// Límites del radio (T61): 20 y 100 valen; 19, 101 y valores no numéricos no estiman nada.
+for(const r of [19,101,NaN,undefined,0])assert.equal(domain.estimate([38.9967,-0.1658],support,r).motivo,'radio');
+for(const r of [20,50,100])assert.equal(domain.estimate([38.9967,-0.1658],support,r).motivo,null);
+// T60: rampa de color. Fuera de las bandas de los umbrales el color es el del nivel; dentro, una mezcla.
+{const s=domain.rampa(60,100),C=domain.COLORES;
+assert.deepEqual(domain.colorRampa(10,s),C.bajo);assert.deepEqual(domain.colorRampa(50,s),C.bajo);
+assert.deepEqual(domain.colorRampa(75,s),C.moderado);assert.deepEqual(domain.colorRampa(150,s),C.alto);
+const mid=domain.colorRampa(60,s);assert(mid[0]>C.bajo[0]&&mid[0]<C.moderado[0],'en el umbral moderado el color es mezcla');assert.deepEqual(mid,[0x88,0x9f,0x50],'mismo color que PublicReadings.rampColor');
+const hi=domain.colorRampa(100,s);assert(hi[1]<C.moderado[1]&&hi[1]>C.alto[1],'en el umbral alto el color es mezcla');
+// Umbrales muy juntos: las bandas no se cruzan y la rampa sigue creciendo.
+const close=domain.rampa(60,62);for(let i=1;i<close.length;i++)assert(close[i][0]>=close[i-1][0]);
+assert.deepEqual(domain.rampa(60,null),[[0,C.bajo]]);}
+// T69: temperatura del sensor con su escala fija en °C, mismo color que PublicReadings.temperatureColor.
+assert.deepEqual(domain.colorRampa(15,domain.RAMPA_TEMPERATURA),[0x97,0xb4,0x87]);
+{const e=domain.estimate([38.9967,-0.1658],support,30),d=domain.describe(e,30,{magnitud:'temperatura',unidad:'°C',simulado:true});
+assert(d.titulo.startsWith('Temperatura del sensor: ')&&d.titulo.endsWith(' °C'),d.titulo);assert(d.detalle.includes('no la del aire')&&!d.titulo.includes('bajo'));
+assert.equal(domain.grados(21.5),'21,5');}
 // Lecturas repetidas en una posición: cuenta la más reciente, sea cual sea el orden de entrada.
 const rep=[{...base,latitud:A[0],longitud:A[1],valor:10,capturada_en:stamp(0)},{...base,latitud:A[0],longitud:A[1],valor:99,capturada_en:stamp(30)},{...base,latitud:A[0]+0.0001,longitud:A[1],valor:70,capturada_en:stamp(5)},{...base,latitud:A[0],longitud:A[1]+0.00013,valor:90,capturada_en:stamp(6)}];
 const query=[A[0]+0.00003,A[1]+0.00003];
@@ -140,8 +154,8 @@ assert.deepEqual([20,30,40,50].map(r=>{const t=tally(domain.raster([group(dense,
 assert.deepEqual([20,30,40,50].map(r=>{const t=tally(domain.raster([group(tri,r)],lats,lngs));return t[2]+t[3]+t[4];}),[0,3,11,27]);
 // La rejilla puede ir de arriba abajo (latitud decreciente, como la pantalla): mismo resultado.
 assert.deepEqual(tally(domain.raster([group(dense,30)],[...lats].reverse(),lngs)),[302,23,21,21,11]);
-// Un radio fuera de 20–50 m no pinta nada; sin grupos tampoco.
-assert.deepEqual(tally(domain.raster([group(dense,51)],lats,lngs)),[ROWS*COLS,0,0,0,0]);
+// Un radio fuera de 20–100 m no pinta nada; sin grupos tampoco.
+assert.deepEqual(tally(domain.raster([group(dense,101)],lats,lngs)),[ROWS*COLS,0,0,0,0]);
 assert.equal(domain.raster([],lats,lngs).evaluadas,0);
 // Dos grupos que se tocan: donde uno estima y el otro no basta, gana el valor estimado.
 const other=dense.slice(0,1).map(r=>({...r,campaignId:2}));
@@ -168,8 +182,7 @@ const csv=domain.csv([{...rows[0],dispositivo:'=HYPERLINK("bad")',zona:'Zona; "n
 assert(csv.includes('"\'=HYPERLINK(""bad"")"'));assert(csv.includes('"Zona; ""norte"""'));
 assert(domain.csv([{longitud:'-0.166'}]).includes('"-0.166"'));
 assert.equal(domain.level(100,60,100),'alto');assert.equal(domain.level(60,60,100),'moderado');
-assert.equal(domain.battery(null),'Sin datos');assert.equal(domain.battery(61),'61 % · alta');assert.equal(domain.battery(60),'60 % · media');
-assert.equal(domain.battery(20),'20 % · media');assert.equal(domain.battery(19,'2026-11-11 10:05:00.000'),'19 % · baja · 11 nov 2026, 10:05');assert.equal(domain.battery(0),'0 % · baja');
+assert.equal(domain.battery,undefined); // T56: la batería ya no se muestra
 // ---- T46: el color junto a cada punto coincide con su medición.
 {
   // ----------------------------------------------------------------
@@ -227,7 +240,7 @@ assert.equal(domain.battery(20),'20 % · media');assert.equal(domain.battery(19,
   assert(ab.estados.some(x=>x===Z.moderado),'la zona común muestra un valor intermedio');
   assert(ab.estados.some(x=>x===Z.bajo)&&ab.estados.some(x=>x===Z.alto));
 }
-console.log('AERIQ: interpolación acotada (casos densos, dispersos, simulados, límites de radio y deriva GPS), estadísticas, series, CSV y batería correctos.');
+console.log('AERIQ: interpolación acotada (casos densos, dispersos, simulados, límites de radio y deriva GPS), estadísticas, series, CSV correctos.');
 assert.deepEqual(domain.sharedThresholds([{umbral_medio:'60',umbral_alto:'100'},{umbral_medio:60,umbral_alto:100}]),{medium:60,high:100});
 assert.equal(domain.sharedThresholds([{umbral_medio:60,umbral_alto:100},{umbral_medio:70,umbral_alto:100}]),null);
 assert.equal(domain.sharedThresholds([{umbral_medio:null,umbral_alto:null}]),null);assert.equal(domain.sharedThresholds([]),null);

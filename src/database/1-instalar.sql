@@ -267,7 +267,7 @@ CREATE TABLE campanas (
  UNIQUE KEY campana_organizacion (id,organizacion_id),
  FOREIGN KEY (organizacion_id) REFERENCES organizaciones(id),
  FOREIGN KEY (zona_id,organizacion_id) REFERENCES zonas(id,organizacion_id),
- CHECK (fin >= inicio), CHECK (radio_m BETWEEN 20 AND 50)
+ CHECK (fin >= inicio), CONSTRAINT campana_radio CHECK (radio_m BETWEEN 20 AND 100)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 -- Cada cuenta pertenece a una campaña de SU organización (NULL = admin principal, que ve todas).
 ALTER TABLE usuarios ADD CONSTRAINT usuario_campana FOREIGN KEY (campana_id,organizacion_id) REFERENCES campanas(id,organizacion_id);

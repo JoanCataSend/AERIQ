@@ -32,11 +32,12 @@ public final class CaptureRuntime {
     private final Handler main = new Handler(Looper.getMainLooper());
     private List<OrbAssignment> assignments = Collections.emptyList();
     private Runnable autoSelection;
+    // T71: aviso de ozono alto. Su estado (armado o no) es por asignación: al cambiar de sensor empieza de cero.
+    private final OzoneAlertNotifier alerts;
+    private OzoneAlert ozoneAlert;
+    private long ozoneAlertAssignment = -1;
     public boolean enabled;
     public String status = "Envío desactivado";
-    private long batteryAt;
-    private int battery = -1;
-    private String batteryAddress = "";
     // ----------------------------------------------------------------
     //
     // # effects: lee o escribe las preferencias guardadas
@@ -52,15 +53,8 @@ public final class CaptureRuntime {
         field = new AeriqFieldClient(context, auth::sessionToken,
             () -> auth.user != null ? auth.user.id : auth.savedUserId());
         location = new ForegroundCaptureLocation(context);
+        alerts = new OzoneAlertNotifier(context);
         ble = new AeriqBleController(context, this::receive);
-        ble.onBattery = (address, percent) -> {
-            OrbAssignment assignment = selected();
-            if (assignment == null || !assignment.address.equalsIgnoreCase(address)) return;
-            long now = System.currentTimeMillis();
-            if (percent == battery && address.equals(batteryAddress) && now - batteryAt < 600_000) return;
-            battery = percent; batteryAddress = address; batteryAt = now;
-            field.battery(assignment, address, percent, now);
-        };
         ble.onAutoSelect = () -> {
             if (autoSelection != null) autoSelection.run();
             else if (enabled && selected() != null && !selected().simulated) setEnabled(true);
@@ -171,7 +165,22 @@ public final class CaptureRuntime {
     private void receive(LiveMeasurement reading) {
         OrbAssignment assignment = selected();
         if (!enabled || assignment == null || !assignment.address.equalsIgnoreCase(reading.address)) return;
+        checkOzone(reading, assignment);
         field.upload(reading, assignment, location.at(reading.receivedAtMillis), text -> status = text);
+    }
+    /**
+     * T71: cada lectura válida de ozono del sensor real pasa por OzoneAlert con los umbrales de su campaña.
+     * Las lecturas fuera de rango (HU35) y los sensores simulados no avisan. Si no hay permiso de notificaciones
+     * o el aviso está desactivado, no se muestra nada y la medición sigue igual.
+     */
+    private void checkOzone(LiveMeasurement reading, OrbAssignment assignment) {
+        if (reading.reading.typeId != IBeaconParser.O3_ID || !assignment.inRange(IBeaconParser.O3_ID, reading.reading.value)) return;
+        if (ozoneAlert == null || ozoneAlertAssignment != assignment.assignmentId) {
+            ozoneAlert = new OzoneAlert(assignment.medium, assignment.high, assignment.simulated);
+            ozoneAlertAssignment = assignment.assignmentId;
+        }
+        OzoneAlert.Alert alert = ozoneAlert.onReading(reading.reading.value);
+        if (alert != null) alerts.show(alert, assignment.name);
     }
     // ----------------------------------------------------------------
     //

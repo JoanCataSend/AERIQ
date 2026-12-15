@@ -39,7 +39,7 @@
   <div class="container">
     <div class="page-head"><h1 id="portal-title">Tu organización</h1><p id="portal-feedback" class="status" role="status" aria-live="polite">Comprobando acceso…</p></div>
     <div class="workspace-layout">
-      <aside class="workspace-nav" aria-label="Secciones de la organización"><a href="#campaign" data-workspace-view="campaign" data-perm="equipo.gestionar mediciones.registrar">Mi campaña</a><a href="#overview" data-workspace-view="overview" data-perm="campanas.gestionar">Resumen</a><a href="#campaigns" data-workspace-view="campaigns" data-perm="campanas.gestionar">Campañas</a><a href="#workers" data-workspace-view="workers" id="workers-link" data-perm="campanas.gestionar equipo.gestionar">Equipo</a><a href="#devices" data-workspace-view="devices" data-perm="equipo.gestionar">Sensores</a><a href="#orbs" data-workspace-view="orbs" data-perm="campanas.gestionar">Sensores por campaña</a><a href="#reports" data-workspace-view="reports" data-perm="informes.ver">Informes y CSV</a><a href="#requests" data-workspace-view="requests" data-perm="solicitudes.gestionar">Solicitudes <span class="nav-badge" id="requests-badge" hidden></span></a><a href="#notices" data-workspace-view="notices" data-perm="campanas.gestionar equipo.gestionar mediciones.registrar">Mensajes <span class="nav-badge" id="notices-badge" hidden></span></a></aside>
+      <aside class="workspace-nav" aria-label="Secciones de la organización"><a href="#campaign" data-workspace-view="campaign" data-perm="equipo.gestionar mediciones.registrar">Mi campaña</a><a href="#overview" data-workspace-view="overview" data-perm="campanas.gestionar">Resumen</a><a href="#campaigns" data-workspace-view="campaigns" data-perm="campanas.gestionar">Campañas</a><a href="#workers" data-workspace-view="workers" id="workers-link" data-perm="campanas.gestionar equipo.gestionar">Equipo</a><a href="#devices" data-workspace-view="devices" data-perm="equipo.gestionar">Sensores</a><a href="#orbs" data-workspace-view="orbs" data-perm="campanas.gestionar">Sensores por campaña</a><a href="#reports" data-workspace-view="reports" data-perm="informes.ver">Informes y CSV</a><a href="#compare" data-workspace-view="compare" data-perm="informes.ver">Comparar zonas</a><a href="#requests" data-workspace-view="requests" data-perm="solicitudes.gestionar">Solicitudes <span class="nav-badge" id="requests-badge" hidden></span></a><a href="#notices" data-workspace-view="notices" data-perm="campanas.gestionar equipo.gestionar mediciones.registrar">Mensajes <span class="nav-badge" id="notices-badge" hidden></span></a></aside>
       <div>
         <div id="organization-panel" hidden>
           <section data-view="campaign" data-perm="equipo.gestionar">
@@ -58,7 +58,7 @@
             <div class="panel portal-section">
               <h2>Ajustes de la campaña</h2>
               <p>Los umbrales colorean el mapa y los informes; la distancia decide hasta dónde se interpola cada lectura.</p>
-              <form id="campaign-settings-form" class="form-grid"><label>Umbral moderado (ppb)<input name="medium" type="number" min="0" step="any" required></label><label>Umbral alto (ppb)<input name="high" type="number" min="0" step="any" required></label><label>Distancia de interpolación (m)<input name="radius" type="number" min="20" max="50" required><small class="field-hint">Entre 20 y 50 m.</small></label><label class="switch-row full"><input name="public" type="checkbox" role="switch"><span class="switch" aria-hidden="true"></span><span><strong>Mapa público</strong><small>Mostrar las mediciones de esta campaña en el mapa que ve cualquiera.</small></span></label><div class="button-row full"><button type="submit" class="btn btn-primary">Guardar ajustes</button></div></form>
+              <form id="campaign-settings-form" class="form-grid"><label>Umbral moderado (ppb)<input name="medium" type="number" min="0" step="any" required></label><label>Umbral alto (ppb)<input name="high" type="number" min="0" step="any" required></label><label>Distancia de interpolación (m)<input name="radius" type="number" min="20" max="100" required><small class="field-hint">Entre 20 y 50 m.</small></label><label class="switch-row full"><input name="public" type="checkbox" role="switch"><span class="switch" aria-hidden="true"></span><span><strong>Mapa público</strong><small>Mostrar las mediciones de esta campaña en el mapa que ve cualquiera.</small></span></label><div class="button-row full"><button type="submit" class="btn btn-primary">Guardar ajustes</button></div></form>
               <p class="note">Las fechas, el nombre y la zona los cambia el administrador principal.</p>
             </div>
           </section>
@@ -74,7 +74,6 @@
                 <h3>Tu sensor</h3>
                 <p class="op-device" id="op-sensor">—</p>
                 <p class="op-status" id="op-status"></p>
-                <div class="op-battery"><div class="op-battery-bar"><span id="op-battery-fill"></span></div><small id="op-battery">—</small></div>
                 <dl class="op-facts"><dt>Asignado desde</dt><dd id="op-since">—</dd><dt>Última lectura</dt><dd id="op-last">—</dd></dl>
               </article>
               <article class="panel portal-section op-card">
@@ -89,6 +88,10 @@
                 <p class="text-muted">Para cambiar de sensor, de campaña o cualquier dato, habla con tu admin.</p>
               </article>
             </div>
+            <!-- T72: resumen de actividad del portador. Solo datos: sin puntos, medallas ni felicitaciones. -->
+            <div class="panel portal-section activity-panel" id="op-activity"><div class="fleet-head"><div><h2>Tu actividad</h2><p>Mediciones de ozono válidas y reales que ya han llegado al servidor.</p></div><div class="segmented" role="radiogroup" aria-label="Periodo del resumen" id="op-activity-period"><button type="button" role="radio" aria-checked="true" class="selected" data-period="semana">7 días</button><button type="button" role="radio" aria-checked="false" data-period="mes">30 días</button><button type="button" role="radio" aria-checked="false" data-period="total">Total</button></div></div>
+              <div class="stats activity-stats"><article class="stat"><strong id="op-activity-hours">—</strong><small>Tiempo midiendo</small></article><article class="stat"><strong id="op-activity-km">—</strong><small>Distancia recorrida</small></article><article class="stat"><strong id="op-activity-count">—</strong><small>Mediciones</small></article></div>
+              <p class="note" id="op-activity-note">El tiempo suma las lecturas seguidas (sin huecos de más de 10 minutos). La distancia descarta posiciones poco precisas y saltos del GPS.</p></div>
             <div class="panel portal-section"><div class="fleet-head"><div><h2>Tus últimas mediciones</h2><p>Las 20 más recientes de tu sensor en esta campaña.</p></div><a class="btn btn-outline" href="mapa.html">Ver en el mapa</a></div><div id="op-readings" class="table-scroll"></div></div>
           </section>
           <section data-view="overview" data-perm="campanas.gestionar">
@@ -135,6 +138,18 @@
             <div id="report-results"></div>
             <div class="report-print"><button id="print-report" class="btn btn-primary" type="button" disabled data-perm="informes.ver">Descargar informe en PDF</button><p class="note">Se abre el diálogo de impresión del navegador: elige «Guardar como PDF».</p></div>
           </section>
+          <!-- T73: comparación de dos zonas sin generar un informe (compare.js). -->
+          <section data-view="compare" id="compare-panel" class="panel portal-section" data-perm="informes.ver" hidden>
+            <div class="fleet-head"><div><h2>Comparar zonas</h2><p>Media, mínimo y máximo del ozono de dos zonas en el mismo periodo: tu campaña y las zonas publicadas en la red.</p></div></div>
+            <div class="compare-controls">
+              <div><span class="compare-label" id="compare-period-label">Periodo</span><div class="segmented compare-three" role="radiogroup" aria-labelledby="compare-period-label" id="compare-period"></div></div>
+              <div><span class="compare-label" id="compare-origin-label">Datos</span><div class="segmented" role="radiogroup" aria-labelledby="compare-origin-label" id="compare-origin"></div></div>
+              <label>Primera zona<select id="compare-a"></select></label>
+              <label>Segunda zona<select id="compare-b"></select></label>
+            </div>
+            <p id="compare-status" role="status"></p>
+            <div id="compare-results"></div>
+          </section>
         </div>
         <section data-view="notices" id="notices-panel" class="panel portal-section" data-perm="campanas.gestionar equipo.gestionar mediciones.registrar" hidden>
           <div class="fleet-head"><div><h2>Mensajes</h2><p>Correo interno con tu equipo: cada conversación tiene asunto, estado e historial.</p></div><button class="btn btn-primary" type="button" id="notice-new">Nuevo mensaje</button></div>
@@ -163,6 +178,7 @@
 <script src="fleet.js" defer></script>
 <script src="portal.js" defer></script>
 <script src="notices.js" defer></script>
+<script src="compare.js" defer></script>
 <script src="workspace-nav.js" defer></script>
 <script src="precarga-3d.js" defer></script>
 </body>

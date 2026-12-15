@@ -66,16 +66,17 @@ const Aeriq = (() => {
   // ----------------------------------------------------------------
   //
   // # effects: accede a la red
-  // scope: Datos, source: Text, hours: N --> consultar_mapa() --> Datos
+  // scope: Datos, source: Text, hours: N, magnitude: Text --> consultar_mapa() --> Datos
   //
   // Elige la ruta pública o autenticada y solicita el mapa para el ámbito, la procedencia y el periodo
   // indicados.
   //
   // ----------------------------------------------------------------
-  function consultar_mapa(scope, source='real', hours=24) {
+  function consultar_mapa(scope, source='real', hours=24, magnitude='ozono') {
     const endpoint=scope==='publico'?'public.php':'portal.php';
     const mode=source==='simulada'?'simulated':source;
-    return request(endpoint,'map',undefined,{mode,hours});
+    // T69: «ozono» (por defecto, el mapa de siempre) o «temperatura» del sensor.
+    return request(endpoint,'map',undefined,magnitude==='ozono'?{mode,hours}:{mode,hours,magnitude});
   }
   // ----------------------------------------------------------------
   //
@@ -86,6 +87,29 @@ const Aeriq = (() => {
   //
   // ----------------------------------------------------------------
   function enviar_solicitud(payload) { return request('public.php','request',payload); }
+  // ----------------------------------------------------------------
+  //
+  // # effects: accede a la red
+  // scope: Text, period: N --> comparar_zonas() --> Datos | Error{ msg: Text }
+  //
+  // T73: media, mínimo, máximo y serie de cada zona. «publico»: campañas publicadas; «campana»: la propia
+  // (informes.ver). period en horas: 24, 168 o 720.
+  //
+  // ----------------------------------------------------------------
+  function comparar_zonas(scope, period=168) {
+    return request(scope==='publico'?'public.php':'portal.php','compare',undefined,{period});
+  }
+  // ----------------------------------------------------------------
+  //
+  // # effects: accede a la red
+  // lat: R, lon: R --> estaciones_oficiales() --> Datos | Error{ msg: Text }
+  //
+  // T75: estaciones oficiales cercanas al centro del mapa (OpenAQ, por medio del servidor).
+  //
+  // ----------------------------------------------------------------
+  function estaciones_oficiales(lat, lon) {
+    return request('public.php','stations',undefined,{lat:lat.toFixed(3),lon:lon.toFixed(3)});
+  }
   // ----------------------------------------------------------------
   //
   // # effects: accede a la red
@@ -126,6 +150,8 @@ const Aeriq = (() => {
     consultar_panel,
     consultar_mapa,
     enviar_solicitud,
+    comparar_zonas,
+    estaciones_oficiales,
     consultar_servicios,
     consultar_conversacion,
     escribir_en_solicitud,

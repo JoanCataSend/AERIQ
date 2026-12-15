@@ -24,6 +24,7 @@ public final class AeriqAuthManager implements AutoCloseable {
         public static final String PERMISSION_COLLECT = "mediciones.registrar";
         public static final String PERMISSION_TEAM = "equipo.gestionar";
         public static final String PERMISSION_CAMPAIGNS = "campanas.gestionar";
+        public static final String PERMISSION_REPORTS = "informes.ver";
         public final long id;
         public final String name, last, email, phone, role, roleName, organization, campaign;
         public final Set<String> permissions;

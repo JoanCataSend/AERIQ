@@ -49,6 +49,14 @@ const W=800,H=600,DLAT=1/111320,DLNG=DLAT/Math.cos(38.99675*Math.PI/180),TOP=38.
 const toLatLng=([x,y])=>({lat:TOP-y*DLAT,lng:LEFT+x*DLNG});
 // Colores RGB del lienzo → estado y color de la leyenda.
 const STATE={'104,109,107':'insuficiente','33,156,114':'#219c72','238,162,45':'#eea22d','227,91,93':'#e35b5d'};
+// T60: entre dos colores de nivel puede haber cualquier mezcla de la rampa (verde→ámbar o ámbar→rojo).
+const RAMP=[[[33,156,114],[238,162,45]],[[238,162,45],[227,91,93]]];
+// ----------------------------------------------------------------
+//
+// rgb: [N, N, N] --> onRamp() --> B
+//
+// ----------------------------------------------------------------
+const onRamp=rgb=>RAMP.some(([a,b])=>{let k=0;for(let i=1;i<3;i++)if(Math.abs(b[i]-a[i])>Math.abs(b[k]-a[k]))k=i;const t=(rgb[k]-a[k])/(b[k]-a[k]);return t>=0&&t<=1&&[0,1,2].every(i=>Math.abs(a[i]+(b[i]-a[i])*t-rgb[i])<=2);});
 
 // ----------------------------------------------------------------
 //
@@ -56,8 +64,8 @@ const STATE={'104,109,107':'insuficiente','33,156,114':'#219c72','238,162,45':'#
 // measurements: [ Fila ], opciones: Opciones --> page() --> Datos
 //
 // ----------------------------------------------------------------
-async function page(measurements,{organization=false,mine=measurements}={}){
-  const errors=[],handlers={},paint={image:null},routes=[],ends=[];const vc=new VirtualConsole();vc.on('jsdomError',e=>{if(!e.message.includes('navigation'))errors.push(e.message);});
+async function page(measurements,{organization=false,mine=measurements,temps=[],stations=null}={}){
+  const errors=[],handlers={},paint={image:null},routes=[],ends=[],asked=[],groups=[],stationCalls=[];const vc=new VirtualConsole();vc.on('jsdomError',e=>{if(!e.message.includes('navigation'))errors.push(e.message);});
   const dom=new JSDOM(fs.readFileSync(path.join(root,'mapa.html'),'utf8'),{url:'http://localhost/mapa.html',runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:vc});
   const w=dom.window;
   w.matchMedia=()=>({matches:false});w.requestAnimationFrame=f=>w.setTimeout(f,0);w.URL.createObjectURL=()=> 'blob:test';w.URL.revokeObjectURL=()=>{};
@@ -75,19 +83,22 @@ async function page(measurements,{organization=false,mine=measurements}={}){
   // layer() --> Datos
   //
   // ----------------------------------------------------------------
-  const layer=()=>({addTo(){return this;},on(){return this;},setView(){return this;},addLayer(){},fitBounds(){},panTo(){},removeLayer(){},zoomIn(){},zoomOut(){},remove(){},bindTooltip(text){this.tooltip=text;return this;}});
+  const layer=()=>({addTo(){return this;},on(){return this;},setView(){return this;},addLayer(){},fitBounds(){},panTo(){},removeLayer(){},zoomIn(){},zoomOut(){},remove(){},bindTooltip(text){this.tooltip=text;return this;},bindPopup(content){this.popup=content;return this;}});
   w.L={tileLayer:layer,latLngBounds:layer,DomUtil:{setPosition(){}},
     circleMarker:(position,options)=>{assert.equal(options.bubblingMouseEvents,false);const m=layer();m.position=position;m.addTo=function(g){if(g&&g.route)ends.push(this);return this;};return m;},
     polyline:(points,options)=>({addTo(){routes.push({points,options});return this;}}),
     marker:(position,options)=>{const m=layer();m.position=position;m.options=options;m.addTo=function(g){(g.items||(g.items=[])).push(this);return this;};return m;},
     divIcon:options=>options,
     map:()=>{const m=layer();m.on=(event,handler)=>{handlers[event]=handler;return m;};
-      m.getSize=()=>({x:W,y:H});m.getBounds=()=>({contains:([lat,lng])=>lat<=TOP&&lat>=TOP-H*DLAT&&lng>=LEFT&&lng<=LEFT+W*DLNG});m.containerPointToLatLng=toLatLng;m.containerPointToLayerPoint=()=>({x:0,y:0});
+      m.getCenter=()=>({lat:TOP-H*DLAT/2,lng:LEFT+W*DLNG/2});m.getSize=()=>({x:W,y:H});m.getBounds=()=>({contains:([lat,lng])=>lat<=TOP&&lat>=TOP-H*DLAT&&lng>=LEFT&&lng<=LEFT+W*DLNG});m.containerPointToLatLng=toLatLng;m.containerPointToLayerPoint=()=>({x:0,y:0});
       m.createPane=()=>{const d=w.document.createElement('div');w.document.body.append(d);return d;};return m;},
-    layerGroup:(()=>{let n=0;return ()=>{const g=layer();g.route=n++===1;g.clearLayers=()=>{if(g.route){routes.length=0;ends.length=0;}};return g;};})()};
+    layerGroup:(()=>{let n=0;return ()=>{const g=layer();g.route=n++===1;g.clearLayers=()=>{g.items=[];if(g.route){routes.length=0;ends.length=0;}};groups.push(g);return g;};})()};
   w.fetch=async url=>{
-    const u=new URL(url,'http://localhost/');
-    const data=u.pathname==='/public.php'?{measurements,truncated:false}:u.pathname==='/portal.php'?{measurements:mine,truncated:false}
+    const u=new URL(url,'http://localhost/');if(u.searchParams.get('action')==='map')asked.push(u.searchParams.get('magnitude')||'ozono');
+    // T75: estaciones oficiales (OpenAQ por medio del servidor).
+    if(u.searchParams.get('action')==='stations'){stationCalls.push([u.searchParams.get('lat'),u.searchParams.get('lon')]);return {ok:true,status:200,headers:{get:()=> 'application/json'},json:async()=>stations};}
+    // T69: con magnitude=temperatura el servidor devuelve la temperatura del sensor, sin umbrales.
+    const data=u.searchParams.get('magnitude')==='temperatura'?{measurements:temps,truncated:false,magnitude:'temperatura'}:u.pathname==='/public.php'?{measurements,truncated:false}:u.pathname==='/portal.php'?{measurements:mine,truncated:false}
       :u.pathname==='/auth.php'?{ok:true,csrf:'test',user:organization?{organizationId:1}:null}:[];
     return {ok:true,status:200,headers:{get:()=> 'application/json'},json:async()=>data};
   };
@@ -110,11 +121,11 @@ async function page(measurements,{organization=false,mine=measurements}={}){
   // ----------------------------------------------------------------
   const cells=()=>{
     const out={colour:[],grey:[]},img=paint.image;if(!img)return out;
-    // Rejilla de 4 px con 16 px de margen fuera de la vista (el difuminado no se corta en el borde, T54).
-    const step=4,margin=16;assert.equal(img.width,Math.ceil((W+2*margin)/step));
+    // Rejilla de 4 px con 4 px de margen fuera de la vista (T60: ya no hay difuminado que recortar).
+    const step=4,margin=4;assert.equal(img.width,Math.ceil((W+2*margin)/step));
     for(let k=0;k<img.width*img.height;k++){
       const d=img.data;if(!d[k*4+3])continue;
-      const state=STATE[`${d[k*4]},${d[k*4+1]},${d[k*4+2]}`];assert(state,'color desconocido en el lienzo');
+      const rgb=[d[k*4],d[k*4+1],d[k*4+2]],state=STATE[rgb.join(',')]||(onRamp(rgb)?'mezcla':null);assert(state,'color fuera de la rampa en el lienzo');
       const c=toLatLng([(k%img.width+.5)*step-margin,(Math.floor(k/img.width)+.5)*step-margin]),cell={centre:[c.lat,c.lng],colour:state};
       (state==='insuficiente'?out.grey:out.colour).push(cell);
     }
@@ -140,7 +151,7 @@ async function page(measurements,{organization=false,mine=measurements}={}){
   //
   // ----------------------------------------------------------------
   const change=(sel,checked)=>{const el=q(sel);if(checked!==undefined)el.checked=checked;el.dispatchEvent(new w.Event('change'));};
-  return {w,q,cells,click,setRadius,change,routes,ends,errors,canvas:()=>q('canvas.map-zones'),close:()=>w.close()};
+  return {w,q,cells,click,setRadius,change,routes,ends,errors,asked,groups,stationCalls,handlers,image:()=>paint.image,canvas:()=>q('canvas.map-zones'),close:()=>w.close()};
 }
 
 (async()=>{
@@ -174,7 +185,14 @@ async function page(measurements,{organization=false,mine=measurements}={}){
   // Nada pintado, ni de color ni gris, queda a más del radio de una medición.
   for(const cell of [...c.colour,...c.grey])assert(domain.estimate(cell.centre,support,30).cercana<=30);
   // Los colores salen de los umbrales de la campaña.
-  assert.deepEqual([...new Set(c.colour.map(cell=>cell.colour))].sort(),['#219c72','#e35b5d','#eea22d']);
+  assert.deepEqual([...new Set(c.colour.map(cell=>cell.colour))].filter(x=>x!=='mezcla').sort(),['#219c72','#e35b5d','#eea22d']);
+  // T60: entre zonas de distinto nivel el color pasa en degradado, sin difuminar el lienzo.
+  assert(c.colour.some(cell=>cell.colour==='mezcla'),'hay transición de color entre niveles');
+  assert.equal(p.canvas().style.filter,'','el lienzo no lleva difuminado');
+  // La leyenda dibuja la misma rampa y marca los umbrales de la campaña.
+  assert.deepEqual([...p.q('#legend-ticks').children].map(s=>s.textContent),['60','100']);
+  assert(p.q('.map-legend .scale-strip').style.background.includes('linear-gradient'));
+  assert.equal(p.q('#legend-thresholds').textContent,'Moderado desde 60 ppb · alto desde 100 ppb.');
   const at30=c.colour.length;
   assert.equal(p.q('#radius-value').textContent,'30 m');assert(p.q('#radius-reset').hidden);
 
@@ -185,8 +203,8 @@ async function page(measurements,{organization=false,mine=measurements}={}){
   text=p.click(38.9990,-0.1640);assert(text.includes('Sin datos'));assert(text.includes('Sin datos no significa aire limpio.'));
   text=p.click(isolated.latitud,isolated.longitud);assert(text.includes('Datos insuficientes'));
 
-  // El radio es configurable entre 20 y 50 m: la cobertura crece o se reduce, y se puede volver al de la campaña.
-  assert.equal(p.q('#radius-range').min,'20');assert.equal(p.q('#radius-range').max,'50');
+  // El radio es configurable entre 20 y 100 m (T61): la cobertura crece o se reduce, y se puede volver al de la campaña.
+  assert.equal(p.q('#radius-range').min,'20');assert.equal(p.q('#radius-range').max,'100');
   p.setRadius(50);c=p.cells();
   assert(c.colour.length>at30);assert.equal(p.q('#radius-value').textContent,'50 m');assert(!p.q('#radius-reset').hidden);
   assert(p.q('#radius-note').textContent.includes('no se guarda'));
@@ -257,7 +275,7 @@ async function page(measurements,{organization=false,mine=measurements}={}){
   p=await page([...dense,valencia]);
   assert.equal(p.q('#marker-toggle').checked,false,'los puntos de medición no salen por defecto');
   assert.equal(p.q('#heat-toggle').checked,true);
-  assert(/^blur\(\d+(\.\d+)?px\)$/.test(p.canvas().style.filter),'el lienzo de zonas lleva difuminado');
+  assert.equal(p.canvas().style.filter,'','T60: sin difuminado');
   // T53: con mediciones en la vista no hay aviso; el filtro marca y lista los lugares con datos.
   assert(p.q('#coverage-hint').hidden);assert(p.q('#coverage-list').hidden);assert(p.q('#legend-coverage').hidden);
   p.change('#coverage-toggle',true);
@@ -278,6 +296,42 @@ async function page(measurements,{organization=false,mine=measurements}={}){
   p.q('#coverage-hint-action').click();await wait();
   assert.equal(p.q('#public-period').value,'0');assert.equal(p.q('[data-hours="0"]').getAttribute('aria-checked'),'true');
   assert.deepEqual(p.errors,[]);p.close();
-  console.log('AERIQ mapa OK: zonas circulares del radio, datos insuficientes, sin datos, radio 20–50 m, consulta de punto y ruta del sensor.');
-  console.log('AERIQ mapa OK: sin puntos por defecto, zonas difuminadas y «Zonas con mediciones» con aviso de vista vacía.');
+  // T69: selector «Ozono / Temperatura». La temperatura tiene su escala en grados, sin niveles ni umbrales.
+  {const temps=dense.map((r,i)=>({...r,id:900+i,unidad:'°C',valor:12+i,umbral_medio:null,umbral_alto:null}));
+  p=await page(dense,{temps});
+  assert.equal(p.q('#legend-title').textContent,'Nivel de ozono');assert.deepEqual(p.asked,['ozono']);
+  const ozonePixels=[...p.image().data].length;assert(ozonePixels>0);
+  p.q('#magnitude-switch [data-magnitude="temperatura"]').click();await wait();
+  assert.deepEqual(p.asked,['ozono','temperatura']);assert.equal(p.q('#magnitude-switch [data-magnitude="temperatura"]').getAttribute('aria-checked'),'true');
+  assert.equal(p.q('#legend-title').textContent,'Temperatura del sensor');assert(p.q('#legend-levels').hidden);
+  assert.deepEqual([...p.q('#legend-ticks').children].map(s=>s.textContent),['0 °C','10 °C','20 °C','30 °C','40 °C']);
+  assert.equal(p.q('#legend-thresholds').textContent,'Temperatura medida en el sensor, no la del aire. Datos simulados.');
+  // El lienzo usa la escala de grados: ningún píxel tiene los colores de nivel del ozono.
+  const img=p.image(),seen=new Set();for(let k=0;k<img.width*img.height;k++)if(img.data[k*4+3])seen.add(`${img.data[k*4]},${img.data[k*4+1]},${img.data[k*4+2]}`);
+  assert(seen.size>1,'hay zonas de temperatura pintadas');for(const c of ['33,156,114','238,162,45','227,91,93'])assert(!seen.has(c),'sin colores de nivel de ozono');
+  const text=p.click(38.9967,-0.1658);assert(text.includes('Temperatura del sensor')&&text.includes('°C')&&!text.includes('ppb'),text);
+  // Volver a ozono deja el mapa como estaba.
+  p.q('#magnitude-switch [data-magnitude="ozono"]').click();await wait();
+  assert.deepEqual(p.asked,['ozono','temperatura','ozono']);assert.equal(p.q('#legend-title').textContent,'Nivel de ozono');assert(!p.q('#legend-levels').hidden);
+  assert.deepEqual([...p.q('#legend-ticks').children].map(s=>s.textContent),['60','100']);
+  assert.deepEqual(p.errors,[]);p.close();}
+  // T75: estaciones oficiales aparte: icono propio, gases con sus unidades y la fuente; no tocan las zonas de AERIQ.
+  {const station={id:1,name:'Gandia',owner:'Generalitat Valenciana',latitude:38.968,longitude:-0.19,attribution:[{name:'European Environment Agency',url:''}],
+    readings:[{gas:'o3',label:'O₃',value:62.4,units:'µg/m³',at:'2026-12-15 11:00:00'},{gas:'pm10',label:'PM10',value:18,units:'µg/m³',at:'2026-12-15 11:00:00'}],updatedAt:'2026-12-15 11:00:00'};
+  const p=await page(dense,{stations:{available:true,source:'OpenAQ',stations:[station]}});const before=JSON.stringify(p.cells());
+  assert(!p.q('#stations-toggle').checked,'apagadas por defecto');assert.equal(p.stationCalls.length,0);
+  p.change('#stations-toggle',true);await wait();
+  assert.equal(p.stationCalls.length,1);const marks=p.groups.flatMap(g=>g.items||[]).filter(m=>m.options?.icon?.className==='station-mark');
+  assert.equal(marks.length,1);assert.deepEqual(plain(marks[0].position),[38.968,-0.19]);
+  const text=marks[0].popup.textContent;assert(text.includes('Estación oficial · Generalitat Valenciana')&&text.includes('62,4 µg/m³')&&text.includes('PM10')&&text.includes('Fuente: OpenAQ · European Environment Agency'),text);
+  assert(p.q('#stations-note').textContent.startsWith('1 estación oficial'));assert.equal(JSON.stringify(p.cells()),before,'las estaciones no cambian las zonas');
+  // Moverse poco no vuelve a consultar.
+  p.handlers.moveend();await wait();assert.equal(p.stationCalls.length,1);
+  p.change('#stations-toggle',false);assert(p.q('#stations-note').textContent.startsWith('Estaciones de las redes oficiales'));
+  assert.deepEqual(p.errors,[]);p.close();
+  // Sin clave en el servidor: el mapa sigue y se explica.
+  const off=await page(dense,{stations:{available:false,reason:'Las estaciones oficiales no están configuradas en este servidor.',stations:[]}});
+  off.change('#stations-toggle',true);await wait();assert(off.q('#stations-note').textContent.includes('no están configuradas'));assert.deepEqual(off.errors,[]);off.close();}
+  console.log('AERIQ mapa OK: zonas circulares del radio, datos insuficientes, sin datos, radio 20–100 m, degradado, ozono/temperatura, consulta de punto y ruta del sensor.');
+  console.log('AERIQ mapa OK: sin puntos por defecto, zonas en degradado sin difuminar y «Zonas con mediciones» con aviso de vista vacía.');
 })().catch(e=>{console.error(e);process.exit(1);});

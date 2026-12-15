@@ -320,13 +320,10 @@ async function myCampaign(){
   const d=await Aeriq.portal('my-campaign'),c=d.campaign,set=(id,text)=>{document.getElementById(id).textContent=text;};
   set('op-campaign-name',c.nombre);set('op-campaign-state',stateText(c));
   set('op-campaign-meta',`${c.zona} · del ${AeriqDomain.when(c.inicio,{hour:false})} al ${AeriqDomain.when(c.fin,{hour:false})}`);progress(c,'op-campaign');
-  // Tu sensor: nombre, si está enviando, batería y fechas.
+  // Tu sensor: nombre, si está enviando y fechas.
   const o=d.sensor,last=d.readings[0]?.capturada_en,recent=last&&Date.now()-Date.parse(String(last).replace(' ','T')+'Z')<9e5;
   set('op-sensor',o?o.nombre:'Sin sensor asignado');
   const status=document.getElementById('op-status');status.textContent=!o?'Tu admin de campaña te lo asignará.':recent?'Enviando lecturas':'Sin lecturas en los últimos 15 minutos';status.className='op-status'+(o&&recent?' on':'');
-  const pct=o&&o.bateria_pct!=null?Number(o.bateria_pct):null,fill=document.getElementById('op-battery-fill');
-  fill.style.width=(pct??0)+'%';fill.className=pct==null?'':pct>60?'high':pct>=20?'mid':'low';
-  set('op-battery',o?'Batería: '+AeriqDomain.battery(o.bateria_pct,o.bateria_en):'Batería: —');
   set('op-since',o?.iniciada_en?AeriqDomain.when(o.iniciada_en):'—');set('op-last',last?AeriqDomain.when(last,{seconds:true}):'Todavía ninguna');
   // Escala de niveles con los umbrales de la campaña.
   const mid=Number(c.umbral_medio),high=Number(c.umbral_alto);
@@ -345,6 +342,28 @@ async function myCampaign(){
   const lvl=r=>{if(r.unidad!=='ppb')return '—';const k=AeriqDomain.level(Number(r.valor),mid,high),s=el('span',k[0].toUpperCase()+k.slice(1));s.className='level-tag '+k;return s;};
   table(document.querySelector('#op-readings'),['Fecha','Magnitud','Valor','Nivel'],d.readings.map(r=>({cells:[AeriqDomain.when(r.capturada_en,{seconds:true}),r.magnitud,`${r.valor} ${r.unidad}`,lvl(r)]})));
   if(!d.readings.length)document.querySelector('#op-readings').replaceChildren(el('p','Todavía no hay lecturas de tu sensor en esta campaña.'));
+  activity(d.activity);
+}
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// data: Datos --> activity()
+//
+// T72: resumen de actividad (server/Actividad.php) por periodo: últimos 7 días, 30 días o total.
+//
+// ----------------------------------------------------------------
+function activity(data){
+  const box=document.getElementById('op-activity');if(!box)return;
+  if(!data?.summary){box.hidden=true;return;}
+  box.hidden=false;
+  const show=period=>{
+    const s=data.summary[period]||{segundos:0,metros:0,mediciones:0},set=(id,text)=>{document.getElementById(id).textContent=text;};
+    set('op-activity-hours',AeriqDomain.durationText(s.segundos));set('op-activity-km',AeriqDomain.distanceText(s.metros));
+    set('op-activity-count',Number(s.mediciones).toLocaleString('es-ES'));
+    for(const b of box.querySelectorAll('[data-period]')){const on=b.dataset.period===period;b.classList.toggle('selected',on);b.setAttribute('aria-checked',String(on));}
+  };
+  for(const b of box.querySelectorAll('[data-period]'))b.onclick=()=>show(b.dataset.period);
+  show(box.querySelector('[data-period].selected')?.dataset.period||'semana');
 }
 
 // ================================================================
@@ -372,10 +391,15 @@ function summary(){
   table(document.querySelector('#campaigns-summary'),['Campaña','Admin','Operadores','Sensores en uso','Estado'],dashboard.campaigns.map(c=>({cells:[c.nombre,c.admin_nombre||'Sin admin',String(c.operadores),String(c.orbs_en_uso),statePill(c)]})));
   const host=document.querySelector('#orbs-by-campaign');if(!host||typeof AeriqDeviceTable==='undefined')return;
   // Una sola tabla con la campaña como columna: se filtra por campaña, estado, actividad y operador y se ordena por columna.
-  orbsTable||=AeriqDeviceTable.mount(host,{columns:['nombre','campana','operador','actividad','ultima','bateria'],campaigns:true,empty:'Todavía no hay sensores registrados en la organización.'});
+  orbsTable||=AeriqDeviceTable.mount(host,{columns:['nombre','campana','operador','actividad','ultima'],campaigns:true,
+    // H14: acción rápida para avisar al responsable (el admin de la campaña del sensor).
+    action:d=>{const to=window.AeriqNotices?.campaignAdmin(d.campana);if(!to)return null;const b=document.createElement('button');b.type='button';b.className='text-link';b.textContent='Avisar';b.title=`Escribir a ${to.nombre}, admin de ${d.campana}`;b.setAttribute('aria-label',`Avisar a ${to.nombre} sobre ${d.nombre}`);b.onclick=()=>window.AeriqNotices.compose(to.id,`Sensor ${d.nombre}`);return b;},
+    empty:'Todavía no hay sensores registrados en la organización.'});
   orbsTable.set(dashboard.devices);
 }
 let orbsTable=null;
+// H14: si los contactos de avisos llegan después que la tabla, se vuelve a pintar para mostrar «Avisar».
+addEventListener('aeriq:contacts-ready',()=>{if(orbsTable&&dashboard.devices)orbsTable.set(dashboard.devices);});
 // Formulario de campaña: «Crear campaña» o «Editar campaña: …» con su botón de cancelar.
 // ----------------------------------------------------------------
 //

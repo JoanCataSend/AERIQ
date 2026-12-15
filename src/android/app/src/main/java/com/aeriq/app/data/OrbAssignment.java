@@ -14,8 +14,6 @@ public final class OrbAssignment {
     public final String name, address, campaign;
     public final boolean simulated;
     public final double medium, high;
-    public final int batteryPercent;
-    public final String batteryAt;
     public final double o3Min, o3Max, temperatureMin, temperatureMax;
     // ----------------------------------------------------------------
     //
@@ -36,8 +34,6 @@ public final class OrbAssignment {
         simulated = data.optInt("simulado") == 1 || data.optBoolean("simulado");
         medium = data.optDouble("umbral_medio", 60);
         high = data.optDouble("umbral_alto", 100);
-        batteryPercent = data.isNull("bateria_pct") ? -1 : data.optInt("bateria_pct", -1);
-        batteryAt = data.isNull("bateria_en") ? "" : data.optString("bateria_en", "");
         o3Min = data.optDouble("o3_minimo", 0);
         o3Max = data.optDouble("o3_maximo", 500);
         temperatureMin = data.optDouble("temperatura_minima", -20);
@@ -65,8 +61,7 @@ public final class OrbAssignment {
     public JSONObject toJson() {
         return JsonHttp.object("id", id, "nombre", name, "direccion_ble", address, "campana", campaign,
             "campana_id", campaignId, "asignacion_id", assignmentId, "simulado", simulated,
-            "umbral_medio", medium, "umbral_alto", high, "bateria_pct", batteryPercent,
-            "bateria_en", batteryAt, "o3_minimo", o3Min, "o3_maximo", o3Max,
+            "umbral_medio", medium, "umbral_alto", high, "o3_minimo", o3Min, "o3_maximo", o3Max,
             "temperatura_minima", temperatureMin, "temperatura_maxima", temperatureMax);
     }
 

@@ -128,7 +128,7 @@ public final class PublicInterpolationTest {
     // ----------------------------------------------------------------
     @Test public void parametersMatchTheWeb() {
         assertEquals(20, PublicReadings.RADIUS_MIN);
-        assertEquals(50, PublicReadings.RADIUS_MAX);
+        assertEquals(100, PublicReadings.RADIUS_MAX);
         assertEquals(30, PublicReadings.RADIUS_DEFAULT);
         assertEquals(3, PublicReadings.MIN_POSITIONS);
         assertEquals(5, PublicReadings.MIN_SEPARATION, 0);
@@ -223,12 +223,12 @@ public final class PublicInterpolationTest {
             reading(A[0] + 0.00036, A[1], 70, false), reading(A[0] + 0.00018, A[1] + 0.0004, 90, false));
         int[] expectedTriangle = {0, 3, 11, 27};
         for (int i = 0; i < radii.length; i++) assertEquals(expectedTriangle[i], sweep(triangle, radii[i]).value);
-        // 20 y 50 valen; 19, 51 y 0 no estiman nada.
+        // 20 y 100 valen; 19, 101 y 0 no estiman nada (T61).
         List<Reading> support = PublicReadings.support(rows);
-        for (int radius : new int[]{19, 51, 0}) {
+        for (int radius : new int[]{19, 101, 0}) {
             assertEquals(Reason.RADIUS, PublicReadings.estimate(38.9967, -0.1658, support, radius).reason);
         }
-        for (int radius : new int[]{20, 50}) {
+        for (int radius : new int[]{20, 50, 100}) {
             assertEquals(Reason.NONE, PublicReadings.estimate(38.9967, -0.1658, support, radius).reason);
         }
     }
@@ -448,8 +448,8 @@ public final class PublicInterpolationTest {
         List<Reading> rows = dense(false);
         // De arriba abajo, como la pantalla: mismo resultado.
         assertArrayEquals(new int[]{302, 23, 21, 21, 11}, tally(raster(rows, 30, topDown, lons, PublicReadings.MAX_EVALUATIONS)));
-        // Un radio fuera de 20–50 m no pinta nada.
-        assertArrayEquals(new int[]{ROWS * COLS, 0, 0, 0, 0}, tally(raster(rows, 51, lats, lons, PublicReadings.MAX_EVALUATIONS)));
+        // Un radio fuera de 20–100 m no pinta nada.
+        assertArrayEquals(new int[]{ROWS * COLS, 0, 0, 0, 0}, tally(raster(rows, 101, lats, lons, PublicReadings.MAX_EVALUATIONS)));
         // Dos grupos que se tocan: donde uno estima y el otro no basta, gana el valor estimado.
         List<Reading> other = Collections.singletonList(reading("other", "ppb", rows.get(0).latitude, rows.get(0).longitude, 50, stamp(0), false));
         PublicReadings.Raster both = PublicReadings.raster(Arrays.asList(PublicReadings.support(other), PublicReadings.support(rows)),
@@ -641,26 +641,44 @@ public final class PublicInterpolationTest {
     // ----------------------------------------------------------------
     //
     // +
-    //         softenFadesEdgesWithoutDarkening() <--
+    //         rampMatchesTheWeb() <--
     //
     // ----------------------------------------------------------------
-    /** T54: el difuminado suaviza el borde hacia transparente sin cambiar el color ni oscurecerlo. */
-    @Test public void softenFadesEdgesWithoutDarkening() {
-        int size = 11, green = 0x5c219c72;
-        int[] image = new int[size * size];
-        for (int y = 3; y < 8; y++) for (int x = 3; x < 8; x++) image[y * size + x] = green;
-        int[] soft = PublicReadings.soften(image, size, size, 1);
-        int centre = soft[5 * size + 5], edge = soft[5 * size + 3], outside = soft[5 * size + 1], far = soft[0];
-        assertEquals(green >>> 24, centre >>> 24);
-        assertTrue("el borde pierde opacidad", (edge >>> 24) < (green >>> 24));
-        assertTrue("fuera del borde aparece un halo", (outside >>> 24) > 0);
-        assertEquals("lejos sigue transparente", 0, far);
-        for (int c : soft) {
-            if ((c >>> 24) == 0) continue;
-            assertEquals(0x21, (c >> 16) & 255, 2);
-            assertEquals(0x9c, (c >> 8) & 255, 2);
-            assertEquals(0x72, c & 255, 2);
-        }
-        assertArrayEquals(image, PublicReadings.soften(image, size, size, 0));
+    /** T60: degradado en vez de difuminado. Mismos colores y bandas que AeriqDomain.rampa/colorRampa. */
+    @Test public void rampMatchesTheWeb() {
+        assertEquals(PublicReadings.RAMP_LOW, PublicReadings.rampColor(10, 60, 100));
+        assertEquals(PublicReadings.RAMP_LOW, PublicReadings.rampColor(50, 60, 100));
+        assertEquals(PublicReadings.RAMP_MEDIUM, PublicReadings.rampColor(75, 60, 100));
+        assertEquals(PublicReadings.RAMP_HIGH, PublicReadings.rampColor(150, 60, 100));
+        int mid = PublicReadings.rampColor(60, 60, 100), red = (mid >> 16) & 255;
+        assertTrue("en el umbral moderado el color es mezcla", red > 0x21 && red < 0xee);
+        int high = PublicReadings.rampColor(100, 60, 100), green = (high >> 8) & 255;
+        assertTrue("en el umbral alto el color es mezcla", green < 0xa2 && green > 0x5b);
+        // Mismo resultado que la web en mitad de la banda del moderado (60 ppb entre 51 y 69): #889f50.
+        assertEquals(0x889f50, PublicReadings.rampColor(60, 60, 100));
+        assertEquals(PublicReadings.RAMP_LOW, PublicReadings.rampColor(80, 60, 60));
+    }
+
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         temperatureScaleMatchesTheWeb() <--
+    //
+    // ----------------------------------------------------------------
+    /** T69: la temperatura del sensor tiene su escala fija en °C (0–40), sin niveles, igual que la web. */
+    @Test public void temperatureScaleMatchesTheWeb() {
+        assertEquals(0x2c5cbe, PublicReadings.temperatureColor(-5));
+        assertEquals(0x2c5cbe, PublicReadings.temperatureColor(0));
+        assertEquals(0xc8323c, PublicReadings.temperatureColor(40));
+        assertEquals(0xc8323c, PublicReadings.temperatureColor(55));
+        assertEquals("mismo color que colorRampa(15, RAMPA_TEMPERATURA) en la web", 0x97b487, PublicReadings.temperatureColor(15));
+        Reading t = new Reading("t", "c", "z", 38.99, -0.16, 21.5, "°C", "d", true, 30, Double.NaN, Double.NaN);
+        assertTrue(t.temperature());
+        assertEquals(0xff000000 | PublicReadings.temperatureColor(21.5), t.color(21.5));
+        PublicReadings.Estimate e = PublicReadings.estimate(38.9967, -0.1658, PublicReadings.support(dense(false)), 30);
+        String[] text = PublicReadings.describeTemperature(e, 30, true);
+        assertTrue(text[0], text[0].startsWith("Temperatura del sensor: ") && text[0].endsWith(" °C"));
+        assertTrue(text[1], text[1].contains("no la del aire") && text[1].endsWith("datos simulados."));
+        assertEquals("21,5", PublicReadings.celsius(21.5));
     }
 }

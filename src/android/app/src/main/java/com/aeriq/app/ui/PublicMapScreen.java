@@ -76,8 +76,10 @@ public final class PublicMapScreen {
         (0x78 << 24) | (Quality.MEDIUM & 0x00ffffff),
         (0x78 << 24) | (Quality.HIGH & 0x00ffffff)
     };
-    /** T54: celdas de margen fuera de la vista, para que el difuminado no se corte en el borde del mapa. */
-    private static final int ZONE_MARGIN = 4;
+    /** Celdas de margen fuera de la vista (T60: ya no hay difuminado que recortar). */
+    private static final int ZONE_MARGIN = 1;
+    /** T60: opacidad de las zonas coloreadas (la misma que tenían los colores fijos de cada nivel). */
+    private static final int ZONE_ALPHA = 0x78 << 24;
     /** T53: distancia (m) a partir de la cual dos mediciones se cuentan como lugares distintos. */
     private static final double PLACE_JOIN_METERS = 1000;
     private final ZoneOverlay zoneOverlay = new ZoneOverlay();
@@ -91,7 +93,11 @@ public final class PublicMapScreen {
     private final LinearLayout suggestions;
     private final LinearLayout warning;
     private final TextView warningText;
-    private final Switch markers, zones, dark, campaignRadius, coverage;
+    private final Switch markers, zones, dark, campaignRadius, coverage, stationsToggle;
+    // T75: estaciones oficiales (OpenAQ) en una capa aparte; se vuelven a pedir al mover el centro más de 10 km.
+    private List<com.aeriq.app.data.OfficialStations.Station> stations = Collections.emptyList();
+    private GeoPoint stationsCenter;
+    private int stationsRequest;
     private final TextView coverageHint;
     private final SeekBar radiusSeek;
     private final TextView radiusValue, radiusLabel, legend;
@@ -103,6 +109,8 @@ public final class PublicMapScreen {
     private List<List<Reading>> groups = Collections.emptyList();
     private int radiusOverride;
     private int hours = 24;
+    /** T69: false = mapa de ozono (el de siempre); true = temperatura del sensor, con su escala en °C. */
+    private boolean temperature;
     private TextView dataStatus;
     private PublicReadings.Result dataResult;
     private boolean restoredViewport;
@@ -134,6 +142,7 @@ public final class PublicMapScreen {
         this.ui = ui;
         this.worker = worker;
         hours = activity.screenState().map.getInt("hours", 24);
+        temperature = activity.screenState().map.getBoolean("temperature", false);
         restoredViewport = activity.screenState().map.containsKey("center_lat");
         autoLocated = restoredViewport;
         location = new ForegroundCaptureLocation(activity);
@@ -171,7 +180,7 @@ public final class PublicMapScreen {
             // B
             //
             // ----------------------------------------------------------------
-            @Override public boolean onScroll(ScrollEvent event) { draw(); return false; }
+            @Override public boolean onScroll(ScrollEvent event) { draw(); loadStations(false); return false; }
             // ----------------------------------------------------------------
             //
             // + event: ZoomEvent
@@ -308,6 +317,11 @@ public final class PublicMapScreen {
         coverage = ui.toggle(false);
         dark = ui.toggle(false);
         campaignRadius = ui.toggle(true);
+        stationsToggle = ui.toggle(false);
+        stationsToggle.setOnCheckedChangeListener((button, checked) -> {
+            if (checked) loadStations(true);
+            else { stationsRequest++; stations = Collections.emptyList(); stationsCenter = null; draw(); }
+        });
         dark.setOnCheckedChangeListener((button, checked) -> {
             map.getOverlayManager().getTilesOverlay().setColorFilter(checked
                 ? darkMapFilter() : lightMapFilter());
@@ -326,7 +340,7 @@ public final class PublicMapScreen {
         radiusSeek = new SeekBar(activity);
         radiusSeek.setMax((PublicReadings.RADIUS_MAX - PublicReadings.RADIUS_MIN) / RADIUS_STEP);
         radiusSeek.setProgress((PublicReadings.RADIUS_DEFAULT - PublicReadings.RADIUS_MIN) / RADIUS_STEP);
-        radiusSeek.setContentDescription("Radio de interpolación, de 20 a 50 metros");
+        radiusSeek.setContentDescription("Radio de interpolación, de 20 a 100 metros");
         radiusSeek.setMinimumHeight(ui.dp(48));
         radiusSeek.setProgressTintList(android.content.res.ColorStateList.valueOf(GREEN));
         radiusSeek.setThumbTintList(android.content.res.ColorStateList.valueOf(GREEN));
@@ -589,6 +603,7 @@ public final class PublicMapScreen {
         coverage.setChecked(saved.getBoolean("coverage", false)); dark.setChecked(saved.getBoolean("dark", false));
         radiusSeek.setProgress(saved.getInt("radiusProgress", radiusSeek.getProgress()));
         campaignRadius.setChecked(saved.getBoolean("campaignRadius", true));
+        stationsToggle.setChecked(saved.getBoolean("stations", false));
         showZone(null, null, null);
         load();
     }
@@ -608,8 +623,8 @@ public final class PublicMapScreen {
         List<String> rows = new ArrayList<>();
         if (dataResult != null) rows.add((dataResult.fromCache ? "Copia sin conexión de " : "Consulta de ") + Quality.when(dataResult.fetchedAt)
             + (dataResult.truncated ? ". Muestra parcial." : "."));
-        for (Reading r : readings) rows.add(r.zone + " · " + Quality.number(r.value) + " " + r.unit + " · "
-            + Quality.label(Quality.level(r.value, r.medium, r.high)) + "\n" + Quality.when(Quality.utc(r.date))
+        for (Reading r : readings) rows.add(r.zone + " · " + (r.temperature() ? PublicReadings.celsius(r.value) + " °C · temperatura del sensor"
+            : Quality.number(r.value) + " " + r.unit + " · " + Quality.label(Quality.level(r.value, r.medium, r.high))) + "\n" + Quality.when(Quality.utc(r.date))
             + " · Campaña " + r.campaign + (r.simulated ? " · Simulada" : " · Real"));
         AccessibleData.show(activity, "Mediciones publicadas", rows);
     }
@@ -759,6 +774,24 @@ public final class PublicMapScreen {
     // ----------------------------------------------------------------
     private CharSequence legendText(boolean clipped) {
         SpannableStringBuilder text = new SpannableStringBuilder();
+        if (temperature) {
+            // T69: escala fija de 0 a 40 °C; es la temperatura del módulo del sensor, no la del aire.
+            text.append("Temperatura del sensor:");
+            text.setSpan(new StyleSpan(Typeface.BOLD), 0, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            text.append("  0 °C ");
+            for (int i = 0; i < 20; i++) {
+                int start = text.length();
+                text.append("█");
+                text.setSpan(new ForegroundColorSpan(0xff000000 | PublicReadings.temperatureColor(40.0 * (i + .5) / 20)),
+                    start, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            text.append(" 40 °C\nMedida en el sensor, no la del aire.");
+            boolean simulated = false;
+            for (Reading r : readings) if (r.simulated) { simulated = true; break; }
+            if (simulated) text.append(" Datos simulados.");
+            if (clipped) text.append("\nZonas incompletas: hay demasiadas mediciones para pintarlas todas.");
+            return text;
+        }
         text.append("Leyenda:");
         text.setSpan(new StyleSpan(Typeface.BOLD), 0, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         // Gris: hay mediciones cerca pero no bastan para dar un nivel. Sin color: sin datos
@@ -771,6 +804,24 @@ public final class PublicMapScreen {
             text.append("●");
             text.setSpan(new ForegroundColorSpan(colors[i]), start, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             text.append(" ").append(labels[i].replace(' ', ' '));
+        }
+        // T60: debajo, la misma rampa que pinta el mapa, con los umbrales de la campaña marcados.
+        Reading first = null;
+        for (List<Reading> g : groups) if (!g.isEmpty()) { first = g.get(0); break; }
+        if (first != null && first.high > first.medium) {
+            double top = first.high * 1.5;
+            text.append("\n");
+            for (int i = 0; i < 24; i++) {
+                int start = text.length();
+                text.append("█");
+                text.setSpan(new ForegroundColorSpan(0xff000000 | PublicReadings.rampColor(top * (i + .5) / 24, first.medium, first.high)),
+                    start, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            String unit = first.unit == null || first.unit.isEmpty() ? "ppb" : first.unit;
+            boolean mixed = false;
+            for (List<Reading> g : groups) if (!g.isEmpty() && (g.get(0).medium != first.medium || g.get(0).high != first.high)) mixed = true;
+            text.append("\n").append(mixed ? "Cada campaña usa sus umbrales; la escala muestra " + number(first.medium) + " y " + number(first.high) + " " + unit + "."
+                : "Moderado desde " + number(first.medium) + " " + unit + " · alto desde " + number(first.high) + " " + unit + ".");
         }
         // El tope de rendimiento se avisa: una zona recortada no debe confundirse con una zona sin datos.
         if (clipped) text.append("\nZonas incompletas: hay demasiadas mediciones para pintarlas todas.");
@@ -788,6 +839,30 @@ public final class PublicMapScreen {
     // Z
     //
     // ----------------------------------------------------------------
+    /** Umbral para la leyenda: sin decimales si es entero («60»), con uno si no («55,5»). */
+    private static String number(double value) {
+        return value == Math.rint(value) ? String.valueOf((long) value) : String.format(java.util.Locale.forLanguageTag("es-ES"), "%.1f", value);
+    }
+
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - value: R, label: Text
+    //     -->
+    //         temperatureChip() -->
+    //
+    // T69: ficha de zona con temperatura: punto con el color de la escala en °C y sin nivel de calidad.
+    //
+    // ----------------------------------------------------------------
+    private void temperatureChip(double value, String label) {
+        zoneDot.setBackground(dot(0xff000000 | PublicReadings.temperatureColor(value)));
+        zoneValue.setText(PublicReadings.celsius(value));
+        zoneUnit.setText("°C");
+        zoneChip.setText(label + " · temperatura del sensor");
+        zoneChip.setTextColor(MUTED);
+        zoneChip.setBackground(ui.shape(0xffeff3f1, 18, 0));
+    }
+
     private int radiusOf(List<Reading> group) { return radiusOverride != 0 ? radiusOverride : group.get(0).radius; }
 
     // ----------------------------------------------------------------
@@ -812,7 +887,7 @@ public final class PublicMapScreen {
         }
         if (max == 0) min = max = PublicReadings.RADIUS_DEFAULT;
         radiusValue.setText(min == max ? min + " m" : min + "–" + max + " m");
-        radiusLabel.setText("El que ha fijado cada campaña. Mueve la barra para probar otro (20–50 m).");
+        radiusLabel.setText("El que ha fijado cada campaña. Mueve la barra para probar otro (20–100 m).");
     }
 
     // ----------------------------------------------------------------
@@ -862,7 +937,8 @@ public final class PublicMapScreen {
             best = PublicReadings.estimate(point.getLatitude(), point.getLongitude(), Collections.<Reading>emptyList(), radius);
         }
         Reading sample = bestGroup == null ? null : bestGroup.get(0);
-        String[] text = PublicReadings.describe(best, radius, sample == null ? "" : sample.unit,
+        String[] text = temperature ? PublicReadings.describeTemperature(best, radius, sample != null && sample.simulated)
+            : PublicReadings.describe(best, radius, sample == null ? "" : sample.unit,
             sample == null ? 0 : sample.medium, sample == null ? 0 : sample.high, sample != null && sample.simulated);
         queried = point;
         placeRequest++;
@@ -871,7 +947,9 @@ public final class PublicMapScreen {
         zoneSubtitle.setText(text[1]);
         zoneUpdated.setText("");
         warning.setVisibility(View.GONE);
-        if (best.value != null && sample != null) {
+        if (best.value != null && sample != null && sample.temperature()) {
+            temperatureChip(best.value, "Estimación");
+        } else if (best.value != null && sample != null) {
             int level = Quality.level(best.value, sample.medium, sample.high);
             zoneDot.setBackground(dot(Quality.color(level)));
             zoneValue.setText(Quality.number(best.value));
@@ -899,6 +977,11 @@ public final class PublicMapScreen {
     // ----------------------------------------------------------------
     private void showLayers() {
         AppSheet sheet = new AppSheet(activity, ui, "Capas del mapa", "Qué mediciones ver y cómo pintarlas");
+        // T69: el mismo mapa con la temperatura del sensor; el de ozono no cambia.
+        sheet.section("Mapa de");
+        ui.segments(sheet.content, new String[]{"Ozono", "Temperatura"}, temperature ? 1 : 0, index -> {
+            if (temperature != (index == 1)) { temperature = index == 1; load(); saveState(); }
+        });
         sheet.section("Periodo");
         int[] periodHours = {24, 168, 0};
         int selected = 0;
@@ -909,8 +992,9 @@ public final class PublicMapScreen {
         sheet.section("Mostrar en el mapa");
         LinearLayout show = sheet.group();
         sheet.toggle(show, "Zonas con mediciones", "Marca los lugares con datos del periodo. Toca uno para ir", coverage);
-        sheet.toggle(show, "Zonas estimadas", "Color difuminado alrededor de cada medición (interpolación)", zones);
+        sheet.toggle(show, "Zonas estimadas", "Color en degradado según el valor estimado (interpolación)", zones);
         sheet.toggle(show, "Puntos de medición", "Cada lectura publicada", markers);
+        sheet.toggle(show, "Estaciones oficiales", "Redes oficiales a menos de 25 km, con su último dato. Fuente: OpenAQ. No se mezclan con AERIQ", stationsToggle);
         sheet.toggle(show, "Mapa oscuro", null, dark);
         sheet.section("Radio de interpolación");
         LinearLayout radius = sheet.group();
@@ -929,7 +1013,7 @@ public final class PublicMapScreen {
         sheet.secondary("Restablecer capas y radio", () -> {
             zones.setChecked(true); markers.setChecked(false); coverage.setChecked(false); dark.setChecked(false);
             campaignRadius.setChecked(true); radiusSeek.setProgress((PublicReadings.RADIUS_DEFAULT - PublicReadings.RADIUS_MIN) / RADIUS_STEP);
-            hours = 24; load(); saveState();
+            hours = 24; temperature = false; load(); saveState();
         });
         sheet.primary("Listo", null);
         sheet.show();
@@ -963,7 +1047,7 @@ public final class PublicMapScreen {
         int generation = ++request;
         worker.execute(() -> {
             try {
-                PublicReadings.Result result = PublicReadings.fetchCached(activity.getApplicationContext(), false, hours);
+                PublicReadings.Result result = PublicReadings.fetchCached(activity.getApplicationContext(), false, hours, temperature);
                 activity.runOnUiThread(() -> {
                     if (closed || generation != request) return;
                     readings = result.rows;
@@ -1065,9 +1149,92 @@ public final class PublicMapScreen {
             });
             map.getOverlays().add(marker);
         }
+        if (stationsToggle.isChecked()) drawStations();
         if (locationMarker != null) map.getOverlays().add(locationMarker);
         updateCoverageHint();
         map.invalidate();
+    }
+
+    // ----------------------------------------------------------------
+    //
+    // # effects: accede a la red, usa otros hilos o temporizadores
+    // - force: B
+    //     -->
+    //         loadStations() -->
+    //
+    // T75: pide las estaciones oficiales del centro del mapa si la capa está activa y el centro se ha movido.
+    //
+    // ----------------------------------------------------------------
+    private void loadStations(boolean force) {
+        if (closed || !stationsToggle.isChecked()) return;
+        IGeoPoint center = map.getMapCenter();
+        GeoPoint here = new GeoPoint(center.getLatitude(), center.getLongitude());
+        if (!force && stationsCenter != null && stationsCenter.distanceToAsDouble(here) < 10_000) return;
+        stationsCenter = here;
+        int mine = ++stationsRequest;
+        worker.execute(() -> {
+            com.aeriq.app.data.OfficialStations result = null;
+            try { result = com.aeriq.app.data.OfficialStations.fetch(here.getLatitude(), here.getLongitude()); } catch (Exception ignored) {}
+            com.aeriq.app.data.OfficialStations found = result;
+            main.post(() -> {
+                if (closed || mine != stationsRequest || !stationsToggle.isChecked()) return;
+                if (found == null) {
+                    stationsCenter = null;
+                    activity.message("No se han podido consultar las estaciones oficiales. Vuelve a intentarlo más tarde.", MainActivity.TONE_WARN);
+                    return;
+                }
+                stations = found.stations;
+                if (!found.available) activity.message("Estaciones oficiales no disponibles: " + found.reason, MainActivity.TONE_WARN);
+                else if (found.stations.isEmpty()) activity.message("No hay estaciones oficiales con datos recientes a menos de 25 km.", MainActivity.TONE_INFO);
+                draw();
+            });
+        });
+    }
+
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    //         drawStations() -->
+    //
+    // Rombo oscuro, distinto de los puntos y zonas de AERIQ. Al tocarlo, sus gases con unidades y la fuente.
+    //
+    // ----------------------------------------------------------------
+    private void drawStations() {
+        for (com.aeriq.app.data.OfficialStations.Station station : stations) {
+            Marker marker = new Marker(map);
+            marker.setPosition(new GeoPoint(station.latitude, station.longitude));
+            marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER);
+            marker.setIcon(new android.graphics.drawable.BitmapDrawable(activity.getResources(), stationBadge()));
+            marker.setTitle("Estación oficial " + station.name);
+            marker.setOnMarkerClickListener((selected, view) -> {
+                List<String> rows = new ArrayList<>(station.readings);
+                if (!station.owner.isEmpty()) rows.add("Responsable: " + station.owner);
+                rows.add("Último dato: " + Quality.when(Quality.utc(station.updatedAt)) + ". Los datos recientes pueden ser provisionales.");
+                rows.add("Fuente: " + station.attribution + ". No se mezcla con las mediciones de AERIQ.");
+                AccessibleData.show(activity, "Estación oficial · " + station.name, rows);
+                return true;
+            });
+            map.getOverlays().add(marker);
+        }
+    }
+
+    private Bitmap stationBadge;
+    /** Rombo de 24 dp con borde blanco (como el icono de la web). */
+    private Bitmap stationBadge() {
+        if (stationBadge != null) return stationBadge;
+        int size = ui.dp(24);
+        Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        android.graphics.Path diamond = new android.graphics.Path();
+        float c = size / 2f, r = size / 2f - ui.dp(1);
+        diamond.moveTo(c, c - r); diamond.lineTo(c + r, c); diamond.lineTo(c, c + r); diamond.lineTo(c - r, c); diamond.close();
+        paint.setColor(Color.WHITE); canvas.drawPath(diamond, paint);
+        android.graphics.Path inner = new android.graphics.Path();
+        float k = r - ui.dp(3);
+        inner.moveTo(c, c - k); inner.lineTo(c + k, c); inner.lineTo(c, c + k); inner.lineTo(c - k, c); inner.close();
+        paint.setColor(0xff28343a); canvas.drawPath(inner, paint);
+        return stationBadge = bitmap;
     }
 
     // ----------------------------------------------------------------
@@ -1392,7 +1559,7 @@ public final class PublicMapScreen {
             // Rejilla de pantalla: un punto cada ZONE_STEP_DP. En Web Mercator la latitud solo depende de la
             // fila y la longitud de la columna, así que basta con convertir una fila y una columna.
             Projection projection = map.getProjection();
-            // La rejilla cubre la vista y ZONE_MARGIN celdas más por cada lado: el difuminado no se corta en el borde.
+            // La rejilla cubre la vista y ZONE_MARGIN celdas más por cada lado.
             int step = Math.max(2, ui.dp(ZONE_STEP_DP)), margin = ZONE_MARGIN * step;
             int columns = (width + 2 * margin + step - 1) / step, rows = (height + 2 * margin + step - 1) / step;
             double[] lats = new double[rows], lons = new double[columns];
@@ -1404,9 +1571,16 @@ public final class PublicMapScreen {
             clipped = grid.clipped;
             if (grid.evaluated > 0) {
                 int[] pixels = new int[grid.states.length];
-                for (int k = 0; k < pixels.length; k++) pixels[k] = ZONE_COLORS[grid.states[k]];
-                // T54: zonas difuminadas, sin bordes duros. El radio del difuminado sigue al de la zona en pantalla.
-                pixels = PublicReadings.soften(pixels, columns, rows, softenCells(projection, width, height, step));
+                // T60: degradado en vez de difuminado. Cada punto toma el color de su valor estimado sobre la rampa
+                // de su campaña, igual que la web; el gris de «pocos datos» se mantiene.
+                for (int k = 0; k < pixels.length; k++) {
+                    int owner = grid.owners[k];
+                    if (owner >= 0) {
+                        Reading thresholds = groups.get(owner).get(0);
+                        pixels[k] = ZONE_ALPHA | (thresholds.temperature() ? PublicReadings.temperatureColor(grid.values[k])
+                            : PublicReadings.rampColor(grid.values[k], thresholds.medium, thresholds.high));
+                    } else pixels[k] = ZONE_COLORS[grid.states[k]];
+                }
                 IGeoPoint northWest = projection.fromPixels(-margin, -margin),
                     southEast = projection.fromPixels(columns * step - margin, rows * step - margin);
                 zoneOverlay.set(Bitmap.createBitmap(pixels, columns, rows, Bitmap.Config.ARGB_8888),
@@ -1416,25 +1590,6 @@ public final class PublicMapScreen {
         legend.setText(legendText(clipped));
         updateCoverageHint();
         map.invalidate();
-    }
-
-    // ----------------------------------------------------------------
-    //
-    // - projection: Projection, width: Z, height: Z, step: Z
-    //     -->
-    //         softenCells() <--
-    //     <--
-    // Z
-    //
-    // ----------------------------------------------------------------
-    /** Radio del difuminado en celdas: un tercio del radio de la zona en pantalla, entre 1 y 3 celdas. */
-    private int softenCells(Projection projection, int width, int height, int step) {
-        IGeoPoint left = projection.fromPixels(0, height / 2), right = projection.fromPixels(Math.max(1, width), height / 2);
-        double metersPerPixel = PublicReadings.distance(left.getLatitude(), left.getLongitude(),
-            right.getLatitude(), right.getLongitude()) / Math.max(1, width);
-        int radius = radiusOverride != 0 ? radiusOverride : PublicReadings.RADIUS_DEFAULT;
-        double radiusCells = radius / Math.max(1e-6, metersPerPixel) / step;
-        return (int) Math.max(1, Math.min(3, Math.round(radiusCells * .35)));
     }
 
     /**
@@ -1543,6 +1698,15 @@ public final class PublicMapScreen {
         }
         Reading sample = rows.get(0);
         double value = count == 0 ? sample.value : sum / count;
+        if (sample.temperature()) {
+            // T69: la temperatura no da avisos de calidad del aire.
+            warningLevel = 0;
+            setPlace(placeName, where != null ? where : newest.position(), zone);
+            zoneSubtitle.setText(count + (count == 1 ? " medición" : " mediciones") + (points.size() > 1 ? " en " + points.size() + " puntos" : ""));
+            temperatureChip(value, "Media de la última hora");
+            zoneUpdated.setText("Actualizado " + Quality.when(latest));
+            return;
+        }
         int level = Quality.level(value, sample.medium, sample.high);
         warningLevel = level;
         // Si no se sabe la ciudad, se usa el nombre de la zona como último recurso.
@@ -1868,12 +2032,13 @@ public final class PublicMapScreen {
     // ----------------------------------------------------------------
     public void saveState() {
         android.os.Bundle state = activity.screenState().map;
-        state.putInt("hours", hours); state.putString("query", query.getText().toString());
+        state.putInt("hours", hours); state.putBoolean("temperature", temperature); state.putString("query", query.getText().toString());
         state.putDouble("center_lat", map.getMapCenter().getLatitude()); state.putDouble("center_lon", map.getMapCenter().getLongitude());
         state.putDouble("zoom", map.getZoomLevelDouble());
         state.putBoolean("zones", zones.isChecked()); state.putBoolean("markers", markers.isChecked());
         state.putBoolean("coverage", coverage.isChecked()); state.putBoolean("dark", dark.isChecked());
         state.putBoolean("campaignRadius", campaignRadius.isChecked()); state.putInt("radiusProgress", radiusSeek.getProgress());
+        state.putBoolean("stations", stationsToggle.isChecked());
 
     }
     // ----------------------------------------------------------------

@@ -643,7 +643,7 @@ public final class DesignScreens {
         content.addView(second, new LinearLayout.LayoutParams(rowParams));
 
         // Sin exportación: en la web el operador consulta sus lecturas pero no las descarga; exporta el admin de campaña.
-        darkPromo(content, "Compara tu zona con el resto de la red", "Media de ozono de cada zona del mapa público",
+        darkPromo(content, "Compara tu zona con el resto de la red", "Media, mínimo y máximo de ozono de dos zonas",
             () -> activity.go(Screen.COMPARE));
     }
 
@@ -695,7 +695,7 @@ public final class DesignScreens {
 
     // ================================================================
     // BLOQUE · Detalles del sensor
-    // Este bloque: hoja con el estado, la batería y los ajustes de medición en segundo plano.
+    // Este bloque: hoja con el estado y los ajustes de medición en segundo plano.
     // ================================================================
 
     // ----------------------------------------------------------------
@@ -745,7 +745,6 @@ public final class DesignScreens {
         head.addView(connected);
         state.addView(head, new LinearLayout.LayoutParams(-1, -2));
         TextView connection = infoRow(state, "Conexión", "Bluetooth LE", true);
-        TextView battery = infoRow(state, "Batería", "—", true);
         TextView signal = infoRow(state, "Señal", "—", true);
         TextView sync = infoRow(state, "Última lectura", "—", true);
         infoRow(state, "Sensor", "SPEC O₃", false);
@@ -795,9 +794,6 @@ public final class DesignScreens {
             statusDot(connected, sensor == null ? 0 : live ? GREEN : MUTED);
             connected.setBackground(ui.shape(live ? PANEL_SOFT : CHIP, 16, 0));
             connection.setText(ble.bluetoothEnabled() ? "Bluetooth LE" : "Bluetooth desactivado");
-            battery.setText(ble.batteryPercent >= 0
-                ? ble.batteryPercent + (ble.batteryEstimated ? " % (estimada por tiempo de uso)" : " %")
-                : sensor != null && sensor.batteryPercent >= 0 ? sensor.batteryPercent + " % (última)" : "—");
             Integer rssi = null;
             if (sensor != null) for (AeriqBleController.FoundDevice device : ble.devices())
                 if (device.address.equalsIgnoreCase(sensor.address)) rssi = device.rssi;
@@ -868,202 +864,153 @@ public final class DesignScreens {
     //
     // ----------------------------------------------------------------
     public void compare(LinearLayout body, ExecutorService worker) {
-        ui.note(body, "Compara dos zonas con la misma unidad. Las medias describen las observaciones disponibles, no exposición personal ni cobertura continua.");
+        // T73: media, mínimo y máximo del servidor (todas las lecturas del periodo, como en la web). El admin de
+        // campaña ve también su campaña, publicada o no; los demás, las zonas publicadas de la red.
+        ui.note(body, "Compara dos zonas con la misma unidad. Las cifras describen las lecturas disponibles, no exposición personal ni cobertura continua.");
         LinearLayout results = ui.column();
         android.os.Bundle state = activity.screenState().map;
-        int[] period = {state.getInt("compare_period", 1)};
-        PublicReadings.Result[] cache = {null};
+        int[] period = {Math.max(0, Math.min(2, state.getInt("compare_period", 1)))};
+        boolean[] simulated = {state.getBoolean("compare_simulated", false)};
+        ZoneComparison[] cache = {null};
         String[] selected = {state.getString("compare_a", ""), state.getString("compare_b", "")};
         TextView status = ui.text("Consultando mediciones…", 14, false, MUTED);
         ui.add(body, status);
-        LinearLayout selectors = ui.column(); ui.add(body, selectors);
+        LinearLayout selectors = ui.column();
+        Spinner[] spinners = new Spinner[2];
+        List<ZoneComparison.Zone> shown = new ArrayList<>();
         Runnable render = () -> {
             results.removeAllViews();
             if (cache[0] == null) return;
-            if (selected[0].isEmpty() || selected[1].isEmpty()) { ui.note(results, "Elige dos zonas para ver su comparación."); return; }
-            if (selected[0].equals(selected[1])) { ui.note(results, "Selecciona dos zonas diferentes."); return; }
-            List<PublicReadings.Reading> rows = new ArrayList<>();
-            java.util.Set<String> units = new java.util.HashSet<>();
-            for (PublicReadings.Reading row : cache[0].rows) {
-                String key = compareKey(row);
-                if (key.equals(selected[0]) || key.equals(selected[1])) { rows.add(row); units.add(row.unit); }
+            ZoneComparison.Zone a = null, b = null;
+            for (ZoneComparison.Zone zone : shown) { if (zone.id.equals(selected[0])) a = zone; if (zone.id.equals(selected[1])) b = zone; }
+            if (shown.isEmpty()) {
+                LinearLayout empty = panel(results, 18);
+                text(empty, "Sin zonas que comparar", 19, true, INK, 0);
+                text(empty, "No hay mediciones " + (simulated[0] ? "simuladas" : "reales") + " de ozono en este periodo. Prueba con un periodo más largo.", 14, false, MUTED, 8);
+                return;
             }
-            if (units.size() > 1) { ui.note(results, "Las unidades no son compatibles. Elige zonas con la misma unidad."); return; }
-            renderCompare(results, rows, period[0]);
-            ui.link(results, "Ver observaciones comparadas en una lista", () -> {
-                List<String> values = new ArrayList<>();
-                long since = System.currentTimeMillis() - (period[0] == 0 ? 1L : period[0] == 1 ? 7L : 30L) * 86_400_000L;
-                for (PublicReadings.Reading row : rows) if (Quality.utc(row.date) >= since)
-                    values.add(compareKey(row) + "\n" + Quality.when(Quality.utc(row.date)) + " · " + Quality.number(row.value) + " " + row.unit);
-                AccessibleData.show(activity, "Observaciones de las dos zonas", values);
+            if (a == null || b == null) { ui.note(results, "Elige dos zonas para ver su comparación."); return; }
+            if (a.id.equals(b.id)) { ui.note(results, "Selecciona dos zonas diferentes."); return; }
+            if (!a.unit.equals(b.unit)) { ui.note(results, "Las unidades no son compatibles. Elige zonas con la misma unidad."); return; }
+            renderCompare(results, cache[0], a, b, period[0]);
+        };
+        Runnable fillSelectors = () -> {
+            shown.clear();
+            if (cache[0] != null) shown.addAll(cache[0].of(simulated[0]));
+            boolean hasA = false, hasB = false;
+            for (ZoneComparison.Zone zone : shown) { hasA |= zone.id.equals(selected[0]); hasB |= zone.id.equals(selected[1]); }
+            // Por defecto: tu campaña (si la hay) y la zona con más datos.
+            if (!hasA) { selected[0] = ""; for (ZoneComparison.Zone zone : shown) if (zone.own) { selected[0] = zone.id; break; } if (selected[0].isEmpty() && !shown.isEmpty()) selected[0] = shown.get(0).id; }
+            if (!hasB || selected[1].equals(selected[0])) { selected[1] = ""; for (ZoneComparison.Zone zone : shown) if (!zone.id.equals(selected[0])) { selected[1] = zone.id; break; } }
+            List<String> options = new ArrayList<>(); options.add("Selecciona una zona");
+            for (ZoneComparison.Zone zone : shown) options.add(zone.label + (zone.enough ? "" : " · pocos datos"));
+            for (int i = 0; i < 2; i++) {
+                int index = 0;
+                for (int k = 0; k < shown.size(); k++) if (shown.get(k).id.equals(selected[i])) index = k + 1;
+                spinners[i].setAdapter(new ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, options));
+                spinners[i].setSelection(index, false);
+                spinners[i].setEnabled(!shown.isEmpty());
+            }
+            render.run();
+        };
+        Runnable[] load = {null};
+        tabs(body, new String[]{"24 h", "7 días", "30 días"}, period[0], index -> {
+            period[0] = index; state.putInt("compare_period", index); load[0].run();
+        });
+        tabs(body, new String[]{"Datos reales", "Simulados"}, simulated[0] ? 1 : 0, index -> {
+            simulated[0] = index == 1; state.putBoolean("compare_simulated", simulated[0]); fillSelectors.run();
+        });
+        ui.add(body, selectors);
+        for (int i = 0; i < 2; i++) {
+            final int index = i;
+            ui.label(selectors, i == 0 ? "Primera zona" : "Segunda zona", 14, true, INK);
+            Spinner spinner = new Spinner(activity);
+            spinner.setMinimumHeight(ui.dp(48));
+            spinner.setContentDescription(i == 0 ? "Primera zona a comparar" : "Segunda zona a comparar");
+            spinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+                // ----------------------------------------------------------------
+                //
+                // + parent: AdapterView
+                //     -->
+                //         onNothingSelected() --x
+                //
+                // ----------------------------------------------------------------
+                public void onNothingSelected(android.widget.AdapterView<?> parent) {}
+                // ----------------------------------------------------------------
+                //
+                // + parent: AdapterView, view: Vista, position: Z, id: N
+                //     -->
+                //         onItemSelected() <--
+                //
+                // ----------------------------------------------------------------
+                public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
+                    String chosen = position == 0 || position > shown.size() ? "" : shown.get(position - 1).id;
+                    if (chosen.equals(selected[index])) return; // la selección inicial no cuenta como cambio
+                    selected[index] = chosen;
+                    state.putString(index == 0 ? "compare_a" : "compare_b", selected[index]); render.run();
+                }
+            });
+            spinners[i] = spinner;
+            ui.add(selectors, spinner);
+        }
+        body.addView(results, new LinearLayout.LayoutParams(-1, -2));
+        ui.outline(body, "Actualizar comparación", () -> load[0].run());
+        boolean campaign = activity.canCompareCampaign();
+        int[] ticket = {0};
+        load[0] = () -> {
+            int hours = ZoneComparison.PERIODS[period[0]], mine = ++ticket[0];
+            status.setText("Consultando mediciones…");
+            worker.execute(() -> {
+                org.json.JSONObject own = null; boolean ownFailed = false;
+                if (campaign) {
+                    try { own = activity.campaignComparison(hours); } catch (Exception error) { ownFailed = true; }
+                }
+                try {
+                    ZoneComparison result = ZoneComparison.fetch(activity.getApplicationContext(), hours, own, ownFailed);
+                    activity.runOnUiThread(() -> {
+                        if (!results.isAttachedToWindow() || mine != ticket[0]) return;
+                        cache[0] = result;
+                        status.setText((result.fromCache ? "Sin conexión · copia de " : "Actualizado ") + Quality.when(result.fetchedAt)
+                            + (result.publicFailed ? " · sin la red pública" : result.ownFailed ? " · sin los datos de tu campaña" : "") + ".");
+                        fillSelectors.run();
+                    });
+                } catch (Exception error) { activity.runOnUiThread(() -> {
+                    if (results.isAttachedToWindow() && mine == ticket[0]) status.setText("No se pudo consultar la red. Usa Actualizar comparación para reintentar.");
+                }); }
             });
         };
-        tabs(body, new String[]{"24 h", "7 días", "30 días"}, period[0], index -> { period[0] = index; state.putInt("compare_period", index); render.run(); });
-        body.addView(results, new LinearLayout.LayoutParams(-1, -2));
-        ui.outline(body, "Actualizar comparación", activity::renderCurrent);
-        worker.execute(() -> {
-            try {
-                PublicReadings.Result result = PublicReadings.fetchCached(activity.getApplicationContext(), false, 0);
-                java.util.TreeSet<String> keys = new java.util.TreeSet<>();
-                for (PublicReadings.Reading row : result.rows) keys.add(compareKey(row));
-                List<String> options = new ArrayList<>(); options.add("Selecciona una zona"); options.addAll(keys);
-                activity.runOnUiThread(() -> {
-                    if (!results.isAttachedToWindow()) return;
-                    cache[0] = result;
-                    status.setText((result.fromCache ? "Sin conexión · copia de " : "Actualizado ") + Quality.when(result.fetchedAt)
-                        + (result.truncated ? " · MUESTRA PARCIAL: faltan observaciones del histórico." : ". Consulta completada."));
-                    for (int i = 0; i < 2; i++) {
-                        final int index = i;
-                        ui.label(selectors, i == 0 ? "Primera zona" : "Segunda zona", 14, true, INK);
-                        Spinner spinner = new Spinner(activity);
-                        spinner.setMinimumHeight(ui.dp(48));
-                        spinner.setContentDescription(i == 0 ? "Primera zona a comparar" : "Segunda zona a comparar");
-                        spinner.setAdapter(new ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, options));
-                        spinner.setSelection(Math.max(0, options.indexOf(selected[index])));
-                        spinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
-                            // ----------------------------------------------------------------
-                            //
-                            // + parent: AdapterView
-                            //     -->
-                            //         onNothingSelected() --x
-                            //
-                            // ----------------------------------------------------------------
-                            public void onNothingSelected(android.widget.AdapterView<?> parent) {}
-                            // ----------------------------------------------------------------
-                            //
-                            // + parent: AdapterView, view: Vista, position: Z, id: N
-                            //     -->
-                            //         onItemSelected() <--
-                            //
-                            // ----------------------------------------------------------------
-                            public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
-                                selected[index] = position == 0 ? "" : options.get(position);
-                                state.putString(index == 0 ? "compare_a" : "compare_b", selected[index]); render.run();
-                            }
-                        });
-                        ui.add(selectors, spinner);
-                    }
-                    render.run();
-                });
-            } catch (Exception error) { activity.runOnUiThread(() -> {
-                if (results.isAttachedToWindow()) status.setText("No se pudo consultar la red. Usa Actualizar comparación para reintentar.");
-            }); }
-        });
-    }
-    // ----------------------------------------------------------------
-    //
-    // - row: Reading
-    //     -->
-    //         compareKey() --x
-    //     <--
-    // Text
-    //
-    // ----------------------------------------------------------------
-    private static String compareKey(PublicReadings.Reading row) {
-        return row.zone + " · campaña " + row.campaign + " · " + row.unit + (row.simulated ? " · simulada" : " · real");
-    }
-
-    private static final class Zone {
-        final String name;
-        final List<PublicReadings.Reading> rows = new ArrayList<>();
-        final Set<String> points = new HashSet<>();
-        double sum;
-
-        // ----------------------------------------------------------------
-        //
-        // + name: Text
-        //     -->
-        //         Zone() -->
-        //
-        // ----------------------------------------------------------------
-        Zone(String name) { this.name = name; }
-
-        // ----------------------------------------------------------------
-        //
-        // +
-        //         enough() <--
-        //     <--
-        // B
-        //
-        // ----------------------------------------------------------------
-        boolean enough() { return points.size() >= 3 && rows.size() >= 3; }
-
-        // ----------------------------------------------------------------
-        //
-        // +
-        //         average() <--
-        //     <--
-        // R
-        //
-        // ----------------------------------------------------------------
-        double average() { return sum / Math.max(1, rows.size()); }
+        load[0].run();
     }
 
     // ----------------------------------------------------------------
     //
     // # effects: modifica la interfaz
-    // - results: Vista, all: [ Reading ], period: Z
+    // - results: Vista, data: ZoneComparison, a: Zone, b: Zone, period: Z
     //     -->
     //         renderCompare() -->
     //
+    // Gráfica de la evolución de las dos zonas y, lado a lado, su media, mínimo y máximo.
+    //
     // ----------------------------------------------------------------
-    private void renderCompare(LinearLayout results, List<PublicReadings.Reading> all, int period) {
-        if (all == null) return;
+    private void renderCompare(LinearLayout results, ZoneComparison data, ZoneComparison.Zone a, ZoneComparison.Zone b, int period) {
         results.removeAllViews();
-        long now = System.currentTimeMillis();
-        long span = period == 0 ? 86_400_000L : period == 1 ? 7 * 86_400_000L : 30 * 86_400_000L;
-        int buckets = period == 0 ? 24 : period == 1 ? 7 : 30;
-        long start = now - span;
-        Map<String, Zone> zones = new LinkedHashMap<>();
-        for (PublicReadings.Reading reading : all) {
-            long time = Quality.utc(reading.date);
-            if (time < start || time > now) continue;
-            String zoneKey = compareKey(reading);
-            Zone zone = zones.get(zoneKey);
-            if (zone == null) { zone = new Zone(zoneKey); zones.put(zoneKey, zone); }
-            zone.rows.add(reading);
-            zone.points.add(reading.latitude + "/" + reading.longitude);
-            zone.sum += reading.value;
-        }
-        List<Zone> ordered = new ArrayList<>(zones.values());
-        ordered.sort((a, b) -> a.enough() != b.enough() ? (a.enough() ? -1 : 1) : Integer.compare(b.rows.size(), a.rows.size()));
-        if (ordered.isEmpty()) {
-            LinearLayout empty = panel(results, 18);
-            text(empty, "Sin zonas que comparar", 19, true, INK, 0);
-            text(empty, "No hay mediciones publicadas en este periodo. Prueba con un periodo más largo.", 14, false, MUTED, 8);
-            return;
-        }
-
+        int[] colors = {Quality.MEDIUM, GREEN};
         LinearLayout chartCard = panel(results, 18);
         LinearLayout legend = ui.row();
-        int[] colors = {Quality.MEDIUM, GREEN};
         List<Double[]> series = new ArrayList<>();
         List<Integer> lineColors = new ArrayList<>();
-        int shown = 0;
-        for (Zone zone : ordered) {
-            if (!zone.enough() || shown >= 2) continue;
-            Double[] line = new Double[buckets];
-            double[] sum = new double[buckets];
-            int[] count = new int[buckets];
-            for (PublicReadings.Reading reading : zone.rows) {
-                int index = (int) Math.min(buckets - 1, (Quality.utc(reading.date) - start) * buckets / span);
-                if (index < 0) continue;
-                sum[index] += reading.value;
-                count[index]++;
-            }
-            for (int i = 0; i < buckets; i++) if (count[i] > 0) line[i] = sum[i] / count[i];
-            series.add(line);
-            lineColors.add(colors[shown]);
-            View dot = legendItem(zone.name, colors[shown]);
+        ZoneComparison.Zone[] pair = {a, b};
+        for (int i = 0; i < 2; i++) {
+            View dot = legendItem(pair[i].shortName(), colors[i]);
             ((TextView) ((LinearLayout) dot).getChildAt(1)).setTextColor(INK);
             ((TextView) ((LinearLayout) dot).getChildAt(1)).setTypeface(ui.font(true));
             legend.addView(dot);
-            shown++;
+            if (pair[i].enough) { series.add(pair[i].series); lineColors.add(colors[i]); }
         }
         chartCard.addView(legend, new LinearLayout.LayoutParams(-1, -2));
         String[] labels = new String[4];
         for (int i = 0; i < 4; i++) {
-            long time = start + span * i / 3;
+            long time = data.start + data.bucketMillis * (long) Math.round((data.buckets - 1) * i / 3.0);
             labels[i] = period == 0 ? new SimpleDateFormat("HH:mm", ES).format(new Date(time))
                 : period == 1 ? capitalize(new SimpleDateFormat("EEE", ES).format(new Date(time)).replace(".", ""))
                 : new SimpleDateFormat("d MMM", ES).format(new Date(time)).replace(".", "");
@@ -1073,33 +1020,56 @@ public final class DesignScreens {
         } else {
             SensorWidgets.CompareChart chart = new SensorWidgets.CompareChart(activity);
             chart.set(series, lineColors, labels);
+            chart.setContentDescription("Evolución de la media de ozono de " + a.shortName() + " y " + b.shortName());
             LinearLayout.LayoutParams chartParams = new LinearLayout.LayoutParams(-1, ui.dp(180));
             chartParams.topMargin = ui.dp(16);
             chartCard.addView(chart, chartParams);
         }
 
-        LinearLayout list = panel(results, 18);
-        text(list, "Zonas comparadas", 19, true, INK, 0);
-        if (ordered.isEmpty()) text(list, "No hay mediciones publicadas en este periodo.", 13, false, MUTED, 10);
-        for (int i = 0; i < ordered.size(); i++) {
-            Zone zone = ordered.get(i);
-            boolean enough = zone.enough();
-            LinearLayout row = ui.row();
-            row.setPadding(0, ui.dp(16), 0, ui.dp(16));
-            LinearLayout texts = ui.column();
-            texts.addView(ui.text(zone.name, 15, true, enough ? INK : 0xff9aa5a1));
-            texts.addView(ui.text(zone.points.size() + (zone.points.size() == 1 ? " punto de medida" : " puntos de medida"),
-                13, false, enough ? MUTED : 0xff9aa5a1));
-            row.addView(texts, new LinearLayout.LayoutParams(0, -2, 1));
-            TextView number = ui.text(enough ? Quality.number(zone.average()) : "—", 17, true, enough ? INK : 0xff9aa5a1);
-            number.setPadding(ui.dp(8), 0, ui.dp(12), 0);
-            row.addView(number);
-            row.addView(chip(enough ? "Datos suficientes" : "Sin datos suficientes",
-                enough ? PANEL_SOFT : CHIP, enough ? GREEN : MUTED));
-            list.addView(row, new LinearLayout.LayoutParams(-1, -2));
-            if (i < ordered.size() - 1) list.addView(divider(), new LinearLayout.LayoutParams(-1, ui.dp(1)));
+        // Lado a lado: media, mínimo y máximo de cada zona.
+        LinearLayout sideBySide = ui.row();
+        sideBySide.setGravity(Gravity.TOP);
+        for (int i = 0; i < 2; i++) {
+            ZoneComparison.Zone zone = pair[i];
+            LinearLayout card = ui.column();
+            ui.surface(card, 24);
+            card.setPadding(ui.dp(14), ui.dp(14), ui.dp(14), ui.dp(14));
+            LinearLayout head = ui.row();
+            View swatch = new View(activity);
+            swatch.setBackground(ui.shape(colors[i], 6, 0));
+            LinearLayout.LayoutParams swatchParams = new LinearLayout.LayoutParams(ui.dp(10), ui.dp(10));
+            swatchParams.rightMargin = ui.dp(8); swatchParams.topMargin = ui.dp(5);
+            head.setGravity(Gravity.TOP);
+            head.addView(swatch, swatchParams);
+            head.addView(ui.text(zone.label, 14, true, INK), new LinearLayout.LayoutParams(0, -2, 1));
+            card.addView(head);
+            String[][] values = {{"Media", ZoneComparison.format(zone.average)}, {"Mínimo", ZoneComparison.format(zone.min)}, {"Máximo", ZoneComparison.format(zone.max)}};
+            for (String[] value : values) {
+                LinearLayout line = ui.row();
+                line.setPadding(0, ui.dp(10), 0, 0);
+                line.addView(ui.text(value[0], 13, false, MUTED), new LinearLayout.LayoutParams(0, -2, 1));
+                line.addView(ui.text(zone.enough ? value[1] + " " + zone.unit : "—", 16, true, zone.enough ? INK : 0xff9aa5a1));
+                card.addView(line);
+            }
+            text(card, zone.count + (zone.count == 1 ? " lectura · " : " lecturas · ") + zone.points + (zone.points == 1 ? " punto" : " puntos"), 12, false, MUTED, 10);
+            if (!zone.enough) {
+                TextView few = chip("Sin datos suficientes", CHIP, MUTED);
+                LinearLayout.LayoutParams fewParams = new LinearLayout.LayoutParams(-2, -2);
+                fewParams.topMargin = ui.dp(8);
+                card.addView(few, fewParams);
+            }
+            card.setContentDescription(zone.label + ". " + (zone.enough ? "Media " + ZoneComparison.format(zone.average) + ", mínimo "
+                + ZoneComparison.format(zone.min) + ", máximo " + ZoneComparison.format(zone.max) + " " + zone.unit : "Sin datos suficientes") + ".");
+            LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(0, -2, 1);
+            if (i == 0) cardParams.rightMargin = ui.dp(6); else cardParams.leftMargin = ui.dp(6);
+            sideBySide.addView(card, cardParams);
         }
-        footer(results, "Solo se comparan zonas con datos suficientes (al menos 3 puntos de medida).");
+        LinearLayout.LayoutParams sideParams = new LinearLayout.LayoutParams(-1, -2);
+        sideParams.topMargin = ui.dp(12);
+        results.addView(sideBySide, sideParams);
+        String difference = ZoneComparison.difference(a, b);
+        if (difference != null) text(results, difference, 15, true, INK, 14);
+        footer(results, "Solo se comparan zonas con datos suficientes (al menos " + data.minimum + " lecturas en " + data.minimum + " puntos distintos).");
     }
 
     // ----------------------------------------------------------------
@@ -1184,6 +1154,17 @@ public final class DesignScreens {
                 trailing, () -> activity.go(Screen.NOTICES));
             row.setContentDescription("Mensajería" + (unread > 0 ? ", " + unread + (unread == 1 ? " nuevo" : " nuevos") : ""));
         }
+
+        // T71: aviso al pasar por una zona con ozono alto mientras se mide. Se puede apagar aquí; sin permiso de
+        // notificaciones no se muestra, pero la medición sigue igual.
+        LinearLayout alertsPanel = panel(body, 16);
+        Switch ozoneAlerts = ui.toggle(activity.prefs().ozoneAlerts());
+        ozoneAlerts.setOnCheckedChangeListener((button, checked) -> {
+            activity.prefs().setOzoneAlerts(checked);
+            activity.message(checked ? "Te avisaremos al pasar por una zona con ozono alto." : "Avisos de ozono alto desactivados.", MainActivity.TONE_OK);
+        });
+        menuRow(alertsPanel, R.drawable.ic_air, GREEN, PANEL_SOFT, "Avisos de ozono alto", INK,
+            "Mientras mides, según los umbrales de tu campaña", ozoneAlerts, null);
 
         LinearLayout security = panel(body, 16);
         menuRow(security, R.drawable.ic_lock, GREEN, PANEL_SOFT, "Cambiar contraseña", INK, null, chevron(),

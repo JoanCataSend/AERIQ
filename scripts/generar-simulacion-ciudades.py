@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Genera src/database/4-simulacion-ciudades.sql: recorridos SIMULADOS de ozono por calles reales.
+"""Genera src/database/4-simulacion-ciudades.sql: recorridos SIMULADOS de ozono y temperatura por calles reales.
 
-Las calles salen de OpenStreetMap (Overpass) y se guardan en .local-backups/osm-ciudades/ para que
-volver a ejecutar el script dé el mismo SQL sin red. Los valores de ozono son inventados (campo suave
-con zonas más altas y más bajas), todo va con simulado = 1 y en campañas «Simulación · …».
+Las calles y los edificios salen de OpenStreetMap (Overpass) y se guardan en .local-backups/osm-ciudades/
+para que volver a ejecutar el script dé el mismo SQL sin red. Los valores son inventados: el ozono es un
+campo suave con zonas más altas y más bajas; la temperatura sigue la densidad de edificios (isla de calor:
+el centro construido más caluroso y las afueras y los campos sin casas más frescos). Todo va con
+simulado = 1 y en campañas «Simulación · …».
 
 Uso:  python scripts/generar-simulacion-ciudades.py
 """
@@ -13,7 +15,7 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parents[1]
 CACHE = RAIZ / '.local-backups' / 'osm-ciudades'
 SALIDA = RAIZ / 'src' / 'database' / '4-simulacion-ciudades.sql'
-OVERPASS = ['https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter']
+OVERPASS = ['https://overpass.kumi.systems/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter']
 TIPOS = 'primary|secondary|tertiary|residential|living_street|pedestrian|unclassified|footway|service'
 PASO_M = 7.0          # separación entre lecturas a lo largo de la calle (el mapa une las que estén a menos de 5 m)
 CADENCIA_S = 1.5      # segundos entre lecturas, como el sensor real
@@ -66,6 +68,10 @@ CAPITALES = [
     ('marbella', 'Marbella', (36.5100, -4.8850), 17),
 ]
 ZONAS += [(c, n, p, 350, 60, 34, t) for c, n, p, t in CAPITALES]
+# Al final para no cambiar la dirección BLE (por posición) de las zonas que ya estaban importadas.
+ZONAS += [('bellreguard', 'Bellreguard', (38.9467, -0.1636), 650, 600, 40, 15)]
+
+TEMP_CADA = 2         # una temperatura cada 2 lecturas de ozono (14 m): el mapa necesita 3 posiciones en el radio
 
 M_LAT = 111320.0
 
@@ -122,6 +128,48 @@ def calles(clave, centro, busqueda):
     return [[(g['lat'], g['lon']) for g in e['geometry']] for e in datos['elements'] if e.get('geometry') and len(e['geometry']) > 1]
 
 
+def precargar_edificios(zonas):
+    """Centros de los edificios de cada zona (para la isla de calor), con caché local por zona."""
+    faltan = [z for z in zonas if not (CACHE / f'{z[0]}-edificios.json').exists()]
+    CACHE.mkdir(parents=True, exist_ok=True)
+    for i in range(0, len(faltan), 3):
+        grupo = faltan[i:i + 3]
+        radio = lambda z: z[3]['radio'] if isinstance(z[3], dict) else z[3] + 200
+        filtros = ''.join(f'way(around:{radio(z)},{z[2][0]},{z[2][1]})["building"];' for z in grupo)
+        datos = overpass(f'[out:json][timeout:180];({filtros});out center;')
+        centros = [(e['center']['lat'], e['center']['lon']) for e in datos['elements'] if e.get('center')]
+        for z in grupo:
+            propios = [c for c in centros if metros(c, z[2]) <= radio(z)]
+            (CACHE / f'{z[0]}-edificios.json').write_text(json.dumps(propios), encoding='utf-8')
+        print(f'  edificios: {min(i + 3, len(faltan))}/{len(faltan)} zonas', flush=True)
+        time.sleep(1)
+
+
+def edificios(clave):
+    return [tuple(c) for c in json.loads((CACHE / f'{clave}-edificios.json').read_text(encoding='utf-8'))]
+
+
+def calor(puntos, casas):
+    """0 en campo abierto, 1 en lo más construido de la zona: edificios a 60 m y a 150 m de cada posición."""
+    rejilla = {}
+    for c in casas:
+        rejilla.setdefault((int(c[0] * M_LAT // 150), int(c[1] * M_LAT * math.cos(math.radians(c[0])) // 150)), []).append(c)
+    def cerca(p, r):
+        gy, gx = int(p[0] * M_LAT // 150), int(p[1] * M_LAT * math.cos(math.radians(p[0])) // 150)
+        return sum(1 for dy in (-1, 0, 1) for dx in (-1, 0, 1) for c in rejilla.get((gy + dy, gx + dx), ()) if metros(p, c) <= r)
+    n60 = [cerca(p, 60) for p in puntos]
+    n150 = [cerca(p, 150) for p in puntos]
+    def p90(v):
+        return max(1, sorted(v)[int(len(v) * 0.9)])
+    a, b = p90(n60), p90(n150)
+    return [min(1.15, 0.5 * x / a + 0.5 * y / b) for x, y in zip(n60, n150)]
+
+
+def temperatura(base, nivel, ruido):
+    """Isla de calor: 2 °C menos en campo abierto y hasta 2,6 °C más en lo más construido."""
+    return round(base - 2.0 + 4.0 * nivel + ruido, 1)
+
+
 def recorrido(lineas, centro, objetivo, rnd):
     """Une calles cercanas en un paseo continuo y toma una posición cada PASO_M metros."""
     pendientes = list(lineas)
@@ -172,12 +220,16 @@ def main():
     total = len(ZONAS)
     bloques, resumen, lecturas = [], [], 0
     precargar(ZONAS)
+    precargar_edificios(ZONAS)
     for idx, (clave, zona, centro, busqueda, objetivo, base, temp) in enumerate(ZONAS):
         lineas = calles(clave, centro, busqueda)
         if not lineas:
             raise SystemExit(f'Sin calles en {clave}')
         pts = recorrido(lineas, centro, objetivo, rnd)
         vals = ozono(pts, base, rnd)
+        niveles = calor(pts, edificios(clave))
+        rt = random.Random(f'{clave}/temperatura')
+        temps = []
         campana = f'Simulación · {zona}'
         ble = f'D0:00:00:00:C1:{idx + 1:02X}'
         # Cada sesión acaba antes que la siguiente: repartidas entre hace VENTANA_H horas y hace media hora.
@@ -189,13 +241,17 @@ def main():
             contador = (contador + 1) % 256
             ev = uuid.uuid5(NS, f'{clave}/{i}/14')
             filas.append(f"('{ev}',@a,14,{v},DATE_SUB(@t,INTERVAL {hace_us} MICROSECOND),{la:.7f},{lo:.7f},{rnd.uniform(3.5, 9.5):.1f},{contador},{rnd.randint(-72, -50)},1,1)")
-            if i % 8 == 4:
+            if i % TEMP_CADA == 0:
+                # Las que ya estaban (i % 8 == 4) conservan su evento y su sorteo, así el ozono no cambia.
+                g = rnd if i % 8 == 4 else rt
+                ruido, prec, rssi = g.gauss(0, 0.6) * 0.5, g.uniform(3.5, 9.5), g.randint(-72, -50)
                 ev = uuid.uuid5(NS, f'{clave}/{i}/12')
-                tv = round(temp + rnd.gauss(0, 0.6), 1)
-                filas.append(f"('{ev}',@a,12,{tv},DATE_SUB(@t,INTERVAL {hace_us - 700000} MICROSECOND),{la:.7f},{lo:.7f},{rnd.uniform(3.5, 9.5):.1f},{contador},{rnd.randint(-72, -50)},1,1)")
+                tv = temperatura(temp, niveles[i], ruido)
+                temps.append(tv)
+                filas.append(f"('{ev}',@a,12,{tv},DATE_SUB(@t,INTERVAL {hace_us - 700000} MICROSECOND),{la:.7f},{lo:.7f},{prec:.1f},{contador},{rssi},1,1)")
         lecturas += len(filas)
         bajo = sum(v < 60 for v in vals); alto = sum(v >= 100 for v in vals)
-        resumen.append(f'--   {zona:<36} {len(vals):>4} lecturas de ozono · {min(vals)}–{max(vals)} ppb · bajo {bajo}, moderado {len(vals) - bajo - alto}, alto {alto}')
+        resumen.append(f'--   {zona:<36} {len(vals):>4} lecturas de ozono · {min(vals)}–{max(vals)} ppb · bajo {bajo}, moderado {len(vals) - bajo - alto}, alto {alto} · {len(temps)} de temperatura {min(temps):.1f}–{max(temps):.1f} °C')
         b = [f'-- ------------------------------------------------------------ {zona}',
              f"INSERT IGNORE INTO zonas (organizacion_id,nombre) VALUES (@org,{sql_texto(zona)});",
              'INSERT INTO campanas (organizacion_id,zona_id,nombre,inicio,fin,activa,publicar,radio_m)',
@@ -217,9 +273,11 @@ def main():
         bloques.append('\n'.join(b))
     cabecera = f"""-- =====================================================================
 -- AERIQ · 4-simulacion-ciudades.sql  (OPCIONAL)
--- Recorridos SIMULADOS de ozono por calles reales de {len(ZONAS)} zonas: la Safor (Gandia centro, Grau,
--- playa, paseo marítimo, campus UPV, puerto y Venècia, Palmera, Miramar, Guardamar) y ciudades de
--- España (y Andorra la Vella). Las calles son de OpenStreetMap; los valores de ozono son INVENTADOS.
+-- Recorridos SIMULADOS de ozono y temperatura por calles reales de {len(ZONAS)} zonas: la Safor (Gandia
+-- centro, Grau, playa, paseo marítimo, campus UPV, puerto y Venècia, Palmera, Miramar, Guardamar,
+-- Bellreguard) y ciudades de España (y Andorra la Vella). Las calles y los edificios son de OpenStreetMap;
+-- los valores son INVENTADOS. La temperatura (una cada 14 m) sigue la densidad de edificios: el centro
+-- construido es más caluroso y las afueras y los campos sin casas, más frescos (unos 4 °C de diferencia).
 --
 -- Todo va marcado como simulado (dispositivos y lecturas con simulado = 1, campañas «Simulación · …»):
 -- en el mapa solo aparece al activar «Datos simulados». No toca ninguna medición real ni borra nada.

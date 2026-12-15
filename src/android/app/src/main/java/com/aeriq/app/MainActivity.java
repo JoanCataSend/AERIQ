@@ -63,6 +63,9 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
     private List<StoredReading> history = Collections.emptyList();
     private String assignmentStatus = "Esperando cuenta autorizada";
     private String historyStatus = "Consulta el historial de tu campaña";
+    // T72: resumen de actividad (horas, km, mediciones) y el periodo elegido (0 = 7 días, 1 = 30 días, 2 = total).
+    private ActivitySummary activitySummary;
+    private int activityPeriod;
     private String serverStatus = "Envío desactivado";
     private List<StoredReading> exportRows;
     private String exportTitle = "", exportOrganization = "", exportCoverage = "";
@@ -832,7 +835,21 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         refreshNotices();
         refreshAssignments();
         refreshHistory();
+        refreshActivity();
     }
+
+    // T72: el resumen lo calcula el servidor con lo que ya ha llegado; se consulta al abrir la pantalla de trabajo.
+    public void refreshActivity() {
+        if (!workerAccount()) return;
+        field.summary((summary, error) -> {
+            if (summary != null) activitySummary = summary;
+            if (current == Screen.SENSOR) render();
+        });
+    }
+
+    public ActivitySummary activitySummary() { return activitySummary; }
+    public int activityPeriod() { return activityPeriod; }
+    public void setActivityPeriod(int period) { activityPeriod = Math.max(0, Math.min(2, period)); }
 
     // ----------------------------------------------------------------
     //
@@ -1189,29 +1206,6 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         serverStatus = "Enviando " + reading.reading.label() + "…";
         // La posición va siempre: sin ella la lectura no puede salir en el mapa de la campaña.
         field.upload(reading, assignment, location.at(reading.receivedAtMillis), status -> serverStatus = status);
-    }
-
-    private String batterySentAddress;
-    private int batterySentPercent = -1;
-    private long batterySentAt;
-
-    // ----------------------------------------------------------------
-    //
-    // - address: Text, percent: Z
-    //     -->
-    //         receiveBattery() -->
-    //
-    // ----------------------------------------------------------------
-    private void receiveBattery(String address, int percent) {
-        OrbAssignment assignment = assigned(address);
-        if (assignment == null || assignment.simulated) return;
-        long now = System.currentTimeMillis();
-        boolean same = address.equalsIgnoreCase(batterySentAddress) && percent == batterySentPercent;
-        if (same && now - batterySentAt < 10 * 60_000L) return;
-        batterySentAddress = address;
-        batterySentPercent = percent;
-        batterySentAt = now;
-        field.battery(assignment, address, percent, now);
     }
 
     /**
@@ -2164,6 +2158,14 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
     //
     // ----------------------------------------------------------------
     public boolean signedIn() { return auth.user != null; }
+
+    /** T73: el admin de campaña (informes.ver) compara también los datos de su campaña. */
+    public boolean canCompareCampaign() {
+        return auth.user != null && !auth.user.mustChangePassword && auth.user.can(AeriqAuthManager.User.PERMISSION_REPORTS);
+    }
+
+    /** T73: comparación de la campaña propia (mobile-team.php?action=compare). Se llama desde un hilo de trabajo. */
+    public org.json.JSONObject campaignComparison(int hours) throws Exception { return field.campaignComparison(hours); }
 
     public static final int TONE_INFO = 0, TONE_OK = 1, TONE_WARN = 2, TONE_ERROR = 3;
     private TextView notice;

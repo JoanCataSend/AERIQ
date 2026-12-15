@@ -17,13 +17,15 @@ python scripts/audit-repository.py                 # estructura, enlaces de docs
 node scripts/tests/aeriq-domain.test.js            # dominio JS: IDW, estadísticas, CSV (sin DOM)
 node scripts/tests/ui-contract.test.js             # prueba DOM con jsdom y API falsa (ver abajo)
 node scripts/tests/map-interpolation.test.js       # mapa en jsdom: zonas estimadas, sin datos y radio (doc/interpolacion.md)
-python scripts/tests/integration-aeriq.py --php C:/xampp/php/php.exe --mysql-bin C:/xampp/mysql/bin   # PHP+MariaDB aislados
+python scripts/tests/integration-aeriq.py --php C:/xampp/php/php.exe --mysql-bin C:/xampp/mysql/bin   # PHP+MariaDB aislados (desfasada: roles antiguos)
+python -X utf8 scripts/tests/integration-sprint3.py   # Sprint 3 con 1-instalar + 2-simulacion: mapa temperatura, radio, comparar zonas, actividad
+php scripts/tests/actividad-unit.php; php scripts/tests/comparacion-unit.php; php scripts/tests/estaciones-unit.php
 python -X utf8 scripts/tests/integration-asistente.py  # asistente con IA falsa; --servir deja la web con datos simulados y Ollama real
 php scripts/tests/google-auth-unit.php
 python scripts/tests/google-auth-live.py           # solo envía un token inválido al despliegue real
 node scripts/tests/preview-aeriq.js                # vista previa estática con respuestas ficticias en 127.0.0.1:8766 (sin PHP); --invitado: sin sesión en :8767
 python scripts/servir-local.py                     # src/web con PHP y MariaDB reales (XAMPP) en 127.0.0.1:8771; base aislada en .local-backups/web-local (--reiniciar)
-python scripts/generar-simulacion-ciudades.py      # regenera src/database/4-simulacion-ciudades.sql (calles de OSM en caché en .local-backups/osm-ciudades)
+python scripts/generar-simulacion-ciudades.py      # regenera src/database/4-simulacion-ciudades.sql (calles y edificios de OSM en caché en .local-backups/osm-ciudades)
 node scripts/estudio-hdr.mjs                       # regenera assets/estudio-aeriq.hdr, la luz de estudio de los visores model-viewer
 node scripts/render-explode.mjs                    # regenera tapa/carcasa de la vista explosionada desde el GLB (three y three-mesh-bvh en .local-backups/test-tools + Chrome)
 ```
@@ -56,7 +58,7 @@ HTML/CSS/JS sin framework ni build; PHP sin framework. `styles.css` es el CSS co
 | `field.php` | Asignaciones, historial e ingesta de lecturas desde Android | token móvil, rol trabajador/admin |
 | `mobile-team.php` | Admin de campaña en Android: listar operadores y sensor, registrar/asignar sensor (reutiliza `aeriq_device_save`) | token móvil + `equipo.gestionar` |
 | `mobile-avisos.php` | Avisos entre personas desde Android (misma lógica que `portal.php?action=notice…`, `server/Avisos.php`) | token móvil, cuenta de organización |
-| `public.php` | Mapa público y formularios de solicitud | anónimo |
+| `public.php` | Mapa público (`magnitude=ozono|temperatura`), comparar zonas, estaciones oficiales (OpenAQ, `server/Estaciones.php`) y formularios de solicitud | anónimo |
 | `assistant.php` | Chat con IA (Ollama local o Groq en Plesk, según `AsistenteConfig.php`) para web y Android, `server/Asistente.php`; ver `doc/asistente.md` | anónimo, token móvil o sesión + CSRF |
 | `api.php?accion=…` | Adaptador de compatibilidad (solo lectura) | admin/analista para datos privados |
 
@@ -88,7 +90,7 @@ Arduino, Adafruit nRF52 BSP 1.7.0, SparkFun Pro nRF52840 Mini. Sin `delay()`: m�
 
 ## Configuración privada (excluida de Git)
 
-`src/web/server/{SDBaseDatos,SMTPConfig,MailConfig,FirebaseConfig,AsistenteConfig}.php` (copiar de los `*.example.php`) y `src/android/app/google-services.json`. `.local-backups/` guarda copias, entornos de integración y herramientas de prueba; `.dist/` los paquetes. `vendor/` se rellena con Composer solo si se usa SMTP.
+`src/web/server/{SDBaseDatos,SMTPConfig,MailConfig,FirebaseConfig,AsistenteConfig,EstacionesConfig}.php` (copiar de los `*.example.php`) y `src/android/app/google-services.json`. `.local-backups/` guarda copias, entornos de integración y herramientas de prueba; `.dist/` los paquetes. `vendor/` se rellena con Composer solo si se usa SMTP.
 
 ## Convenciones
 

@@ -23,7 +23,7 @@ const ADMIN=['campanas.gestionar','solicitudes.gestionar'],ADMIN_CAMPANA=['datos
 const user={id:1,name:'Ana',last:'Administradora',role:'admin',roleName:'Administrador principal',permissions:[...ADMIN],organizationId:1,organization:'Organización de prueba',campaign:'Campaña de prueba',email:'admin@example.test',mustChangePassword:false};
 const worker={id:2,nombre:'Pau',apellidos:'Operador',email:'worker@example.test',rol:'trabajador',rol_nombre:'Trabajador',puede_medir:1,activo:0,cambiar_clave:1};
 const campaign={id:1,nombre:'Campaña de prueba',zona:'Campus',inicio:'2026-11-01',fin:'2026-12-01',activa:1,estado:'activa',publicar:1,radio_m:30,umbral_medio:60,umbral_alto:100};
-const device={id:1,nombre:'sensor original',direccion_ble:'D0:00:00:00:00:01',bateria_pct:57,bateria_en:'2026-11-03 08:00:00.000',trabajador_id:2,trabajador:worker.email,campana_id:1,campana:campaign.nombre,activo:1,simulado:1,ultima_medicion:'2026-11-03 08:00:00'};
+const device={id:1,nombre:'sensor original',direccion_ble:'D0:00:00:00:00:01',trabajador_id:2,trabajador:worker.email,campana_id:1,campana:campaign.nombre,activo:1,simulado:1,ultima_medicion:'2026-11-03 08:00:00'};
 // Catálogos del formulario comercial: incluye un servicio nuevo con datos de estudio para comprobar que manda la base de datos.
 const catalogs={services:[{codigo:'kits',nombre:'Comprar sensor para mi organización',descripcion:'Sensores propios.',mide_superficie:false},{codigo:'estudio',nombre:'Contratar un estudio de ozono',descripcion:'Medimos nosotros.',mide_superficie:true},{codigo:'auditoria',nombre:'Servicio nuevo de prueba',descripcion:'',mide_superficie:true}],orgTypes:[{codigo:'administracion',nombre:'Administración pública'},{codigo:'empresa',nombre:'Empresa'},{codigo:'otra',nombre:'Otra entidad'}],objectives:[{codigo:'espacios_publicos',nombre:'Calidad del aire en espacios públicos'},{codigo:'otro',nombre:'Otro'}],results:[{codigo:'informe_tecnico',nombre:'Informe técnico con conclusiones'},{codigo:'datos_csv',nombre:'Datos de medición descargables (CSV)'}],provinces:['Madrid','Valencia'],durations:['1 semana','1 mes','Más de 1 mes','No lo sé']};
 const measurement={id:1,campaignId:1,valor:68,unidad:'ppb',capturada_en:'2026-11-03 08:00:00.000',latitud:38.99665,longitud:-.166,simulado:true,zona:'Campus',radio_m:30,umbral_medio:60,umbral_alto:100,dispositivo:'sensor original',campana:'Campaña de prueba'};
@@ -63,8 +63,17 @@ async function page(name,search=''){
     else if(u.pathname==='/portal.php'&&String(u.searchParams.get('action')).startsWith('notice'))data=body?{ok:true,id:5,message:'Aviso enviado.'}:u.searchParams.get('action')==='notice-unread'?{unread:1}
       :u.searchParams.get('action')==='notice'?{notice:{id:5,asunto:'sensor sin batería',estado:'abierto',estado_nombre:'Abierto',cerrado:false,creado_en:'2026-11-20 09:00:00',mio:false,con_id:2,con_nombre:'Pau Operador',con_rol:'Operador'},messages:[{id:1,texto:'El sensor no carga.',creado_en:'2026-11-20 09:00:00',mio:false,autor:'Pau Operador'}]}
       :{notices:[{id:5,asunto:'sensor sin batería',creado_en:'2026-11-20 09:00:00',actualizado_en:'2026-11-20 09:00:00',estado:'abierto',estado_nombre:'Abierto',mio:false,con_id:2,con_nombre:'Pau Operador',con_rol:'Operador',ultimo:'El sensor no carga.',nuevo:true},{id:4,asunto:'Cambio de zona',creado_en:'2026-11-10 09:00:00',actualizado_en:'2026-11-11 09:00:00',estado:'cerrado',estado_nombre:'Cerrado',mio:true,con_id:2,con_nombre:'Pau Operador',con_rol:'Operador',ultimo:'Hecho.',nuevo:false}],unread:1,contacts:[{id:2,nombre:'Pau Operador',rol:'Operador',campana:'Campaña de prueba'}],states:[]};
+    else if((u.pathname==='/portal.php'||u.pathname==='/public.php')&&u.searchParams.get('action')==='compare'){
+      // T73: la campaña propia (7) y dos zonas públicas; la 7 también es pública y no debe repetirse.
+      const z=(id,zona,sim,n,media,min,max,serie,extra={})=>({key:id+'-'+(sim?1:0),zona,campaignId:String(id),simulado:sim,unidad:'ppb',mediciones:n,puntos:n,media,minimo:min,maximo:max,suficiente:n>=3,serie,...extra});
+      const own=u.pathname==='/portal.php';globalThis.compareCalls=(globalThis.compareCalls||[]).concat(u.pathname+'?period='+u.searchParams.get('period'));
+      data={period:Number(u.searchParams.get('period')),source:own?'campana':'publico',buckets:7,bucketSeconds:86400,start:'2026-12-08 10:00:00',minimum:3,
+        zones:own?[z(7,'Gandia',false,40,61.3,38,104,[58,null,null,null,null,null,66],{campana:'Campaña de prueba'}),z(7,'Gandia',true,90,70,20,130,[70,70,70,70,70,70,70],{campana:'Campaña de prueba'})]
+          :[z(7,'Gandia',false,40,61.3,38,104,[58,null,null,null,null,null,66]),z(9,'Valencia',false,25,52.1,30,88,[50,51,52,53,54,55,56]),z(11,'Alcoy',false,2,40,39,41,[40,null,null,null,null,null,null])]};
+    }
     else if(u.pathname==='/portal.php'&&u.searchParams.get('action')==='requests')data={requests:[{id:7,entidad:'Ayto. Prueba',contacto:'Ana',email:'ana@x.es',telefono:'600000000',recibida_en:'2026-11-18 10:00:00',estado:'pendiente',estado_nombre:'Pendiente',servicio_nombre:'Estudio',municipio:'Gandia',zona:'Centro',necesidades:'Medir',objetivos:[],historial:[]},{id:8,entidad:'Colegio',contacto:'Bea',email:'bea@x.es',recibida_en:'2026-11-17 10:00:00',estado:'cerrada',estado_nombre:'Cerrada',zona:'Playa',necesidades:'—',objetivos:[],historial:[]}],states:[{codigo:'pendiente',nombre:'Pendiente'},{codigo:'cerrada',nombre:'Cerrada'}]};
-    else if(u.pathname==='/portal.php'&&u.searchParams.get('action')==='my-campaign')data={campaign:{nombre:'Campaña de prueba',zona:'Gandia',inicio:'2026-01-01',fin:'2026-12-31',activa:1,publicar:1,umbral_medio:60,umbral_alto:100},admins:[{nombre:'Marta',apellidos:'Admin',email:'marta@example.test'}],sensor:{nombre:'sensor original',bateria_pct:57},readings:[{capturada_en:'2026-05-15 10:00:00',magnitud:'Ozono',valor:42,unidad:'ppb'}]};
+    else if(u.pathname==='/portal.php'&&u.searchParams.get('action')==='my-campaign')data={campaign:{nombre:'Campaña de prueba',zona:'Gandia',inicio:'2026-01-01',fin:'2026-12-31',activa:1,publicar:1,umbral_medio:60,umbral_alto:100},admins:[{nombre:'Marta',apellidos:'Admin',email:'marta@example.test'}],sensor:{nombre:'sensor original'},readings:[{capturada_en:'2026-05-15 10:00:00',magnitud:'Ozono',valor:42,unidad:'ppb'}],
+      activity:{summary:{semana:{segundos:12000,metros:2350,mediciones:410},mes:{segundos:45000,metros:9100,mediciones:1500},total:{segundos:2700,metros:640,mediciones:12}}}};
     else if(u.pathname==='/portal.php'){
       if(body){if(u.searchParams.get('action')==='device')device.nombre=body.name;data={ok:true,id:1};}
       else data=u.searchParams.get('action')==='readings'?{readings:[measurement],discarded:[{...measurement,id:9,valor:742,valida:0,motivo_descarte:'fuera_de_rango'}]}:u.searchParams.get('action')==='map'?{measurements:[measurement]}:{workers:[worker],campaigns:[campaign],devices:[device],zones:[{id:1,nombre:'Campus'}],roles:user.permissions.includes('campanas.gestionar')?[{codigo:'admin_campana',nombre:'Admin de campaña'}]:[{codigo:'trabajador',nombre:'Operador'}],thresholds:{umbral_medio:60,umbral_alto:100}};
@@ -101,9 +110,19 @@ async function page(name,search=''){
   user.permissions=[...ADMIN_CAMPANA];// La flota la edita el admin de campaña.
   // Flota de sensor dentro del panel («Dispositivos sensor»): tabla, filtros y edición; el sensor va a un operador de la campaña.
   p=await page('portal.html');p.document.querySelector('[data-workspace-view="devices"]').click();await wait();const fleet=p.document.querySelector('#fleet');assert(!fleet.hidden);
-  assert(fleet.querySelector('.devices-table').textContent.includes('sensor original'));assert(fleet.querySelector('.devices-table').textContent.includes('57 % · media'));assert.equal(fleet.querySelector('.stat strong').textContent,'1');
+  assert(fleet.querySelector('.devices-table').textContent.includes('sensor original'));assert(!fleet.querySelector('.devices-table').textContent.includes('Batería'));assert.equal(fleet.querySelector('.stat strong').textContent,'1');
   // Paneles con su número (T45), filtros combinables (T43) y orden al pulsar la cabecera con flecha (T44).
-  {const panels=[...fleet.querySelectorAll('.device-panels .stat-button')];assert.deepEqual(panels.map(b=>b.querySelector('small').textContent),['En servicio','Dados de baja','Recibiendo ahora','Sin uso en más de 30 días']);
+  {const panels=[...fleet.querySelectorAll('.device-panels .stat-button')];assert.deepEqual(panels.map(b=>b.querySelector('small').textContent),['En servicio','Dados de baja','Recibiendo ahora','Inactivo','Sin uso']);
+  // T57: la leyenda explica el margen de cada estado.
+  assert.deepEqual([...fleet.querySelectorAll('.device-legend dt')].map(n=>n.textContent),['Recibiendo ahora','Sin actividad reciente','Inactivo','Sin uso','Dado de baja']);
+  assert(fleet.querySelector('.device-legend').textContent.includes('entre 1 y 30 días sin datos'));
+  // H14: filtro por días sin señal.
+  assert.deepEqual([...fleet.querySelectorAll('select[name=inactivos] option')].map(o=>o.value),['','7','30','90']);
+  // T59: «Mensaje» abre el aviso al operador del sensor con destinatario y asunto ya puestos.
+  {const msg=[...fleet.querySelectorAll('.devices-table button')].find(b=>b.textContent==='Mensaje');assert(msg,'hay botón Mensaje para el sensor con operador');msg.click();
+  const nm=p.document.querySelector('#notice-modal'),nf=p.document.querySelector('#notice-form');assert(nm.open);assert.equal(nm.parentElement,p.document.body,'se ve aunque la sección de avisos esté oculta');
+  assert.equal(nf.elements.to.value,'2');assert.equal(nf.elements.subject.value,'Sensor sensor original');nf.elements.message.value='Revisa el sensor.';
+  nf.dispatchEvent(new p.w.Event('submit',{cancelable:true}));await wait();assert.deepEqual(p.calls.filter(c=>c.action==='notice-create').at(-1).body,{to:2,subject:'Sensor sensor original',message:'Revisa el sensor.'});assert(!nm.open);}
   assert.deepEqual(panels.map(b=>b.querySelector('strong').textContent).slice(0,2),['1','0']);
   panels[1].click();assert(fleet.querySelector('.devices-table').textContent.includes('No hay dispositivos que coincidan'));assert.equal(panels[1].getAttribute('aria-pressed'),'true');
   panels[1].click();assert(fleet.querySelector('.devices-table').textContent.includes('sensor original'));
@@ -138,7 +157,7 @@ async function page(name,search=''){
   assert.equal(p.document.querySelector('#worker-form').firstElementChild.querySelector('select').name,'campaign','la campaña va primero');
   p.document.querySelector('[data-workspace-view="overview"]').click();assert(p.document.querySelector('#campaigns-summary').textContent.includes('Campaña de prueba'));assert.equal(p.document.querySelector('#sum-campaigns').textContent,'1');
   p.document.querySelector('[data-workspace-view="orbs"]').click();assert(!p.document.querySelector('[data-view="orbs"]').hidden);{const o=p.document.querySelector('#orbs-by-campaign');assert(o.querySelector('.devices-table').textContent.includes('Campaña de prueba'));assert(o.querySelector('.devices-table').textContent.includes('sensor actualizado'));
-  assert(o.querySelector('select[name=campana] option[value="1"]'));assert.equal(o.querySelectorAll('.device-panels .stat-button').length,4);}
+  assert(o.querySelector('select[name=campana] option[value="1"]'));assert.equal(o.querySelectorAll('.device-panels .stat-button').length,5);}
   p.document.querySelector('[data-workspace-view="reports"]').click();assert(p.document.querySelector('[data-view="reports"]').hidden,'sin informes');assert(!p.calls.some(c=>c.action==='readings'));
   p.document.querySelector('[data-workspace-view="campaigns"]').click();assert(shown('#campaign-form'));
   // Crear campaña: solo nombre, zona (texto libre), fechas y activa. Umbrales, distancia y publicación son del admin de campaña.
@@ -188,6 +207,30 @@ async function page(name,search=''){
   const settings=p.document.querySelector('#campaign-settings-form');assert.equal(settings.elements.medium.value,'60');assert.equal(settings.elements.radius.value,'30');assert(settings.elements.public.checked);
   settings.elements.high.value='120';settings.dispatchEvent(new p.w.Event('submit',{cancelable:true,bubbles:true}));await wait();
   assert.deepEqual(p.calls.find(c=>c.action==='campaign-settings').body,{medium:'60',high:'120',radius:'30',public:true});
+  // T73: comparar zonas. Tu campaña frente a una zona pública: media, mínimo y máximo lado a lado.
+  globalThis.compareCalls=[];assert(!p.document.querySelector('[data-workspace-view="compare"]').hidden);
+  p.document.querySelector('[data-workspace-view="compare"]').click();await wait();
+  {const c=p.document.querySelector('#compare-panel');assert(!c.hidden);
+  assert.deepEqual(globalThis.compareCalls.sort(),['/portal.php?period=168','/public.php?period=168']);
+  const labels=[...p.document.querySelectorAll('#compare-a option')].map(o=>o.textContent);
+  assert.deepEqual(labels,['Elige una zona','Tu campaña · Campaña de prueba (Gandia)','Red pública · Valencia · campaña 9','Red pública · Alcoy · campaña 11 · pocos datos'],'la campaña propia no se repite y solo hay reales');
+  const cards=[...c.querySelectorAll('.compare-card')];assert.equal(cards.length,2);
+  assert.deepEqual([...cards[0].querySelectorAll('dd')].map(d=>d.textContent),['61,3 ppb','38 ppb','104 ppb']);
+  assert.deepEqual([...cards[1].querySelectorAll('dd')].map(d=>d.textContent),['52,1 ppb','30 ppb','88 ppb']);
+  assert.equal(c.querySelector('.compare-diff').textContent,'La media de tu campaña (Gandia) es 9,2 ppb más alta que la de Valencia.');
+  assert.equal(c.querySelectorAll('.compare-chart path.compare-line').length,2);assert(c.querySelector('.compare-chart svg').getAttribute('aria-label').includes('de 38 a 104 ppb'));
+  // Zona con pocos datos: sin cifras y con aviso.
+  const b=p.document.querySelector('#compare-b');b.value=b.options[3].value;b.dispatchEvent(new p.w.Event('change'));
+  const few=c.querySelectorAll('.compare-card')[1];assert.deepEqual([...few.querySelectorAll('dd')].map(d=>d.textContent),['—','—','—']);assert(few.textContent.includes('Sin datos suficientes'));
+  assert(!c.querySelector('.compare-diff'));assert.equal(c.querySelectorAll('.compare-chart path.compare-line').length,1);
+  // Simulados: solo zonas simuladas (aquí, una), sin mezclarse con las reales.
+  c.querySelectorAll('#compare-origin button')[1].click();
+  assert.deepEqual([...p.document.querySelectorAll('#compare-a option')].map(o=>o.textContent),['Elige una zona','Tu campaña · Campaña de prueba (Gandia)']);
+  assert(c.querySelector('#compare-results').textContent.includes('Elige dos zonas'));
+  c.querySelectorAll('#compare-origin button')[0].click();
+  // Cambiar el periodo vuelve a consultar.
+  c.querySelectorAll('#compare-period button')[2].click();await wait();
+  assert(globalThis.compareCalls.includes('/portal.php?period=720')&&globalThis.compareCalls.includes('/public.php?period=720'));}
   p.document.querySelector('[data-workspace-view="campaigns"]').click();assert(!p.document.querySelector('[data-view="campaign"]').hidden);
   // Equipo del admin de campaña: sus operadores con su sensor y acciones (editar, reenviar invitación).
   p.document.querySelector('[data-workspace-view="workers"]').click();const team=p.document.querySelector('#workers-list');
@@ -296,8 +339,15 @@ async function page(name,search=''){
   // Operador: «Mi campaña» de solo consulta (su campaña, su sensor y sus últimas lecturas) y «Avisos» con su admin.
   user.permissions=['mapa.organizacion','mediciones.registrar'];p=await page('portal.html');
   assert(!p.document.querySelector('.workspace-nav').hidden);assert.deepEqual([...p.document.querySelectorAll('.workspace-nav a')].filter(a=>!a.hidden).map(a=>a.firstChild.textContent.trim()),['Mi campaña','Mensajes']);assert(!p.document.querySelector('#operator-campaign').hidden);assert(p.document.querySelector('[data-view="campaign"][data-perm="equipo.gestionar"]').hidden);
-  assert.equal(p.document.querySelector('#op-campaign-name').textContent,'Campaña de prueba');assert.equal(p.document.querySelector('#op-sensor').textContent,'sensor original');assert(p.document.querySelector('#op-battery').textContent.startsWith('Batería: 57 % · media'));assert.equal(p.document.querySelector('#op-level-mid').textContent,'60 – 100 ppb');assert(p.document.querySelector('#op-admins a').href.startsWith('mailto:marta@'));
-  assert(p.document.querySelector('#op-readings').textContent.includes('42 ppb'));assert(!p.document.querySelector('#operator-campaign form,#operator-campaign button'));
+  assert.equal(p.document.querySelector('#op-campaign-name').textContent,'Campaña de prueba');assert.equal(p.document.querySelector('#op-sensor').textContent,'sensor original');assert.equal(p.document.querySelector('#op-battery'),null);assert.equal(p.document.querySelector('#op-level-mid').textContent,'60 – 100 ppb');assert(p.document.querySelector('#op-admins a').href.startsWith('mailto:marta@'));
+  assert(p.document.querySelector('#op-readings').textContent.includes('42 ppb'));assert(!p.document.querySelector('#operator-campaign form,#operator-campaign button:not([data-period])'),'solo consulta: el único control es el periodo del resumen');
+  // T72: resumen de actividad por periodo (7 días por defecto, 30 días y total), sin felicitaciones ni puntos.
+  {const a=id=>p.document.querySelector(id).textContent;assert(!p.document.querySelector('#op-activity').hidden);
+  assert.deepEqual([a('#op-activity-hours'),a('#op-activity-km'),a('#op-activity-count')],['3 h 20 min','2,4 km','410']);
+  p.document.querySelector('#op-activity [data-period="total"]').click();
+  assert.deepEqual([a('#op-activity-hours'),a('#op-activity-km'),a('#op-activity-count')],['45 min','640 m','12']);
+  assert.equal(p.document.querySelector('#op-activity [data-period="total"]').getAttribute('aria-checked'),'true');
+  assert(!/enhorabuena|felicidades|puntos|medalla|récord/i.test(a('#op-activity')),'sin gamificación');}
   assert(!p.calls.some(c=>c.action==='dashboard'));assert.deepEqual(p.errors,[]);p.close();user.permissions=[...ADMIN];
   // Enlace de recuperación: si ha caducado, se avisa al abrirlo (en rojo) y vuelve el formulario para pedir otro.
   globalThis.noSession=true;p=await page('recuperar.html','#email=ana@example.test&code=123456');assert(p.calls.some(c=>c.action==='check-reset'));assert(!p.document.querySelector('#reset-form').hidden);p.close();

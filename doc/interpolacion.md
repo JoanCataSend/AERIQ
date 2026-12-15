@@ -14,7 +14,7 @@ Ponderación inversa a la distancia (IDW) local y acotada:
 
    | Situación | Resultado |
    | --- | --- |
-   | Radio fuera de 20–50 m | No se estima (`radio`) |
+   | Radio fuera de 20–100 m | No se estima (`radio`) |
    | Ninguna posición dentro del radio | Sin datos (`lejos`) |
    | 1 o 2 posiciones | Datos insuficientes (`insuficiente`) |
    | Posiciones de grupos distintos | No se estima (`mezcla`) |
@@ -33,7 +33,7 @@ Están en un único sitio por plataforma: `AeriqDomain.INTERPOLACION` en la web 
 
 | Parámetro | Web | Android | Valor | Significado |
 | --- | --- | --- | --- | --- |
-| Radio mínimo y máximo | `radioMin`, `radioMax` | `RADIUS_MIN`, `RADIUS_MAX` | 20 y 50 m | Rango admitido del radio |
+| Radio mínimo y máximo | `radioMin`, `radioMax` | `RADIUS_MIN`, `RADIUS_MAX` | 20 y 100 m (T61) | Rango admitido del radio |
 | Radio por defecto | `radio` | `RADIUS_DEFAULT` | 30 m | El de una campaña nueva |
 | Posiciones mínimas | `minPosiciones` | `MIN_POSITIONS` | 3 | Soporte exigido dentro del radio |
 | Separación mínima | `separacionMin` | `MIN_SEPARATION` | 5 m | Por debajo, dos lecturas son la misma posición |
@@ -51,14 +51,14 @@ En la web, `support`, `estimate` e `interpolate` aceptan un último argumento co
 
 ### El radio
 
-- **Por campaña.** Se guarda en `campanas.radio_m` (20–50, por defecto 30) y se edita en el panel de organización. El servidor rechaza valores fuera de rango y la base de datos tiene un `CHECK`. Viaja con cada medición del mapa (`radio_m`).
-- **De prueba, en el mapa.** El control «Radio de interpolación» (web: barra lateral; Android: «Capas») sustituye al de la campaña solo en esa vista, de 20 a 50 m en pasos de 5. No se guarda ni se envía al servidor; «Usar el radio de cada campaña» lo deshace.
+- **Por campaña.** Se guarda en `campanas.radio_m` (20–100, por defecto 30; hasta T61 el máximo era 50) y se edita en el panel de organización. El servidor rechaza valores fuera de rango y la base de datos tiene el `CHECK` `campana_radio` (una base anterior se pone al día con `3-actualizar.sql`). Viaja con cada medición del mapa (`radio_m`).
+- **De prueba, en el mapa.** El control «Radio de interpolación» (web: barra lateral; Android: «Capas») sustituye al de la campaña solo en esa vista, de 20 a 100 m en pasos de 5. No se guarda ni se envía al servidor; «Usar el radio de cada campaña» lo deshace.
 
 ## Qué muestra el mapa
 
 | Aspecto | Significado |
 | --- | --- |
-| Zona verde, naranja o roja | Valor estimado con tres o más posiciones dentro del radio; el color sale de los umbrales de la campaña |
+| Zona verde, naranja o roja | Valor estimado con tres o más posiciones dentro del radio; el color sale de los umbrales de la campaña y pasa en degradado de un nivel a otro (T60) |
 | Zona gris | Datos insuficientes: hay una o dos posiciones cerca, pero no bastan. Una medición aislada se ve como un círculo gris de su radio |
 | Sin color | Sin datos: no hay mediciones dentro del radio |
 
@@ -66,14 +66,30 @@ Al pulsar cualquier punto del mapa se explica ese punto: «Estimación: 45 ppb �
 
 Por rendimiento se evalúan como máximo 250.000 puntos por pintado, tanto en la web como en Android; solo se calculan los cercanos a alguna medición, así que el tope solo se alcanza con muchísimas mediciones en pantalla. Si se alcanza, el mapa lo avisa («Zonas recortadas…» o «Zonas incompletas…») para que una zona recortada no se confunda con una zona sin datos.
 
-Con el mapa muy alejado, un radio de 20–50 m ocupa menos de un punto de la rejilla y las zonas dejan de verse. Al acercar el mapa vuelven a aparecer. Para no perder de vista dónde hay datos está el filtro «Zonas con mediciones» (abajo).
+Con el mapa muy alejado, un radio de 20–100 m ocupa menos de un punto de la rejilla y las zonas dejan de verse. Al acercar el mapa vuelven a aparecer. Para no perder de vista dónde hay datos está el filtro «Zonas con mediciones» (abajo).
 
-## Difuminado (T54)
+## Degradado (T60, sustituye al difuminado de T54)
 
-Las zonas se dibujan difuminadas, sin bordes duros. El cálculo no cambia (cada celda sigue siendo color, gris o nada según las reglas de arriba): solo se suaviza la imagen.
+Desde el Sprint 3 las zonas ya no se difuminan: cada punto de la rejilla toma el color de **su valor estimado** sobre una rampa continua verde → ámbar → rojo construida con los umbrales de su campaña. Como la estimación IDW cambia de forma continua, el paso de una zona a otra sale degradado y nítido, sin emborronar el mapa. El cálculo no cambia: cada celda sigue siendo color, gris o nada según las reglas de arriba, y al pulsar se lee el mismo nivel en texto.
 
-- **Web:** `filter: blur()` sobre el lienzo, con un radio de un 35 % del radio de la zona en pantalla (entre 1 y 10 px). La rejilla se calcula con 16 px de margen fuera de la vista para que el difuminado no se corte en el borde del mapa.
-- **Android:** `PublicReadings.soften()`, dos pasadas de media móvil sobre los colores premultiplicados (el borde se desvanece hacia transparente sin oscurecerse), con un radio de 1 a 3 celdas según el zoom y 4 celdas de margen.
+| Valor estimado (umbrales moderado *m* y alto *a*) | Color |
+| --- | --- |
+| Hasta 0,85 · *m* | Verde (bajo) |
+| De 0,85 · *m* a 1,15 · *m* | Mezcla verde → ámbar |
+| De 1,15 · *m* a 0,9 · *a* | Ámbar (moderado) |
+| De 0,9 · *a* a 1,1 · *a* | Mezcla ámbar → rojo |
+| Desde 1,1 · *a* | Rojo (alto) |
+
+Si los umbrales están muy juntos, las dos bandas se recortan en el punto medio para no cruzarse. Fuera de las bandas el color coincide con el nivel; dentro, el color es intermedio aunque el nivel en texto ya sea el de un lado u otro del umbral. Colores: `#219c72`, `#eea22d` y `#e35b5d`, con la misma transparencia de antes en cada plataforma.
+
+- **Web:** `AeriqDomain.rampa()` y `colorRampa()`; `raster()` devuelve además `valores` y `grupos` para pintar. El lienzo no lleva `filter` y se calcula con 4 px de margen. La leyenda dibuja la misma rampa y marca los umbrales (o avisa si las campañas visibles tienen umbrales distintos).
+- **Android:** `PublicReadings.rampColor()`, con los mismos tramos y colores; `Raster` lleva `values` y `owners`. La leyenda añade una barra con la rampa y el texto de los umbrales. `soften()` se ha retirado.
+- Las pruebas comprueban que ambas dan el mismo color (por ejemplo, 60 ppb con umbrales 60/100 → `#889f50`).
+
+### Antes: difuminado (T54, retirado)
+
+- *(Histórico)* **Web:** `filter: blur()` sobre el lienzo, con un radio de un 35 % del radio de la zona en pantalla (entre 1 y 10 px). La rejilla se calcula con 16 px de margen fuera de la vista para que el difuminado no se corte en el borde del mapa.
+- *(Histórico)* **Android:** `PublicReadings.soften()`, dos pasadas de media móvil sobre los colores premultiplicados (el borde se desvanece hacia transparente sin oscurecerse), con un radio de 1 a 3 celdas según el zoom y 4 celdas de margen.
 
 ## Zonas con mediciones (T53)
 
@@ -95,7 +111,7 @@ Los mismos casos y los mismos valores esperados (tolerancia 1e-6) están en `scr
 | Deriva GPS | Tres lecturas a menos de 5 m | Una sola posición; nunca se colorea |
 | Simulado | El caso denso marcado como simulado | Los mismos valores que con datos reales |
 | Mezcla | Una lectura real, de otra unidad o de otra campaña entre las demás | No se estima |
-| Límites | Radio 19, 51, 0 o no numérico | No se estima; 20 y 50 sí |
+| Límites | Radio 19, 101, 0 o no numérico | No se estima; 20, 50 y 100 sí |
 | Repetidos | Varias lecturas en una posición, en distinto orden | Siempre cuenta la más reciente |
 | Punto rojo entre amarillos (T46) | 110 ppb rodeado de seis lecturas de 70 ppb a ~11 m | Zona propia de ~5,5 m; alrededor del punto rojo la zona es roja y cada punto conserva su color |
 | Perfiles simulados (T46) | Las 24 posiciones de cada perfil de `2-simulacion.sql` (bueno, regular, malo) | En cada punto la zona tiene el nivel de su medición; el perfil bueno no tiene zonas amarillas ni rojas y el malo sí tiene rojas |
@@ -105,7 +121,7 @@ Además:
 
 - La rejilla de pintado (`raster`) da en cada punto de una sola campaña exactamente lo mismo que `estimate`: sobre la rejilla 18 × 21 reproduce los recuentos de la tabla (53 estimadas, 23 insuficientes; 30, 53, 87 y 126 con 20–50 m; 0, 3, 11 y 27 en el triángulo), funciona de arriba abajo como la pantalla, no pinta con radios fuera de rango, deja que un valor estimado gane a «datos insuficientes» entre campañas, combina las campañas que se solapan y marca el recorte al alcanzar el tope. Una medición aislada pinta un disco de 30 m, no un cuadrado (que llegaría a ~42 m en las esquinas). Mismos casos en `aeriq-domain.test.js` y en `PublicInterpolationTest.java`.
 - `scripts/tests/map-interpolation.test.js` ejecuta el mapa web en jsdom con un doble de Leaflet (1 m por píxel) y un lienzo falso que guarda la imagen pintada: una medición aislada solo produce un círculo gris del radio, el caso denso produce zonas de color que coinciden con el cálculo directo en cada punto, el control de radio cambia la cobertura, la consulta de un punto da los tres mensajes y muchos puntos dispersos se pintan sin recorte. También comprueba la ruta del sensor en «Mi organización»: orden de captura, tramos partidos por huecos de más de 10 minutos, cambio de sensor y que en «Públicos» no aparece.
-- `scripts/tests/integration-aeriq.py` comprueba que el servidor rechaza radios de campaña fuera de 20–50 m y que el mapa público devuelve el radio guardado.
+- `scripts/tests/integration-aeriq.py` comprueba que el servidor rechaza radios de campaña fuera de 20–100 m y que el mapa público devuelve el radio guardado.
 - `scripts/tests/preview-aeriq.js` sirve posiciones ficticias (un grupo denso, un par y un punto aislado) para revisarlo a ojo.
 
 ## Límites

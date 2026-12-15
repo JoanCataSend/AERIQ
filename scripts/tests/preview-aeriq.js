@@ -59,6 +59,17 @@ const server=http.createServer((req,res)=>{
   const u=new URL(req.url,'http://localhost');let data;
   if(u.pathname==='/auth.php'&&guest)data={ok:true,csrf:'visual-test',user:null};
   else if(u.pathname==='/auth.php')data={ok:true,csrf:'visual-test',user:{id:1,name:'Revisión',last:'visual',role:'admin',roleName:'Administrador',permissions:['informes.ver','mapa.organizacion','equipo.gestionar','datos.exportar'],organization:'Organización de prueba · revisión visual',organizationId:1,mustChangePassword:false,email:'admin@example.test'}};
+  // T73 y T75: respuestas ficticias para revisar «Comparar zonas» y la capa de estaciones oficiales.
+  else if(u.searchParams.get('action')==='compare'){
+    const n=Number(u.searchParams.get('period'))===24?24:Number(u.searchParams.get('period'))===720?30:7,wave=(b,a)=>Array.from({length:n},(_,i)=>i%5===3?null:Math.round((b+a*Math.sin(i/1.7))*10)/10);
+    const z=(id,zona,n2,media,min,max,serie,extra={})=>({key:id+'-0',zona,campaignId:String(id),simulado:false,unidad:'ppb',mediciones:n2,puntos:n2,media,minimo:min,maximo:max,suficiente:n2>=3,serie,...extra});
+    const own=u.pathname==='/portal.php';
+    data={period:Number(u.searchParams.get('period')||168),source:own?'campana':'publico',buckets:n,bucketSeconds:n===24?3600:86400,start:new Date(Date.now()-n*(n===24?3600e3:86400e3)).toISOString().slice(0,19).replace('T',' '),minimum:3,
+      zones:own?[z(1,'Campus',412,58.6,31,104,wave(58,14),{campana:campaign.nombre})]:[z(1,'Campus',412,58.6,31,104,wave(58,14)),z(4,'Playa de Gandia',230,66.2,40,112,wave(66,18)),z(6,'Benirredrà',2,44,43,45,Array(n).fill(null))]};
+  }
+  else if(u.searchParams.get('action')==='stations')data={available:true,source:'OpenAQ',sourceUrl:'https://openaq.org',radius:25000,stations:[
+    {id:1,name:'Estación ficticia (vista previa)',owner:'Red de ejemplo',latitude:38.9985,longitude:-0.1632,attribution:[{name:'Datos ficticios',url:''}],updatedAt:new Date(Date.now()-3600e3).toISOString().slice(0,19).replace('T',' '),
+     readings:[{gas:'o3',label:'O₃',value:71.3,units:'µg/m³'},{gas:'no2',label:'NO₂',value:12.8,units:'µg/m³'},{gas:'pm10',label:'PM10',value:19,units:'µg/m³'}]}]};
   else if(u.pathname==='/portal.php'&&u.searchParams.get('action')==='map')data={measurements:u.searchParams.get('mode')==='simulated'?mine:[],mode:u.searchParams.get('mode'),truncated:false};
   else if(u.pathname==='/portal.php')data=u.searchParams.get('action')==='readings'?{readings:report}:{workers:[worker],campaigns:[campaign],devices:fleet,zones:[{id:1,nombre:campaign.zona}],roles:[{codigo:'trabajador',nombre:'Trabajador',descripcion:'Recoge mediciones con los sensor que tiene asignados.'},{codigo:'analista',nombre:'Analista',descripcion:'Consulta informes y exporta los datos de su organización.'}],thresholds:{umbral_medio:60,umbral_alto:100}};
   else if(u.pathname==='/assistant.php')data={reply:'En la playa de Gandia el ozono ha estado bajo en las últimas 24 horas. Puedes pasear o hacer deporte con normalidad (respuesta ficticia de la vista previa).',measurements:[],needsClarification:false,scope:'publico'};

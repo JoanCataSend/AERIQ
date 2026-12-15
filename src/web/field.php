@@ -21,8 +21,11 @@ try {
         $more=count($rows)>1000;if ($more) array_pop($rows);
         auth_responder(200,['readings'=>$rows,'hasMore'=>$more,'nextBefore'=>$rows?(int)end($rows)['id']:0]);
     }
+    // T72: resumen de actividad del portador para la app (mismo cálculo que «Mi campaña» en la web).
+    if ($method==='GET' && ($_GET['action']??'')==='summary') {require_once __DIR__.'/server/Actividad.php';auth_responder(200,aeriq_activity($a));}
     if ($method==='GET') auth_responder(200,['assignments'=>aeriq_assignments($a)]);
-    if ($method==='POST' && ($_GET['action']??'')==='battery') auth_responder(200,aeriq_battery($a,aeriq_json_body()));
+    // T56: la batería ya no se registra; una app antigua recibe 410 en vez de colarse como medición.
+    if ($method==='POST' && ($_GET['action']??'')==='battery') auth_responder(410,['error'=>'La batería del sensor ya no se registra.']);
     if ($method==='POST' && ($_GET['action']??'')==='share') {require_once __DIR__.'/server/SensorLink.php';auth_responder(200,aeriq_share($a,aeriq_json_body()));}
     if ($method==='POST') auth_responder(200,aeriq_ingest($a,aeriq_json_body()));
     throw new AeriqError('Método no permitido.','method_not_allowed');

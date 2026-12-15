@@ -158,7 +158,10 @@ function initAeriqMap(){
   const canvas=document.createElement('canvas'),buffer=document.createElement('canvas');
   canvas.className='map-zones leaflet-zoom-hide';zonePane.append(canvas);
   const ctx=canvas.getContext('2d'),bufferCtx=buffer.getContext('2d');
-  let rows=[],selected=null,requestId=0,source='all',hasFit=false,truncated=false,loaded=false;
+  let rows=[],selected=null,requestId=0,source='all',hasFit=false,truncated=false,loaded=false,magnitude='ozono';
+  // T69: con «Temperatura» el mapa pinta la temperatura del sensor con su propia escala (°C) y sin niveles.
+  const temperature=()=>magnitude==='temperatura';
+  const rgb=c=>`rgb(${c.join(',')})`;
   const colors={bajo:'#219c72',moderado:'#eea22d',alto:'#e35b5d'};
   // ----------------------------------------------------------------
   //
@@ -168,6 +171,8 @@ function initAeriqMap(){
   //
   // ----------------------------------------------------------------
   const level=r=>AeriqDomain.level(Number(r.valor),Number(r.umbral_medio),Number(r.umbral_alto));
+  // Color del punto de medición: el de su nivel de ozono o, con temperatura, el de su valor en la escala de grados.
+  const pointColor=r=>temperature()?rgb(AeriqDomain.colorRampa(r.valor,AeriqDomain.RAMPA_TEMPERATURA)):colors[level(r)];
   // Solo formato de presentación: hora local y coordenadas con el redondeo visible.
   // ----------------------------------------------------------------
   //
@@ -187,9 +192,9 @@ function initAeriqMap(){
   // así el borde de cada zona sigue el radio (redondo) en vez de formar cuadrados.
   // Datos insuficientes: gris. Con datos suficientes se conserva el nivel de la leyenda.
   // La rejilla resuelve los solapes antes de pintar, así cada píxel recibe un único tono translúcido.
-  // T54: el lienzo se difumina (CSS blur) para que las zonas no tengan bordes duros. Se calcula con un MARGEN fuera
-  // de la vista para que el difuminado no se corte en el borde del mapa.
-  const PASO=4,MARGEN=PASO*4,ALFA=82,RGBA={[Z.insuficiente]:[104,109,107,76],[Z.bajo]:[33,156,114,ALFA],[Z.moderado]:[238,162,45,ALFA],[Z.alto]:[227,91,93,ALFA]};
+  // T60: sin difuminado. Cada punto toma el color de su valor estimado sobre la rampa de su campaña
+  // (AeriqDomain.rampa), así el paso de una zona a otra sale degradado y nítido. MARGEN: un poco fuera de la vista.
+  const PASO=4,MARGEN=PASO,ALFA=82,GRIS=[104,109,107,76];
   const routeColor=getComputedStyle(document.documentElement).getPropertyValue('--route').trim()||'#24508f';
   let groups=[],radiusOverride=null,queried=null,baseStatus='';
   // El control del mapa sustituye al radio de la campaña solo en esta vista; no se guarda ni se envía.
@@ -207,6 +212,39 @@ function initAeriqMap(){
   function buildGroups(){
     const byKey=new Map();for(const r of rows){const k=AeriqDomain.groupKey(r);if(!byKey.has(k))byKey.set(k,[]);byKey.get(k).push(r);}
     groups=[...byKey.values()].map(list=>({samples:AeriqDomain.support(list),radius:Number(list[0].radio_m),unidad:list[0].unidad,umbral_medio:list[0].umbral_medio,umbral_alto:list[0].umbral_alto,simulado:Boolean(list[0].simulado)}));
+    for(const g of groups){g.magnitud=magnitude;g.stops=temperature()?AeriqDomain.RAMPA_TEMPERATURA:AeriqDomain.rampa(g.umbral_medio,g.umbral_alto);}
+    showLegend();
+  }
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // showLegend()
+  //
+  // T60: la leyenda dibuja la misma rampa que el mapa y marca los umbrales. Si las campañas visibles tienen
+  // umbrales distintos, se dibuja la de la primera y se avisa de que cada una usa los suyos.
+  //
+  // ----------------------------------------------------------------
+  function showLegend(){
+    const strip=document.querySelector('.map-legend .scale-strip'),ticks=q('#legend-ticks'),note=q('#legend-thresholds');
+    if(!strip||!ticks||!note)return;
+    const title=q('#legend-title'),levels=q('#legend-levels');
+    if(title)title.textContent=temperature()?'Temperatura del sensor':'Nivel de ozono';
+    if(levels)levels.hidden=temperature();
+    if(temperature()){
+      // Escala fija de 0 a 40 °C: es la temperatura del módulo del sensor, no la del aire.
+      const T=AeriqDomain.RAMPA_TEMPERATURA,top=T[T.length-1][0],pct=v=>`${v/top*100}%`;
+      strip.style.background=`linear-gradient(90deg,${T.map(([v,c])=>`${rgb(c)} ${pct(v)}`).join(',')})`;
+      ticks.replaceChildren(...T.map(([v])=>{const s=document.createElement('span');s.style.left=pct(v);s.textContent=`${v} °C`;return s;}));
+      note.textContent='Temperatura medida en el sensor, no la del aire.'+(rows.some(r=>r.simulado)?' Datos simulados.':'');
+      return;
+    }
+    const g=groups.find(x=>Number.isFinite(Number(x.umbral_medio))&&Number.isFinite(Number(x.umbral_alto)));
+    if(!g){strip.style.background='';ticks.replaceChildren();note.textContent='';return;}
+    const m=Number(g.umbral_medio),a=Number(g.umbral_alto),top=a*1.5,unit=g.unidad||'ppb',pct=v=>`${Math.round(Math.min(100,Math.max(0,v/top*100))*10)/10}%`;
+    strip.style.background=`linear-gradient(90deg,${g.stops.map(([v,c])=>`rgb(${c.join(',')}) ${pct(v)}`).join(',')})`;
+    ticks.replaceChildren(...[m,a].map(v=>{const s=document.createElement('span');s.style.left=pct(v);s.textContent=String(v);return s;}));
+    const mixed=new Set(groups.map(x=>`${x.umbral_medio}|${x.umbral_alto}`)).size>1;
+    note.textContent=mixed?`Cada campaña usa sus umbrales; la escala muestra ${m} y ${a} ${unit}.`:`Moderado desde ${m} ${unit} · alto desde ${a} ${unit}.`;
   }
   // ----------------------------------------------------------------
   //
@@ -256,7 +294,7 @@ function initAeriqMap(){
   //
   // ----------------------------------------------------------------
   function choose(r,pan=true){selected=r;queried=null;const info=q('#map-info');info.hidden=false;info.replaceChildren();
-    const lines=[['strong',r.zona],['p',`${r.valor} ${r.unidad} · ${level(r)}`],['p',utcLabel(r.capturada_en)],['p',`${coord(r.latitud)}, ${coord(r.longitud)}`,'info-coord'],['p',r.simulado?'Datos simulados':'Medición real · no sustituye a estaciones oficiales']];
+    const lines=[['strong',r.zona],['p',temperature()?`Temperatura del sensor: ${AeriqDomain.grados(r.valor)} °C`:`${r.valor} ${r.unidad} · ${level(r)}`],['p',utcLabel(r.capturada_en)],['p',`${coord(r.latitud)}, ${coord(r.longitud)}`,'info-coord'],['p',r.simulado?'Datos simulados':'Medición real · no sustituye a estaciones oficiales']];
     // El nombre del AERIQ solo llega en el mapa de la organización, nunca en el público.
     if(r.dispositivo)lines.splice(1,0,['p',r.dispositivo]);
     for(const [tag,text,cls] of lines){const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;info.append(n);}
@@ -273,7 +311,6 @@ function initAeriqMap(){
     let clipped=false;const size=map.getSize(),width=size.x+2*MARGEN,height=size.y+2*MARGEN;
     // El lienzo cubre la vista actual y un margen; al arrastrar se mueve con el mapa y al terminar se vuelve a calcular.
     canvas.width=width;canvas.height=height;canvas.style.width=`${width}px`;canvas.style.height=`${height}px`;
-    canvas.style.filter=`blur(${blurPx(size)}px)`;
     L.DomUtil.setPosition(canvas,map.containerPointToLayerPoint([-MARGEN,-MARGEN]));
     if(ctx){ctx.clearRect(0,0,width,height);}
     if(ctx&&bufferCtx&&q('#heat-toggle').checked&&rows.length&&size.x>0&&size.y>0){
@@ -285,7 +322,12 @@ function initAeriqMap(){
       const grid=AeriqDomain.raster(groups.map(g=>({...g,radius:radiusOf(g)})),lats,lngs);clipped=grid.recortado;
       if(grid.evaluadas){
         buffer.width=cols;buffer.height=lines;const image=bufferCtx.createImageData(cols,lines);
-        for(let k=0;k<grid.estados.length;k++){const c=RGBA[grid.estados[k]];if(c)image.data.set(c,k*4);}
+        const px=image.data;
+        for(let k=0;k<grid.estados.length;k++){
+          const gi=grid.grupos[k];
+          if(gi>=0){const c=AeriqDomain.colorRampa(grid.valores[k],groups[gi].stops);px[k*4]=c[0];px[k*4+1]=c[1];px[k*4+2]=c[2];px[k*4+3]=ALFA;}
+          else if(grid.estados[k]===Z.insuficiente)px.set(GRIS,k*4);
+        }
         bufferCtx.putImageData(image,0,0);
         ctx.imageSmoothingEnabled=true;ctx.drawImage(buffer,0,0,cols*PASO,lines*PASO);
       }
@@ -293,18 +335,6 @@ function initAeriqMap(){
     if(baseStatus){status.hidden=false;status.textContent=baseStatus+(clipped?' Zonas recortadas por rendimiento: acerca el mapa para verlas completas.':'');}
     else if(clipped){status.hidden=false;status.textContent='Zonas recortadas por rendimiento: acerca el mapa para verlas completas.';}
     else status.hidden=true;
-  }
-  // ----------------------------------------------------------------
-  //
-  // size: N --> blurPx() --> R
-  //
-  // ----------------------------------------------------------------
-  // Difuminado proporcional al radio en pantalla: suaviza el borde sin borrar las zonas pequeñas al alejar el mapa.
-  function blurPx(size){
-    if(typeof map.distance!=='function')return 4;
-    const y=size.y/2,metersPerPx=map.distance(map.containerPointToLatLng([0,y]),map.containerPointToLatLng([100,y]))/100;
-    const radiusPx=(radiusOverride??P.radio)/(metersPerPx||1);
-    return Math.round(Math.max(1,Math.min(10,radiusPx*.35))*10)/10;
   }
   // ----------------------------------------------------------------
   //
@@ -418,11 +448,11 @@ function initAeriqMap(){
     try{
       // Reales y simuladas nunca se mezclan: la casilla elige uno u otro origen.
       const mode=q('#simulated-toggle').checked?'simulated':'real';
-      const result=await Aeriq.consultar_mapa(source==='mine'?'organizacion':'publico',mode==='simulated'?'simulada':'real',Number(q('#public-period')?.value||24));if(id!==requestId)return;rows=result.measurements;truncated=Boolean(result.truncated);directory.hidden=!rows.length;buildGroups();showRadius();
+      const result=await Aeriq.consultar_mapa(source==='mine'?'organizacion':'publico',mode==='simulated'?'simulada':'real',Number(q('#public-period')?.value||24),magnitude);if(id!==requestId)return;rows=result.measurements;truncated=Boolean(result.truncated);directory.hidden=!rows.length;buildGroups();showRadius();
       // Un punto por posición: la lectura más reciente de cada sitio, la misma con la que se pinta la zona (T46).
       // Las anteriores del mismo sitio siguen en la lista de mediciones, pero no se apilan con otros colores en el mapa.
       for(const g of groups)for(const r of g.samples){
-        const marker=L.circleMarker([r.latitud,r.longitud],{radius:6,color:'#fff',weight:2,fillColor:colors[level(r)],fillOpacity:1,bubblingMouseEvents:false}).on('click',()=>choose(r));pins.addLayer(marker);
+        const marker=L.circleMarker([r.latitud,r.longitud],{radius:6,color:'#fff',weight:2,fillColor:pointColor(r),fillOpacity:1,bubblingMouseEvents:false}).on('click',()=>choose(r));pins.addLayer(marker);
       }
       // Lista compacta: de la más reciente a la más antigua y por tandas (con 10.000 mediciones no se pintan todas).
       listRows=[...rows].sort((a,b)=>String(b.capturada_en).localeCompare(String(a.capturada_en)));listShown=0;renderList();
@@ -447,8 +477,8 @@ function initAeriqMap(){
     for(const r of next){
       const button=document.createElement('button');button.type='button';button.className='sensor-list-item';button.dataset.id=r.id;
       const zone=document.createElement('span');zone.className='sl-zone';zone.textContent=r.zona||'Sin zona';
-      const value=document.createElement('span');value.className='sl-value';const dot=document.createElement('i');dot.style.background=colors[level(r)]||'#686d6b';
-      value.append(dot,`${r.valor} ${r.unidad} · ${LEVEL_TEXT[level(r)]||level(r)}`);
+      const value=document.createElement('span');value.className='sl-value';const dot=document.createElement('i');dot.style.background=pointColor(r)||'#686d6b';
+      value.append(dot,temperature()?`${AeriqDomain.grados(r.valor)} °C · sensor`:`${r.valor} ${r.unidad} · ${LEVEL_TEXT[level(r)]||level(r)}`);
       const time=document.createElement('span');time.className='sl-time';time.textContent=utcLabel(r.capturada_en)+(r.dispositivo?` · ${r.dispositivo}`:'');
       button.append(zone,value,time);button.onclick=()=>choose(r);list.append(button);
     }
@@ -483,6 +513,12 @@ function initAeriqMap(){
     refresh();
   }
   for(const b of document.querySelectorAll('#period-switch [data-hours]'))b.onclick=()=>setPeriod(b.dataset.hours);
+  // T69: selector «Ozono / Temperatura». Cambia la magnitud pedida al servidor; el resto de filtros se conserva.
+  for(const b of document.querySelectorAll('#magnitude-switch [data-magnitude]'))b.onclick=()=>{
+    if(b.dataset.magnitude===magnitude)return;magnitude=b.dataset.magnitude;
+    for(const o of document.querySelectorAll('#magnitude-switch [data-magnitude]')){const on=o===b;o.classList.toggle('selected',on);o.setAttribute('aria-checked',String(on));}
+    refresh();
+  };
   // Al activar «Zonas con mediciones» sin ninguna en la vista, el mapa se aleja hasta verlas todas.
   q('#coverage-toggle').onchange=e=>{drawCoverage();if(e.target.checked&&rows.length&&!inView())fitAll();};
   // «Mi organización» solo tiene sentido con una cuenta vinculada a una organización.
@@ -598,7 +634,64 @@ function initAeriqMap(){
   document.addEventListener('click',e=>{if(!e.target.closest('.map-search-wrap'))closeResults();});
   q('#export-sensor').onclick=()=>{if(!selected){toast('Selecciona una medición pública.','warn');return;}const r=selected;const csv=AeriqDomain.csv([{...r,dispositivo:'Medición pública #'+r.id,campana:r.campaignId}]);const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='AERIQ-medicion-publica.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);};
   // Sin espera: tras un zoom el lienzo anterior quedaría a otra escala. Calcular la vista cuesta pocos milisegundos.
-  map.on('moveend',()=>{drawZones();updateHint();});map.on('resize',drawZones);
+  // ================================================================
+  // BLOQUE · Estaciones oficiales (T75/HU45)
+  // Este bloque: capa aparte con las estaciones de las redes oficiales (OpenAQ), su último dato y la fuente.
+  // No entra en la interpolación, la lista, el CSV ni el asistente; las unidades se muestran tal cual.
+  // ================================================================
+  const stationsLayer=L.layerGroup(),stationsToggle=q('#stations-toggle'),stationsNote=q('#stations-note');
+  const stationsHelp=stationsNote?.textContent||'';
+  let stationsCenter=null,stationsTicket=0;
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // s: Estacion --> stationPopup() --> Elemento
+  //
+  // ----------------------------------------------------------------
+  const stationPopup=s=>{
+    const box=document.createElement('div');box.className='station-popup';
+    const h=document.createElement('strong');h.textContent=s.name;box.append(h);
+    const who=document.createElement('p');who.className='station-owner';who.textContent=['Estación oficial',s.owner].filter(Boolean).join(' · ');box.append(who);
+    const dl=document.createElement('dl');
+    for(const r of s.readings){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=r.label;dd.textContent=`${Number(r.value).toLocaleString('es-ES',{maximumFractionDigits:1})} ${r.units}`;dl.append(dt,dd);}
+    box.append(dl);
+    const when=document.createElement('p');when.className='station-when';when.textContent='Último dato: '+AeriqDomain.when(s.updatedAt)+'. Los datos recientes pueden ser provisionales.';box.append(when);
+    const src=document.createElement('p');src.className='station-source';
+    const names=s.attribution.map(a=>a.name).filter(Boolean);
+    src.append('Fuente: ');const a=document.createElement('a');a.href='https://openaq.org';a.target='_blank';a.rel='noopener';a.textContent='OpenAQ';src.append(a);
+    if(names.length)src.append(' · '+names.join(', '));box.append(src);
+    return box;
+  };
+  // ----------------------------------------------------------------
+  //
+  // # effects: accede a la red, redibuja el mapa
+  // force: B --> loadStations()
+  //
+  // Consulta otra vez solo si el centro se ha movido más de ~10 km (el servidor redondea el centro a 0,1°).
+  //
+  // ----------------------------------------------------------------
+  const loadStations=async(force=false)=>{
+    if(!stationsToggle?.checked)return;
+    const c=map.getCenter();
+    if(!force&&stationsCenter&&AeriqDomain.distance([stationsCenter.lat,stationsCenter.lng],[c.lat,c.lng])<10000)return;
+    stationsCenter=c;const ticket=++stationsTicket;stationsNote.textContent='Buscando estaciones oficiales…';
+    try{
+      const data=await Aeriq.estaciones_oficiales(c.lat,c.lng);if(ticket!==stationsTicket||!stationsToggle.checked)return;
+      stationsLayer.clearLayers();
+      for(const s of data.stations){
+        const icon=L.divIcon({className:'station-mark',html:'<span aria-hidden="true"></span>',iconSize:[22,22],iconAnchor:[11,11]});
+        L.marker([s.latitude,s.longitude],{icon,title:`Estación oficial ${s.name}`,keyboard:true,zIndexOffset:500}).bindPopup(stationPopup(s),{maxWidth:260,autoPanPaddingTopLeft:[16,150],autoPanPaddingBottomRight:[16,90]}).addTo(stationsLayer);
+      }
+      stationsNote.textContent=!data.available?`Estaciones oficiales no disponibles: ${data.reason}`
+        :data.stations.length?`${data.stations.length} ${data.stations.length===1?'estación oficial':'estaciones oficiales'} a menos de 25 km. Fuente: OpenAQ. No se mezclan con las mediciones de AERIQ.`
+        :'No hay estaciones oficiales con datos recientes a menos de 25 km del centro del mapa.';
+    }catch(e){if(ticket===stationsTicket){stationsCenter=null;stationsNote.textContent='No se han podido consultar las estaciones oficiales. Vuelve a intentarlo más tarde.';}}
+  };
+  if(stationsToggle)stationsToggle.onchange=()=>{
+    if(stationsToggle.checked){stationsLayer.addTo(map);void loadStations(true);}
+    else{stationsTicket++;stationsLayer.remove();stationsLayer.clearLayers();stationsCenter=null;stationsNote.textContent=stationsHelp;}
+  };
+  map.on('moveend',()=>{drawZones();updateHint();void loadStations();});map.on('resize',drawZones);
   refresh();
   const timer=setInterval(()=>{if(!document.hidden)refresh();},30000);window.addEventListener('pagehide',()=>{clearInterval(timer);map.remove();},{once:true});
 }

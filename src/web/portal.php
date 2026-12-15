@@ -10,7 +10,7 @@ declare(strict_types=1);
 require_once __DIR__.'/server/AeriqHttp.php';
 try {
     $u=aeriq_web_user();$action=(string)($_GET['action']??'dashboard');$method=$_SERVER['REQUEST_METHOD']??'GET';
-    if ($action==='map' && $method==='GET') auth_responder(200,aeriq_consultar_mapa(aeriq_portal_access($u,$action,$method,$_GET),'organizacion',(string)($_GET['mode']??'real'),aeriq_map_hours($_GET['hours']??24)));
+    if ($action==='map' && $method==='GET') auth_responder(200,aeriq_consultar_mapa(aeriq_portal_access($u,$action,$method,$_GET),'organizacion',(string)($_GET['mode']??'real'),aeriq_map_hours($_GET['hours']??24),aeriq_map_magnitude($_GET['magnitude']??'ozono')));
     if ($action==='requests' && $method==='GET') {
         $access=aeriq_portal_access($u,$action,$method);auth_responder(200,aeriq_consultar_panel($access,'solicitudes'));
     }
@@ -27,7 +27,13 @@ try {
         $c=aeriq_portal_access($u,$action,$method);auth_responder(200,aeriq_request_reopen($c,aeriq_json_body()));
     }
     // El operador consulta su campaña (solo lectura); el resto del panel exige informes.
-    if ($action==='my-campaign' && $method==='GET') auth_responder(200,aeriq_my_campaign(aeriq_portal_access($u,$action,$method)));
+    // T73: comparación de zonas con los datos de la campaña del admin (informes.ver).
+    if ($action==='compare' && $method==='GET') {require_once __DIR__.'/server/Comparacion.php';auth_responder(200,aeriq_compare(aeriq_ready($u,'informes.ver'),$_GET));}
+    // T72: «Mi campaña» lleva también el resumen de actividad del portador (horas, km y mediciones).
+    if ($action==='my-campaign' && $method==='GET') {
+        require_once __DIR__.'/server/Actividad.php';$c=aeriq_portal_access($u,$action,$method);
+        auth_responder(200,aeriq_my_campaign($c)+['activity'=>aeriq_activity($c)]);
+    }
     $a=aeriq_portal_access($u,$action,$method,$_GET);
     // HU36: avisos entre personas. Para todas las cuentas de la organización (también operadores).
     if (str_starts_with($action,'notice')) auth_responder(200,aeriq_notice_route($a,$method,$action));

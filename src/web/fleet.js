@@ -71,8 +71,11 @@ async function initFleet(){
   // mountTable() --> Datos
   //
   // ----------------------------------------------------------------
-  const mountTable=()=>{view=AeriqDeviceTable.mount(host,{columns:['nombre','actividad','operador','ultima','bateria'],
-    action:d=>{if(!admin)return document.createTextNode('Consulta');const b=create('button','Editar');b.type='button';b.className='text-link';b.title='Editar, asignar o eliminar este sensor';b.setAttribute('aria-label',`Editar ${d.nombre}`);b.onclick=()=>edit(d);return b;},
+  const mountTable=()=>{view=AeriqDeviceTable.mount(host,{columns:['nombre','actividad','operador','ultima'],
+    action:d=>{if(!admin)return document.createTextNode('Consulta');const box=create('span');box.className='device-actions';const b=create('button','Editar');b.type='button';b.className='text-link';b.title='Editar, asignar o eliminar este sensor';b.setAttribute('aria-label',`Editar ${d.nombre}`);b.onclick=()=>edit(d);box.append(b);
+      // T59/H14: escribir al operador del sensor (solo si es de tu campaña y el aviso está disponible).
+      if(d.trabajador_id&&window.AeriqNotices?.canWrite(d.trabajador_id)){const m=create('button','Mensaje');m.type='button';m.className='text-link';m.title=`Escribir a ${d.trabajador} sobre este sensor`;m.setAttribute('aria-label',`Escribir a ${d.trabajador} sobre ${d.nombre}`);m.onclick=()=>window.AeriqNotices.compose(d.trabajador_id,`Sensor ${d.nombre}`);box.append(m);}
+      return box;},
     empty:'Todavía no hay AERIQ registrados en tu campaña.'});};
   // ----------------------------------------------------------------
   //
@@ -80,7 +83,7 @@ async function initFleet(){
   // refresh()
   //
   // ----------------------------------------------------------------
-  async function refresh(){const data=await Aeriq.consultar_panel('resumen');devices=data.devices;workers=data.workers;campaigns=data.campaigns;selectOptions(worker,workers.filter(w=>Number(w.puede_medir)&&(Number(w.activo)||Number(w.cambiar_clave))),w=>w.nombre+' '+w.apellidos);if(!view)mountTable();view.set(devices);}
+  async function refresh(){await window.AeriqNotices?.ready().catch(()=>{});const data=await Aeriq.consultar_panel('resumen');devices=data.devices;workers=data.workers;campaigns=data.campaigns;selectOptions(worker,workers.filter(w=>Number(w.puede_medir)&&(Number(w.activo)||Number(w.cambiar_clave))),w=>w.nombre+' '+w.apellidos);if(!view)mountTable();view.set(devices);}
   $f('#device-modal-close').onclick=()=>modal.close();
   // Eliminar: el servidor decide si se borra (sin mediciones reales) o se da de baja (las conserva).
   const remove=$f('#device-delete');
@@ -97,6 +100,8 @@ async function initFleet(){
   };
   $f('#add-device').onclick=()=>edit(null);
   // Si el equipo cambia (alta, baja o borrado de una persona), su sensor puede quedar libre: se recarga la tabla.
+  // T59: el mensaje al operador se envía desde la tabla; la confirmación sale aquí porque la sección de avisos está oculta.
+  addEventListener('aeriq:notice-sent',e=>say(e.detail,'ok'));
   addEventListener('aeriq:team-changed',()=>{refresh().catch(error=>say(error.message,'error'));});
   form.onsubmit=async e=>{e.preventDefault();const button=form.querySelector('[type="submit"]');button.disabled=true;try{await Aeriq.portal('device',{...(current?{id:current.id}:{}),name:name.value,address:address.value,worker:worker.value,active:current?active.checked:true,simulated:current?Boolean(Number(current.simulado)):false});modal.close();await refresh();window.dispatchEvent(new Event('aeriq:fleet-changed'));say('Sensor guardado en tu campaña.','ok');}catch(error){say(error.message,'error');}finally{button.disabled=false;}};
   try{const {user}=await AeriqAuth.session();if(!user){location.href='login.html';return;}if(user.mustChangePassword){location.href='cambiar-clave.html';return;}admin=(user.permissions||[]).includes('equipo.gestionar');$f('#add-device').hidden=!admin;await refresh();}

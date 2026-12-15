@@ -54,11 +54,6 @@ public final class AeriqBleController {
     public String selectedAddress;
     public long lastAdvertisementAt;
     public int sensorDiagnostic = -1;
-    public int batteryPercent = -1;
-    /** El % llega estimado por el sensor (tiempo de uso), no medido. */
-    public boolean batteryEstimated;
-    public long batteryAt;
-    public java.util.function.BiConsumer<String, Integer> onBattery;
     public LiveMeasurement lastO3, lastTemperature;
     public String preferredAddress;
     public Runnable onAutoSelect;
@@ -401,11 +396,8 @@ public final class AeriqBleController {
         lastAdvertisementAt = Math.max(lastAdvertisementAt, received);
         sensorDiagnostic = diagnostic;
         if (reading.typeId == IBeaconParser.BATTERY_ID) {
-            // La batería es estado del sensor: se muestra y se envía aparte, nunca como medición.
-            batteryPercent = reading.value;
-            batteryEstimated = reading.estimated;
-            batteryAt = received;
-            if (onBattery != null) onBattery.accept(address, reading.value);
+            // T56: el firmware aún anuncia la batería (tipo 16); cuenta como señal del sensor, pero no se
+            // muestra, no se envía y nunca es una medición.
             return;
         }
         if (reading.typeId == IBeaconParser.STATUS_ID) {
@@ -495,9 +487,6 @@ public final class AeriqBleController {
         selectedAddress = null;
         lastAdvertisementAt = 0;
         sensorDiagnostic = -1;
-        batteryPercent = -1;
-        batteryEstimated = false;
-        batteryAt = 0;
         lastO3 = null;
         lastTemperature = null;
         seen.clear();

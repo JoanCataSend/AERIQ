@@ -110,6 +110,45 @@ public final class AeriqFieldClient implements AutoCloseable {
 
     // ----------------------------------------------------------------
     //
+    // # effects: accede a la red, usa otros hilos o temporizadores
+    // +
+    //         campaignComparison() -->
+    //
+    // T73: comparación de zonas con los datos de la campaña del admin (mobile-team.php?action=compare).
+    // Síncrono: lo llama la pantalla «Comparar zonas» desde su propio hilo de trabajo.
+    //
+    // ----------------------------------------------------------------
+    public JSONObject campaignComparison(int hours) throws Exception {
+        String credential = token.get();
+        if (credential == null) throw new IllegalStateException("Inicia sesión");
+        JsonHttp.Response response = JsonHttp.request(ApiRoutes.TEAM + "?action=compare&period=" + hours, null, credential);
+        if (!response.ok()) throw new IllegalStateException(response.message());
+        return response.json;
+    }
+
+    // ----------------------------------------------------------------
+    //
+    // # effects: accede a la red, usa otros hilos o temporizadores
+    // +
+    //         summary() -->
+    //
+    // T72: resumen de actividad del portador (field.php?action=summary). null si no se ha podido leer.
+    //
+    // ----------------------------------------------------------------
+    public void summary(BiConsumer<ActivitySummary, String> done) {
+        String credential = token.get();
+        if (credential == null) { done.accept(null, "Inicia sesión"); return; }
+        worker.execute(() -> {
+            ActivitySummary value = null; String error = null;
+            try { value = ActivitySummary.fromJson(request(credential, "summary", null).getJSONObject("summary")); }
+            catch (Exception failure) { error = failure.getMessage(); }
+            ActivitySummary result = value; String message = error;
+            main.post(() -> { if (!closed && credential.equals(token.get())) done.accept(result, message); });
+        });
+    }
+
+    // ----------------------------------------------------------------
+    //
     // # effects: accede a la red, usa otros hilos o temporizadores, escribe archivos
     // +
     //         history() -->
@@ -342,33 +381,6 @@ public final class AeriqFieldClient implements AutoCloseable {
             } catch (Exception failure) { error = failure.getMessage(); }
             String message = error;
             main.post(() -> { if (!closed && credential.equals(token.get())) done.accept(message); });
-        });
-    }
-
-    /**
-     * Envía la batería del sensor asignado. No pasa por la cola de lecturas: si falla, el sensor
-     * la vuelve a anunciar en el siguiente ciclo y se reintenta más tarde.
-     */
-    // ----------------------------------------------------------------
-    //
-    // # effects: accede a la red, usa otros hilos o temporizadores
-    // + assignment: OrbAssignment, address: Text, percent: Z, captured_at_millis: Z
-    //     -->
-    //         battery() <--
-    //
-    // ----------------------------------------------------------------
-    public void battery(OrbAssignment assignment, String address, int percent, long capturedAtMillis) {
-        String credential = token.get();
-        if (credential == null || assignment == null || assignment.simulated) return;
-        sender.execute(() -> {
-            try {
-                SimpleDateFormat date = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.ROOT);
-                date.setTimeZone(TimeZone.getTimeZone("UTC"));
-                JsonHttp.request(ApiRoutes.FIELD + "?action=battery", JsonHttp.object("deviceId", assignment.id,
-                    "address", address, "percent", percent, "capturedAt", date.format(new Date(capturedAtMillis))), credential);
-            } catch (Exception ignored) {
-                // Dato de estado, no medición: no se guarda en la cola ni se avisa al usuario.
-            }
         });
     }
 

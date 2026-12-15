@@ -36,7 +36,7 @@ public final class WorkScreens {
 
     // ================================================================
     // BLOQUE · Mi sensor y Tu día
-    // Este bloque: pantalla del operador: lectura en directo, batería, distancia del día y lecturas
+    // Este bloque: pantalla del operador: lectura en directo, distancia del día y lecturas
     // recientes.
     // ================================================================
 
@@ -55,7 +55,7 @@ public final class WorkScreens {
         final OrbAssignment selected = found;
         double medium = selected == null ? 60 : selected.medium, high = selected == null ? 100 : selected.high;
 
-        // ---- Tarjeta del sensor: foto, nombre, recepción, Bluetooth y batería
+        // ---- Tarjeta del sensor: foto, nombre, recepción y Bluetooth
         LinearLayout device = panel(body, 16);
         LinearLayout deviceRow = ui.row();
         ImageView photo = ui.photo(R.drawable.pbio_sensor_thumb, 16);
@@ -83,14 +83,6 @@ public final class WorkScreens {
         bluetoothParams.gravity = android.view.Gravity.END;
         bluetoothParams.bottomMargin = ui.dp(6);
         status.addView(bluetooth, bluetoothParams);
-        LinearLayout batteryRow = ui.row();
-        ImageView batteryIcon = ui.image(R.drawable.ic_battery, 20, 20);
-        batteryIcon.setColorFilter(MUTED);
-        batteryRow.addView(batteryIcon, new LinearLayout.LayoutParams(ui.dp(20), ui.dp(20)));
-        TextView battery = ui.text("—", 14, false, MUTED);
-        battery.setPadding(ui.dp(5), 0, 0, 0);
-        batteryRow.addView(battery);
-        status.addView(batteryRow);
         deviceRow.addView(status);
         if (activity.getResources().getConfiguration().fontScale >= 1.5f) {
             deviceRow.removeAllViews(); deviceRow.setOrientation(LinearLayout.VERTICAL);
@@ -184,6 +176,43 @@ public final class WorkScreens {
         day.addView(stripAxis, new LinearLayout.LayoutParams(-1, -2));
         distance.setText(distanceToday(mine));
 
+        // ---- T72: tu actividad. Solo datos del servidor (lecturas de ozono válidas y reales), sin puntos ni medallas.
+        LinearLayout summaryPanel = panel(body, 20);
+        TextView summaryTitle = ui.text("Tu actividad", 20, true, INK);
+        summaryTitle.setPadding(0, 0, 0, ui.dp(4));
+        summaryPanel.addView(summaryTitle);
+        TextView summaryNote = ui.text("Mediciones de ozono válidas que ya han llegado al servidor.", 13, false, MUTED);
+        summaryNote.setPadding(0, 0, 0, ui.dp(12));
+        summaryPanel.addView(summaryNote);
+        ActivitySummary summary = activity.activitySummary();
+        LinearLayout summaryTiles = ui.row();
+        TextView hours = tile(summaryTiles, "Tiempo");
+        summaryTiles.addView(new android.view.View(activity), new LinearLayout.LayoutParams(ui.dp(8), 1));
+        TextView km = tile(summaryTiles, "Distancia");
+        summaryTiles.addView(new android.view.View(activity), new LinearLayout.LayoutParams(ui.dp(8), 1));
+        TextView count = tile(summaryTiles, "Mediciones");
+        for (TextView value : new TextView[]{hours, km, count}) value.setTextSize(18); // tres en fila: «12 h 30 min» cabe
+        Runnable showSummary = () -> {
+            if (summary == null) { hours.setText("—"); km.setText("—"); count.setText("—"); return; }
+            ActivitySummary.Period period = summary.at(activity.activityPeriod());
+            hours.setText(ActivitySummary.duration(period.seconds));
+            km.setText(ActivitySummary.distance(period.meters));
+            count.setText(ActivitySummary.count(period.count));
+        };
+        ui.segments(summaryPanel, ActivitySummary.LABELS, activity.activityPeriod(), option -> {
+            activity.setActivityPeriod(option);
+            showSummary.run();
+        });
+        android.view.View gap = new android.view.View(activity);
+        summaryPanel.addView(gap, new LinearLayout.LayoutParams(1, ui.dp(12)));
+        summaryPanel.addView(summaryTiles, new LinearLayout.LayoutParams(-1, -2));
+        if (summary == null) {
+            TextView pending = ui.text("Se mostrará cuando haya conexión con el servidor.", 13, false, MUTED);
+            pending.setPadding(0, ui.dp(10), 0, 0);
+            summaryPanel.addView(pending);
+        }
+        showSummary.run();
+
         // ---- Estado y configuración
         LinearLayout shortcuts = ui.row();
         shortcuts.addView(shortcut(R.drawable.ic_pulse, "Estado del sensor", true,
@@ -245,10 +274,6 @@ public final class WorkScreens {
             dot.setShape(android.graphics.drawable.GradientDrawable.OVAL);
             dot.setColor(dotColor);
             receptionDot.setBackground(dot);
-            // Batería en directo del sensor; si no llega, la última guardada. «≈» si el sensor no tiene
-            // medidor y la estima por tiempo de uso.
-            battery.setText(ble.batteryPercent >= 0 ? (ble.batteryEstimated ? "≈" : "") + ble.batteryPercent + "%"
-                : selected != null && selected.batteryPercent >= 0 ? selected.batteryPercent + "% (última)" : "—");
 
             List<SensorWidgets.Point> points = new ArrayList<>(today);
             Double current = null;

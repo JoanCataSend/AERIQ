@@ -79,7 +79,7 @@ def main():
         sql('CREATE DATABASE aeriq_test CHARACTER SET utf8mb4; USE aeriq_test;'+schema)
         password='Integration-Only-2026!'
         hashed=subprocess.check_output([opt.php,'-r',f'echo password_hash("{password}", PASSWORD_DEFAULT);'],text=True).strip()
-        sql(f"USE aeriq_test; INSERT INTO organizaciones(nombre) VALUES('Org A'),('Org B'); INSERT INTO usuarios(nombre,apellidos,email,password_hash,verificado_en) VALUES('Admin','A','admin-a@example.test','{hashed}',NOW()),('Admin','B','admin-b@example.test','{hashed}',NOW()),('Comercial','CN','sales@example.test','{hashed}',NOW()); UPDATE usuarios SET organizacion_id=1,rol_id=(SELECT id FROM roles WHERE codigo='admin') WHERE id=1; UPDATE usuarios SET organizacion_id=2,rol_id=(SELECT id FROM roles WHERE codigo='admin') WHERE id=2; UPDATE usuarios SET rol_id=(SELECT id FROM roles WHERE codigo='comercial') WHERE id=3;")
+        sql(f"USE aeriq_test; INSERT INTO organizaciones(nombre) VALUES('Org A'),('Org B'); INSERT INTO usuarios(nombre,apellidos,email,password_hash,verificado_en) VALUES('Admin','A','admin-a@example.test','{hashed}',NOW()),('Admin','B','admin-b@example.test','{hashed}',NOW()),('Comercial','CN','sales@example.test','{hashed}',NOW()); UPDATE usuarios SET organizacion_id=(SELECT id FROM organizaciones WHERE nombre='Org A'),rol_id=(SELECT id FROM roles WHERE codigo='admin') WHERE email='admin-a@example.test'; UPDATE usuarios SET organizacion_id=(SELECT id FROM organizaciones WHERE nombre='Org B'),rol_id=(SELECT id FROM roles WHERE codigo='admin') WHERE email='admin-b@example.test';")
         # 1-instalar.sql: sin nombre de base, borra tablas y vistas anteriores, se puede repetir y los IDs de cuenta no se reutilizan.
         sql('CREATE DATABASE aeriq_install_test CHARACTER SET utf8mb4; USE aeriq_install_test; CREATE TABLE tabla_antigua(id INT); CREATE VIEW vista_antigua AS SELECT * FROM tabla_antigua;')
         previous_admin=0
@@ -94,8 +94,11 @@ def main():
             # 2-simulacion.sql: repetible, sin duplicados, una campaña por cuenta y un AERIQ por operador.
             for _ in range(2):
                 sql('USE aeriq_install_test;'+simulation)
-                assert sql('USE aeriq_install_test; SELECT COUNT(*) FROM mediciones WHERE simulado=1')=='764'
-                assert sql('USE aeriq_install_test; SELECT COUNT(*) FROM usuarios')=='5'
+                assert sql('USE aeriq_install_test; SELECT COUNT(*) FROM mediciones WHERE simulado=1')=='788'
+                assert sql('USE aeriq_install_test; SELECT COUNT(*) FROM usuarios')=='11'
+                # T58: un sensor en cada estado (sin actividad reciente, inactivo, sin uso, de baja y sin operador).
+                assert sql("USE aeriq_install_test; SELECT GROUP_CONCAT(activo ORDER BY direccion_ble) FROM dispositivos WHERE direccion_ble LIKE 'D0:00:00:00:00:C%'")=='1,1,1,0,1'
+                assert sql("USE aeriq_install_test; SELECT COUNT(*) FROM asignaciones a JOIN dispositivos d ON d.id=a.dispositivo_id WHERE d.direccion_ble IN ('D0:00:00:00:00:C4','D0:00:00:00:00:C5') AND a.finalizada_en IS NULL")=='0'
                 assert sql('USE aeriq_install_test; SELECT COUNT(*) FROM solicitudes_historial')=='6'
                 assert sql("USE aeriq_install_test; SELECT COUNT(*) FROM usuarios u JOIN roles r ON r.id=u.rol_id WHERE r.codigo<>'admin' AND u.campana_id IS NULL")=='0'
                 assert sql('USE aeriq_install_test; SELECT MAX(n) FROM (SELECT COUNT(*) n FROM asignaciones WHERE finalizada_en IS NULL GROUP BY trabajador_id) t')=='1'
@@ -221,11 +224,11 @@ class PHPMailer {
         saved=next(c for c in board['campaigns'] if c['id']==cid)
         assert saved['zona']=='UPV' and float(saved['umbral_medio'])==60 and float(saved['umbral_alto'])==100
         expect(422,'portal.php?action=campaign',{**campaign,'id':cid,'medium':90,'high':80},'a')
-        # T25: el radio de interpolación es configurable por campaña solo entre 20 y 50 m; por defecto 30.
+        # T25/T61: el radio de interpolación es configurable por campaña solo entre 20 y 100 m; por defecto 30.
         assert int(saved['radio_m'])==30
-        for bad in (19,51,0,'30.5'):
+        for bad in (19,101,0,'30.5'):
             expect(422,'portal.php?action=campaign',{**campaign,'id':cid,'radius':bad},'a')
-        for good in (20,50,40):
+        for good in (20,100,40):
             expect(200,'portal.php?action=campaign',{**campaign,'id':cid,'radius':good},'a')
             assert int(next(c for c in expect(200,'portal.php?action=dashboard',identity='a')['campaigns'] if c['id']==cid)['radio_m'])==good
         # El formulario del panel envía siempre el radio; sin él, el servidor vuelve al valor por defecto.
@@ -360,19 +363,15 @@ class PHPMailer {
         both=expect(200,f"portal.php?action=readings&campaign={own['campana_id']}&type=all",identity='a')['readings']
         assert {row['unidad'] for row in both}=={'ppb','°C'}
         expect(422,'portal.php?action=readings&type=99',identity='a')
-        # Batería anunciada por el sensor real: se guarda, no se duplica y aparece en app y panel.
+        # T56: la batería ya no se registra ni se muestra en la app ni en el panel.
         now=dt.datetime.now(dt.timezone.utc).isoformat(timespec='milliseconds').replace('+00:00','Z')
         battery={'deviceId':own['id'],'address':own['direccion_ble'],'percent':57,'capturedAt':now}
-        assert expect(200,'field.php?action=battery',battery,token=token)['stored'] is True
-        assert expect(200,'field.php?action=battery',battery,token=token)['stored'] is False
-        expect(422,'field.php?action=battery',{**battery,'percent':101},token=token)
-        expect(403,'field.php?action=battery',{**battery,'address':'AA:BB:CC:DD:EE:99'},token=token)
-        assert expect(200,'field.php?action=battery',{**battery,'percent':55},token=token)['stored'] is True
+        expect(410,'field.php?action=battery',battery,token=token)
         mine=next(row for row in expect(200,'field.php',token=token)['assignments'] if row['id']==own['id'])
-        assert int(mine['bateria_pct'])==55 and mine['bateria_en']
+        assert 'bateria_pct' not in mine
         board_device=next(d for d in expect(200,'portal.php?action=dashboard',identity='a')['devices'] if d['id']==own['id'])
-        assert int(board_device['bateria_pct'])==55
-        assert sql(f"USE aeriq_test; SELECT COUNT(*) FROM lecturas_bateria WHERE dispositivo_id={own['id']}")=='2'
+        assert 'bateria_pct' not in board_device
+        assert sql(f"USE aeriq_test; SELECT COUNT(*) FROM lecturas_bateria WHERE dispositivo_id={own['id']}")=='0'
         # GPS real: aparece en el mapa privado y sigue excluido del mapa público.
         gps={**actual,'eventId':str(uuid.uuid4()),'latitude':38.99665,'longitude':-0.166,'accuracy':8}
         expect(200,'field.php',gps,token=token)

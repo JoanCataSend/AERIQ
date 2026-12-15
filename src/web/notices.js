@@ -60,7 +60,9 @@
   // ----------------------------------------------------------------
   async function load(keep){
     try{
-      const d=await Aeriq.portal('notices');state.list=d.notices;state.contacts=d.contacts;state.loaded=true;badge(d.unread);
+      const d=await Aeriq.portal('notices');state.list=d.notices;state.contacts=d.contacts;const first=!state.loaded;state.loaded=true;badge(d.unread);
+      // T59/H14: las tablas de sensores pintan sus botones de mensaje cuando ya se sabe a quién se puede escribir.
+      if(first)window.dispatchEvent(new Event('aeriq:contacts-ready'));
       $('#notice-new').disabled=!d.contacts.length;$('#notice-new').title=d.contacts.length?'':'No hay nadie a quien puedas escribir todavía.';
       renderList();
       if(keep&&state.selected)await open(state.selected,false);else if(!state.selected)renderEmpty();
@@ -132,15 +134,36 @@
   }
   // Nuevo mensaje: el destinatario se elige entre las personas a las que la cuenta puede escribir.
   const modal=$('#notice-modal'),form=$('#notice-form');
-  $('#notice-new').onclick=()=>{
-    form.reset();const to=form.elements.namedItem('to');
-    to.replaceChildren(new Option('Elige a quién escribir',''),...state.contacts.map(c=>new Option(`${c.nombre} · ${c.rol}${c.campana?' · '+c.campana:''}`,c.id)));
-    modal.showModal();
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // to: None | N, subject: None | Text --> compose()
+  //
+  // Abre el formulario de mensaje nuevo; con to y subject llega ya relleno (T59, desde la tabla de sensores).
+  //
+  // ----------------------------------------------------------------
+  function compose(to,subject){
+    // El diálogo vive en la sección de avisos, que puede estar oculta: se saca al body para que se vea desde cualquier sección.
+    if(modal.parentElement!==document.body)document.body.append(modal);
+    form.reset();const select=form.elements.namedItem('to');
+    select.replaceChildren(new Option('Elige a quién escribir',''),...state.contacts.map(c=>new Option(`${c.nombre} · ${c.rol}${c.campana?' · '+c.campana:''}`,c.id)));
+    if(to)select.value=String(to);if(subject)form.elements.namedItem('subject').value=subject;
+    modal.showModal();(to?form.elements.namedItem('message'):select).focus();
+  }
+  $('#notice-new').onclick=()=>compose();
+  // T59: otras secciones (la tabla de sensores) escriben a una persona sin salir de donde están.
+  // Solo se ofrece a quien el servidor deja escribir; el servidor lo vuelve a comprobar al enviar.
+  window.AeriqNotices={
+    canWrite:id=>state.contacts.some(c=>Number(c.id)===Number(id)),
+    // H14: el admin principal avisa al admin de la campaña del sensor (el servidor solo le deja escribir a admins de campaña).
+    campaignAdmin:campaign=>state.contacts.find(c=>campaign&&c.campana===campaign)||null,
+    ready:()=>state.loaded?Promise.resolve():load(false),
+    compose
   };
   $('#notice-modal-close').onclick=()=>modal.close();
   form.onsubmit=async e=>{e.preventDefault();if(!form.reportValidity())return;const b=form.querySelector('[type=submit]');b.disabled=true;
     try{const d=Object.fromEntries(new FormData(form));const r=await Aeriq.portal('notice-create',{to:Number(d.to),subject:d.subject,message:d.message});
-      modal.close();status(r.message,'ok');state.selected=r.id;state.filter='open';await load(true);}
+      modal.close();status(r.message,'ok');if(panel.hidden)window.dispatchEvent(new CustomEvent('aeriq:notice-sent',{detail:r.message}));state.selected=r.id;state.filter='open';await load(true);}
     catch(err){status(err.message,'error');}finally{b.disabled=false;}};
 
   // Arranque: solo cuentas de una organización. El contador se refresca cada minuto mientras el panel está abierto.

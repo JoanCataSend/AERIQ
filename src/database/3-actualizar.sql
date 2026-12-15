@@ -165,5 +165,12 @@ CREATE TABLE IF NOT EXISTS aviso_peticiones (
   CONSTRAINT fk_peticion_aviso FOREIGN KEY (aviso_id) REFERENCES avisos(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- ------------------------------------------------------------ Radio de interpolación hasta 100 m (T61)
+-- El CHECK antiguo (20-50 m) no tenía nombre: se busca por su condición, se quita y se crea con nombre.
+SET @radio_check := (SELECT CONSTRAINT_NAME FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='campanas' AND CHECK_CLAUSE LIKE '%radio_m%' LIMIT 1);
+SET @radio_sql := IF(@radio_check IS NULL,'SELECT 1',CONCAT('ALTER TABLE campanas DROP CONSTRAINT `',@radio_check,'`'));
+PREPARE radio_stmt FROM @radio_sql; EXECUTE radio_stmt; DEALLOCATE PREPARE radio_stmt;
+ALTER TABLE campanas ADD CONSTRAINT campana_radio CHECK (radio_m BETWEEN 20 AND 100);
+
 SELECT 'Base actualizada' AS resultado,
  (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE') AS tablas;

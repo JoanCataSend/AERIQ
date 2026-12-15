@@ -173,7 +173,7 @@ final class AeriqRepository {
         return [
             'campaign'=>self::one(AeriqQueryCatalog::Q_AERIQ_MY_CAMPAIGN_1.AeriqQueryCatalog::UMBRALES_O3.AeriqQueryCatalog::Q_AERIQ_MY_CAMPAIGN_2.AeriqQueryCatalog::ESTADO_CAMPANA.AeriqQueryCatalog::Q_AERIQ_MY_CAMPAIGN_3.AeriqQueryCatalog::JOIN_UMBRALES_O3.AeriqQueryCatalog::Q_AERIQ_MY_CAMPAIGN_4,[$campaignId,$organizationId]),
             'admins'=>self::rows(AeriqQueryCatalog::Q_AERIQ_MY_CAMPAIGN_5,[$campaignId]),
-            'sensor'=>self::one(AeriqQueryCatalog::Q_AERIQ_MY_CAMPAIGN_6.AeriqQueryCatalog::BATERIA.AeriqQueryCatalog::Q_AERIQ_MY_CAMPAIGN_7,[$workerId]),
+            'sensor'=>self::one(AeriqQueryCatalog::Q_AERIQ_MY_CAMPAIGN_6.AeriqQueryCatalog::Q_AERIQ_MY_CAMPAIGN_7,[$workerId]),
             'readings'=>self::rows(AeriqQueryCatalog::Q_AERIQ_MY_CAMPAIGN_8,[$workerId,$campaignId]),
         ];
     }
@@ -189,7 +189,7 @@ final class AeriqRepository {
     //
     // ----------------------------------------------------------------
     public static function assignments(int $organizationId,int $workerId): array {
-        return self::rows(AeriqQueryCatalog::Q_AERIQ_ASSIGNMENTS_1.AeriqQueryCatalog::UMBRALES_O3.AeriqQueryCatalog::Q_AERIQ_ASSIGNMENTS_2.AeriqQueryCatalog::BATERIA.AeriqQueryCatalog::Q_AERIQ_ASSIGNMENTS_3.AeriqQueryCatalog::JOIN_UMBRALES_O3.AeriqQueryCatalog::Q_AERIQ_ASSIGNMENTS_4,[$organizationId,$workerId]);
+        return self::rows(AeriqQueryCatalog::Q_AERIQ_ASSIGNMENTS_1.AeriqQueryCatalog::UMBRALES_O3.AeriqQueryCatalog::Q_AERIQ_ASSIGNMENTS_2.AeriqQueryCatalog::Q_AERIQ_ASSIGNMENTS_3.AeriqQueryCatalog::JOIN_UMBRALES_O3.AeriqQueryCatalog::Q_AERIQ_ASSIGNMENTS_4,[$organizationId,$workerId]);
     }
 
     // ----------------------------------------------------------------
@@ -225,7 +225,7 @@ final class AeriqRepository {
             'zones'=>self::rows(AeriqQueryCatalog::Q_AERIQ_DASHBOARD_13.($campaignScope?AeriqQueryCatalog::Q_AERIQ_DASHBOARD_14.$campaignScope.AeriqQueryCatalog::Q_AERIQ_DASHBOARD_15:AeriqQueryCatalog::Q_AERIQ_DASHBOARD_16).AeriqQueryCatalog::Q_AERIQ_DASHBOARD_17,[$organizationId]),
             'roles'=>self::rows(AeriqQueryCatalog::Q_AERIQ_DASHBOARD_18,[$campaignScope?'trabajador':'admin_campana']),
             'thresholds'=>['umbral_medio'=>(float)$ref['umbral_medio'],'umbral_alto'=>(float)$ref['umbral_alto']],
-            'devices'=>self::rows(AeriqQueryCatalog::Q_AERIQ_DASHBOARD_19.AeriqQueryCatalog::BATERIA.AeriqQueryCatalog::Q_AERIQ_DASHBOARD_20.$only(AeriqQueryCatalog::CAMPANA_ORB).AeriqQueryCatalog::Q_AERIQ_DASHBOARD_21,[$organizationId]),
+            'devices'=>self::rows(AeriqQueryCatalog::Q_AERIQ_DASHBOARD_19.AeriqQueryCatalog::Q_AERIQ_DASHBOARD_20.$only(AeriqQueryCatalog::CAMPANA_ORB).AeriqQueryCatalog::Q_AERIQ_DASHBOARD_21,[$organizationId]),
         ];
     }
 
@@ -257,9 +257,9 @@ final class AeriqRepository {
     // Datos
     //
     // ----------------------------------------------------------------
-    public static function mapMeasurements(string $mode,int $hours,array $authorization,bool $private,int $limit): array {
-        $where=[AeriqQueryCatalog::MAP_VALID_FILTER,AeriqQueryCatalog::MAP_OZONE_FILTER,AeriqQueryCatalog::MAP_LATITUDE_FILTER,AeriqQueryCatalog::MAP_LONGITUDE_FILTER,AeriqQueryCatalog::MAP_SOURCE_FILTER];
-        $params=[$mode==='simulated'?1:0];
+    public static function mapMeasurements(string $mode,int $hours,array $authorization,bool $private,int $limit,int $magnitude=14): array {
+        $where=[AeriqQueryCatalog::MAP_VALID_FILTER,AeriqQueryCatalog::MAP_MAGNITUDE_FILTER,AeriqQueryCatalog::MAP_LATITUDE_FILTER,AeriqQueryCatalog::MAP_LONGITUDE_FILTER,AeriqQueryCatalog::MAP_SOURCE_FILTER];
+        $params=[$magnitude,$mode==='simulated'?1:0];
         if (!empty($authorization['organizationId'])) {
             $where[]=AeriqQueryCatalog::MAP_ORG_FILTER;$params[]=(int)$authorization['organizationId'];
             if (!empty($authorization['campaignId'])) {$where[]=AeriqQueryCatalog::MAP_CAMPAIGN_FILTER;$params[]=(int)$authorization['campaignId'];}

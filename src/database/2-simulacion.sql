@@ -21,6 +21,7 @@
 --   operadora.avenida.simulacion@aeriq.example, operador.parque.simulacion@aeriq.example y
 --   operadora.interior.simulacion@aeriq.example · operadores del campus con los perfiles de informe
 --   PICO DE TARDE, EPISODIO e INTERIOR (una semana de lecturas horarias cada uno)
+--   hector, rosa y tomas.simulacion@aeriq.example · operadores del campus con sensores en cada estado (T58)
 -- Si la web es pública, cambia o borra estas cuentas.
 -- =====================================================================
 SET NAMES utf8mb4;
@@ -266,6 +267,96 @@ INSERT INTO mediciones (evento,asignacion_id,magnitud_id,valor,capturada_en,lati
  WHERE @a3 IS NOT NULL
 ON DUPLICATE KEY UPDATE asignacion_id=VALUES(asignacion_id),magnitud_id=VALUES(magnitud_id),valor=VALUES(valor),capturada_en=VALUES(capturada_en),
  latitud=VALUES(latitud),longitud=VALUES(longitud),precision_m=VALUES(precision_m),contador=VALUES(contador),rssi=VALUES(rssi),simulado=VALUES(simulado);
+
+-- ------------------------------------------------------------ Sensores en todos los estados (T58)
+-- Para ver en «Dispositivos AERIQ» (campus) cada estado de la tabla, con sus márgenes (T57):
+--   sin actividad reciente (última lectura hace 3 h), inactivo (hace 5 días), sin uso (hace 45 días),
+--   dado de baja (retirado, lecturas de hace 60 días) y sin operador (asignación cerrada, nunca ha medido).
+-- «Recibiendo ahora» son los sensores de arriba justo después de importar (sus lecturas son de hace minutos).
+-- Las fechas se calculan desde la hora de la importación, así cada estado se mantiene al volver a importar.
+-- Operadores: hector/rosa/tomas.simulacion@aeriq.example, contraseña 1234. Todo con simulado = 1.
+INSERT INTO usuarios (organizacion_id,rol_id,campana_id,nombre,apellidos,email,password_hash,activo,debe_cambiar_clave,verificado_en)
+ SELECT @org,r.id,@c1,'Héctor','Operador · sin actividad reciente (simulación)','hector.simulacion@aeriq.example','$2y$10$/MrmCv/SRn0c1d9JG47pJuozOWhX7bR6KfEGG6iZO2oB.NtFstlY2',1,0,UTC_TIMESTAMP() FROM roles r
+ WHERE r.codigo='trabajador' AND NOT EXISTS (SELECT 1 FROM usuarios WHERE email='hector.simulacion@aeriq.example');
+UPDATE usuarios SET password_hash='$2y$10$/MrmCv/SRn0c1d9JG47pJuozOWhX7bR6KfEGG6iZO2oB.NtFstlY2',campana_id=@c1 WHERE email='hector.simulacion@aeriq.example' AND organizacion_id=@org;
+SET @ue1 := (SELECT id FROM usuarios WHERE email='hector.simulacion@aeriq.example');
+INSERT INTO dispositivos (organizacion_id,modelo_id,nombre,direccion_ble,activo,simulado)
+ SELECT @org,1,'AERIQ simulado · sin actividad reciente','D0:00:00:00:00:C1',1,1 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM dispositivos WHERE direccion_ble='D0:00:00:00:00:C1');
+SET @de1 := (SELECT id FROM dispositivos WHERE direccion_ble='D0:00:00:00:00:C1' AND organizacion_id=@org AND simulado=1);
+UPDATE dispositivos SET activo=1 WHERE id=@de1;
+INSERT INTO asignaciones (organizacion_id,dispositivo_id,trabajador_id,campana_id,iniciada_en)
+ SELECT @org,@de1,@ue1,@c1,DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 10 DAY) FROM DUAL
+ WHERE @de1 IS NOT NULL AND @ue1 IS NOT NULL AND NOT EXISTS (SELECT 1 FROM asignaciones WHERE dispositivo_id=@de1);
+SET @ae1 := (SELECT id FROM asignaciones WHERE dispositivo_id=@de1 ORDER BY iniciada_en DESC,id DESC LIMIT 1);
+INSERT INTO mediciones (evento,asignacion_id,magnitud_id,valor,capturada_en,recibida_en,latitud,longitud,precision_m,contador,rssi,simulado)
+ SELECT CONCAT('ae330001-0000-4000-8000-',LPAD(t.k,12,'0')),@ae1,14,ELT(t.k+1,32,35,38,41,37,34),t.cap,t.cap,ROUND(38.9961+t.k*0.00004,6),-0.1654,5,t.k,-60,1
+ FROM (SELECT k,DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 180+k*60 MINUTE) AS cap FROM (SELECT 0 k UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5) h) t
+ WHERE @ae1 IS NOT NULL
+ON DUPLICATE KEY UPDATE asignacion_id=VALUES(asignacion_id),valor=VALUES(valor),capturada_en=VALUES(capturada_en),recibida_en=VALUES(recibida_en),
+ latitud=VALUES(latitud),longitud=VALUES(longitud),simulado=VALUES(simulado);
+INSERT INTO usuarios (organizacion_id,rol_id,campana_id,nombre,apellidos,email,password_hash,activo,debe_cambiar_clave,verificado_en)
+ SELECT @org,r.id,@c1,'Rosa','Operadora · inactiva (simulación)','rosa.simulacion@aeriq.example','$2y$10$/MrmCv/SRn0c1d9JG47pJuozOWhX7bR6KfEGG6iZO2oB.NtFstlY2',1,0,UTC_TIMESTAMP() FROM roles r
+ WHERE r.codigo='trabajador' AND NOT EXISTS (SELECT 1 FROM usuarios WHERE email='rosa.simulacion@aeriq.example');
+UPDATE usuarios SET password_hash='$2y$10$/MrmCv/SRn0c1d9JG47pJuozOWhX7bR6KfEGG6iZO2oB.NtFstlY2',campana_id=@c1 WHERE email='rosa.simulacion@aeriq.example' AND organizacion_id=@org;
+SET @ue2 := (SELECT id FROM usuarios WHERE email='rosa.simulacion@aeriq.example');
+INSERT INTO dispositivos (organizacion_id,modelo_id,nombre,direccion_ble,activo,simulado)
+ SELECT @org,1,'AERIQ simulado · inactivo','D0:00:00:00:00:C2',1,1 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM dispositivos WHERE direccion_ble='D0:00:00:00:00:C2');
+SET @de2 := (SELECT id FROM dispositivos WHERE direccion_ble='D0:00:00:00:00:C2' AND organizacion_id=@org AND simulado=1);
+UPDATE dispositivos SET activo=1 WHERE id=@de2;
+INSERT INTO asignaciones (organizacion_id,dispositivo_id,trabajador_id,campana_id,iniciada_en)
+ SELECT @org,@de2,@ue2,@c1,DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 20 DAY) FROM DUAL
+ WHERE @de2 IS NOT NULL AND @ue2 IS NOT NULL AND NOT EXISTS (SELECT 1 FROM asignaciones WHERE dispositivo_id=@de2);
+SET @ae2 := (SELECT id FROM asignaciones WHERE dispositivo_id=@de2 ORDER BY iniciada_en DESC,id DESC LIMIT 1);
+INSERT INTO mediciones (evento,asignacion_id,magnitud_id,valor,capturada_en,recibida_en,latitud,longitud,precision_m,contador,rssi,simulado)
+ SELECT CONCAT('ae330002-0000-4000-8000-',LPAD(t.k,12,'0')),@ae2,14,ELT(t.k+1,32,35,38,41,37,34),t.cap,t.cap,ROUND(38.9959+t.k*0.00004,6),-0.1652,5,t.k,-60,1
+ FROM (SELECT k,DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 7200+k*60 MINUTE) AS cap FROM (SELECT 0 k UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5) h) t
+ WHERE @ae2 IS NOT NULL
+ON DUPLICATE KEY UPDATE asignacion_id=VALUES(asignacion_id),valor=VALUES(valor),capturada_en=VALUES(capturada_en),recibida_en=VALUES(recibida_en),
+ latitud=VALUES(latitud),longitud=VALUES(longitud),simulado=VALUES(simulado);
+INSERT INTO usuarios (organizacion_id,rol_id,campana_id,nombre,apellidos,email,password_hash,activo,debe_cambiar_clave,verificado_en)
+ SELECT @org,r.id,@c1,'Tomás','Operador · sin uso (simulación)','tomas.simulacion@aeriq.example','$2y$10$/MrmCv/SRn0c1d9JG47pJuozOWhX7bR6KfEGG6iZO2oB.NtFstlY2',1,0,UTC_TIMESTAMP() FROM roles r
+ WHERE r.codigo='trabajador' AND NOT EXISTS (SELECT 1 FROM usuarios WHERE email='tomas.simulacion@aeriq.example');
+UPDATE usuarios SET password_hash='$2y$10$/MrmCv/SRn0c1d9JG47pJuozOWhX7bR6KfEGG6iZO2oB.NtFstlY2',campana_id=@c1 WHERE email='tomas.simulacion@aeriq.example' AND organizacion_id=@org;
+SET @ue3 := (SELECT id FROM usuarios WHERE email='tomas.simulacion@aeriq.example');
+INSERT INTO dispositivos (organizacion_id,modelo_id,nombre,direccion_ble,activo,simulado)
+ SELECT @org,1,'AERIQ simulado · sin uso','D0:00:00:00:00:C3',1,1 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM dispositivos WHERE direccion_ble='D0:00:00:00:00:C3');
+SET @de3 := (SELECT id FROM dispositivos WHERE direccion_ble='D0:00:00:00:00:C3' AND organizacion_id=@org AND simulado=1);
+UPDATE dispositivos SET activo=1 WHERE id=@de3;
+INSERT INTO asignaciones (organizacion_id,dispositivo_id,trabajador_id,campana_id,iniciada_en)
+ SELECT @org,@de3,@ue3,@c1,DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 60 DAY) FROM DUAL
+ WHERE @de3 IS NOT NULL AND @ue3 IS NOT NULL AND NOT EXISTS (SELECT 1 FROM asignaciones WHERE dispositivo_id=@de3);
+SET @ae3 := (SELECT id FROM asignaciones WHERE dispositivo_id=@de3 ORDER BY iniciada_en DESC,id DESC LIMIT 1);
+INSERT INTO mediciones (evento,asignacion_id,magnitud_id,valor,capturada_en,recibida_en,latitud,longitud,precision_m,contador,rssi,simulado)
+ SELECT CONCAT('ae330003-0000-4000-8000-',LPAD(t.k,12,'0')),@ae3,14,ELT(t.k+1,32,35,38,41,37,34),t.cap,t.cap,ROUND(38.9957+t.k*0.00004,6),-0.165,5,t.k,-60,1
+ FROM (SELECT k,DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 64800+k*60 MINUTE) AS cap FROM (SELECT 0 k UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5) h) t
+ WHERE @ae3 IS NOT NULL
+ON DUPLICATE KEY UPDATE asignacion_id=VALUES(asignacion_id),valor=VALUES(valor),capturada_en=VALUES(capturada_en),recibida_en=VALUES(recibida_en),
+ latitud=VALUES(latitud),longitud=VALUES(longitud),simulado=VALUES(simulado);
+-- Dado de baja: la asignación se cerró al retirarlo; conserva sus lecturas antiguas.
+INSERT INTO dispositivos (organizacion_id,modelo_id,nombre,direccion_ble,activo,simulado)
+ SELECT @org,1,'AERIQ simulado · dado de baja','D0:00:00:00:00:C4',0,1 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM dispositivos WHERE direccion_ble='D0:00:00:00:00:C4');
+SET @de4 := (SELECT id FROM dispositivos WHERE direccion_ble='D0:00:00:00:00:C4' AND organizacion_id=@org AND simulado=1);
+UPDATE dispositivos SET activo=0 WHERE id=@de4;
+INSERT INTO asignaciones (organizacion_id,dispositivo_id,trabajador_id,campana_id,iniciada_en,finalizada_en)
+ SELECT @org,@de4,@ue2,@c1,DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 90 DAY),DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 50 DAY) FROM DUAL
+ WHERE @de4 IS NOT NULL AND @ue2 IS NOT NULL AND NOT EXISTS (SELECT 1 FROM asignaciones WHERE dispositivo_id=@de4);
+UPDATE asignaciones SET finalizada_en=COALESCE(finalizada_en,UTC_TIMESTAMP(3)) WHERE dispositivo_id=@de4;
+SET @ae4 := (SELECT id FROM asignaciones WHERE dispositivo_id=@de4 ORDER BY iniciada_en DESC,id DESC LIMIT 1);
+INSERT INTO mediciones (evento,asignacion_id,magnitud_id,valor,capturada_en,recibida_en,latitud,longitud,precision_m,contador,rssi,simulado)
+ SELECT CONCAT('ae330004-0000-4000-8000-',LPAD(t.k,12,'0')),@ae4,14,ELT(t.k+1,32,35,38,41,37,34),t.cap,t.cap,ROUND(38.9955+t.k*0.00004,6),-0.1648,5,t.k,-60,1
+ FROM (SELECT k,DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 86400+k*60 MINUTE) AS cap FROM (SELECT 0 k UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5) h) t
+ WHERE @ae4 IS NOT NULL
+ON DUPLICATE KEY UPDATE asignacion_id=VALUES(asignacion_id),valor=VALUES(valor),capturada_en=VALUES(capturada_en),recibida_en=VALUES(recibida_en),
+ latitud=VALUES(latitud),longitud=VALUES(longitud),simulado=VALUES(simulado);
+-- Sin operador: estuvo en el campus, se le quitó a su operador y nunca llegó a medir.
+INSERT INTO dispositivos (organizacion_id,modelo_id,nombre,direccion_ble,activo,simulado)
+ SELECT @org,1,'AERIQ simulado · sin operador','D0:00:00:00:00:C5',1,1 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM dispositivos WHERE direccion_ble='D0:00:00:00:00:C5');
+SET @de5 := (SELECT id FROM dispositivos WHERE direccion_ble='D0:00:00:00:00:C5' AND organizacion_id=@org AND simulado=1);
+UPDATE dispositivos SET activo=1 WHERE id=@de5;
+INSERT INTO asignaciones (organizacion_id,dispositivo_id,trabajador_id,campana_id,iniciada_en,finalizada_en)
+ SELECT @org,@de5,@ue3,@c1,DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 30 DAY),DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 20 DAY) FROM DUAL
+ WHERE @de5 IS NOT NULL AND @ue3 IS NOT NULL AND NOT EXISTS (SELECT 1 FROM asignaciones WHERE dispositivo_id=@de5);
+UPDATE asignaciones SET finalizada_en=COALESCE(finalizada_en,UTC_TIMESTAMP(3)) WHERE dispositivo_id=@de5;
 
 -- ------------------------------------------------------------ Solicitudes comerciales
 -- Servicios: kits, estudio (superficie opcional, duración) y asesoramiento. Cada solicitud

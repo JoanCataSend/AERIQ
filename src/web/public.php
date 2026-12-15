@@ -11,6 +11,10 @@ require_once __DIR__.'/server/AeriqHttp.php';
 try {
     $method=$_SERVER['REQUEST_METHOD']??'GET';$action=$_GET['action']??'map';
     if ($method==='GET' && $action==='map') auth_responder(200,aeriq_public_map($_GET));
+    // T75: estaciones oficiales cercanas (OpenAQ), aparte de las lecturas de AERIQ. Sin cuenta.
+    if ($method==='GET' && $action==='stations') {require_once __DIR__.'/server/Estaciones.php';auth_rate('stations','',120,3600);auth_responder(200,aeriq_stations($_GET));}
+    // T73: comparación de zonas con los datos publicados (sin cuenta).
+    if ($method==='GET' && $action==='compare') {require_once __DIR__.'/server/Comparacion.php';auth_responder(200,aeriq_compare(null,$_GET));}
     if ($method==='GET' && $action==='services') auth_responder(200,aeriq_consultar_servicios());
     if ($method==='POST' && $action==='request') {
         aeriq_https();auth_rate('service-request','',8,3600);auth_responder(201,aeriq_enviar_solicitud(aeriq_json_body()));

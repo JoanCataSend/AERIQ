@@ -67,7 +67,12 @@ public final class PublicReadings {
         // Z
         //
         // ----------------------------------------------------------------
-        public int color(double level) { return level >= high ? 0xffe35b5d : level >= medium ? 0xffa96308 : 0xff219c72; }
+        public int color(double level) {
+            if (temperature()) return 0xff000000 | temperatureColor(level);
+            return level >= high ? 0xffe35b5d : level >= medium ? 0xffa96308 : 0xff219c72;
+        }
+        /** T69: lectura de temperatura del sensor (°C), sin umbrales de calidad del aire. */
+        public boolean temperature() { return "°C".equals(unit); }
     }
 
     public static final class Result {
@@ -102,7 +107,7 @@ public final class PublicReadings {
     // Result | Exception
     //
     // ----------------------------------------------------------------
-    public static Result fetch(boolean simulated) throws Exception { return fetch(simulated, 24); }
+    public static Result fetch(boolean simulated) throws Exception { return fetch(simulated, 24, false); }
 
     /**
      * hours: 24 (último día), 168 (última semana) o 0 (histórico, las 10.000 más recientes). Sin este parámetro el
@@ -118,10 +123,13 @@ public final class PublicReadings {
     // Result | Exception | IllegalArgumentException | IllegalStateException
     //
     // ----------------------------------------------------------------
-    public static Result fetch(boolean simulated, int hours) throws Exception {
+    public static Result fetch(boolean simulated, int hours) throws Exception { return fetch(simulated, hours, false); }
+
+    /** T69: temperature = true pide la temperatura del sensor (magnitude=temperatura) en vez del ozono. */
+    public static Result fetch(boolean simulated, int hours, boolean temperature) throws Exception {
         if (hours != 0 && hours != 24 && hours != 168) throw new IllegalArgumentException("Periodo no admitido: " + hours);
         JsonHttp.Response response = JsonHttp.request(ApiRoutes.PUBLIC_MAP + "?action=map&mode="
-            + (simulated ? "simulated" : "real") + "&hours=" + hours, null, null);
+            + (simulated ? "simulated" : "real") + "&hours=" + hours + (temperature ? "&magnitude=temperatura" : ""), null, null);
         if (!response.ok()) throw new IllegalStateException(response.message());
         JSONArray array = response.json.getJSONArray("measurements");
         List<Reading> rows = new ArrayList<>();
@@ -130,9 +138,14 @@ public final class PublicReadings {
             rows.add(new Reading(row.getString("id"), row.getString("campaignId"), row.getString("zona"),
                 row.getDouble("latitud"), row.getDouble("longitud"), row.getDouble("valor"),
                 row.getString("unidad"), row.getString("capturada_en"), row.getBoolean("simulado"),
-                row.getInt("radio_m"), row.getDouble("umbral_medio"), row.getDouble("umbral_alto")));
+                row.getInt("radio_m"), threshold(row, "umbral_medio"), threshold(row, "umbral_alto")));
         }
         return new Result(rows, response.json.optBoolean("truncated"));
+    }
+
+    /** Umbral de una fila; la temperatura llega sin umbrales (null) y se guarda como NaN. */
+    private static double threshold(JSONObject row, String key) {
+        return row.isNull(key) ? Double.NaN : row.optDouble(key, Double.NaN);
     }
 
     // ----------------------------------------------------------------
@@ -146,13 +159,18 @@ public final class PublicReadings {
     //
     // ----------------------------------------------------------------
     public static Result fetchCached(android.content.Context context, boolean simulated, int hours) throws Exception {
-        String key = "public-" + simulated + "-" + hours;
+        return fetchCached(context, simulated, hours, false);
+    }
+
+    public static Result fetchCached(android.content.Context context, boolean simulated, int hours, boolean temperature) throws Exception {
+        String key = "public-" + simulated + "-" + hours + (temperature ? "-temperatura" : "");
         try {
-            Result result = fetch(simulated, hours);
+            Result result = fetch(simulated, hours, temperature);
             org.json.JSONArray rows = new org.json.JSONArray();
             for (Reading r : result.rows) rows.put(JsonHttp.object("id", r.id, "campaignId", r.campaign, "zona", r.zone,
                 "latitud", r.latitude, "longitud", r.longitude, "valor", r.value, "unidad", r.unit, "capturada_en", r.date,
-                "simulado", r.simulated, "radio_m", r.radius, "umbral_medio", r.medium, "umbral_alto", r.high));
+                "simulado", r.simulated, "radio_m", r.radius,
+                "umbral_medio", Double.isNaN(r.medium) ? JSONObject.NULL : r.medium, "umbral_alto", Double.isNaN(r.high) ? JSONObject.NULL : r.high));
             LocalJsonCache.write(context, key, JsonHttp.object("rows", rows, "truncated", result.truncated, "at", result.fetchedAt));
             return result;
         } catch (Exception error) {
@@ -164,7 +182,7 @@ public final class PublicReadings {
                 org.json.JSONObject v = values.getJSONObject(i);
                 rows.add(new Reading(v.getString("id"), v.getString("campaignId"), v.getString("zona"), v.getDouble("latitud"),
                     v.getDouble("longitud"), v.getDouble("valor"), v.getString("unidad"), v.getString("capturada_en"),
-                    v.getBoolean("simulado"), v.getInt("radio_m"), v.getDouble("umbral_medio"), v.getDouble("umbral_alto")));
+                    v.getBoolean("simulado"), v.getInt("radio_m"), threshold(v, "umbral_medio"), threshold(v, "umbral_alto")));
             }
             Result result = new Result(rows, cache.optBoolean("truncated"));
             result.fetchedAt = cache.getLong("at"); result.fromCache = true; return result;
@@ -175,7 +193,7 @@ public final class PublicReadings {
     // IDW local acotada (T25/HU28). Mismos parámetros y pasos que aeriq-domain.js; ver doc/interpolacion.md.
 
     /** Rango admitido del radio (m); fuera de él no se estima. Cada campaña guarda el suyo en radio_m. */
-    public static final int RADIUS_MIN = 20, RADIUS_MAX = 50, RADIUS_DEFAULT = 30;
+    public static final int RADIUS_MIN = 20, RADIUS_MAX = 100, RADIUS_DEFAULT = 30; // T61: hasta 100 m
     /** Posiciones de soporte distintas exigidas dentro del radio. */
     public static final int MIN_POSITIONS = 3;
     /** Lecturas más juntas (m) cuentan como una sola posición: deriva del GPS. */
@@ -197,7 +215,7 @@ public final class PublicReadings {
 
     public enum Reason {
         /** Hay valor estimado. */ NONE,
-        /** Radio fuera de 20–50 m. */ RADIUS,
+        /** Radio fuera de 20–100 m. */ RADIUS,
         /** Ninguna posición dentro del radio: sin datos. */ FAR,
         /** Menos de MIN_POSITIONS posiciones. */ INSUFFICIENT,
         /** Campañas, unidades u orígenes distintos. */ MIXED
@@ -440,18 +458,23 @@ public final class PublicReadings {
     public static final class Raster {
         public final int rows, columns, evaluated;
         public final byte[] states;
+        /** T60: valor estimado de cada punto (NaN sin valor) y grupo cuyos umbrales mandan (-1 sin valor). */
+        public final float[] values;
+        public final int[] owners;
         public final boolean clipped;
         // ----------------------------------------------------------------
         //
-        // + rows: Z, columns: Z, states: [ N ], evaluated: Z, clipped: B
+        // + rows: Z, columns: Z, states: [ N ], values: [ R ], owners: [ Z ], evaluated: Z, clipped: B
         //     -->
         //         Raster() -->
         //
         // ----------------------------------------------------------------
-        Raster(int rows, int columns, byte[] states, int evaluated, boolean clipped) {
+        Raster(int rows, int columns, byte[] states, float[] values, int[] owners, int evaluated, boolean clipped) {
             this.rows = rows;
             this.columns = columns;
             this.states = states;
+            this.values = values;
+            this.owners = owners;
             this.evaluated = evaluated;
             this.clipped = clipped;
         }
@@ -572,15 +595,22 @@ public final class PublicReadings {
                 }
             }
         }
+        float[] values = new float[cells];
+        int[] owners = new int[cells];
+        java.util.Arrays.fill(values, Float.NaN);
+        java.util.Arrays.fill(owners, -1);
         for (int k = 0; k < cells; k++) {
             double value;
-            Reading thresholds;
-            if (exactG[k] >= 0) { value = exactV[k]; thresholds = groups.get(exactG[k]).get(0); }
-            else if (sumW[k] > 0) { value = sumV[k] / sumW[k]; thresholds = groups.get(owner[k]).get(0); }
+            int g;
+            if (exactG[k] >= 0) { value = exactV[k]; g = exactG[k]; }
+            else if (sumW[k] > 0) { value = sumV[k] / sumW[k]; g = owner[k]; }
             else { if (insufficient[k]) states[k] = ZONE_INSUFFICIENT; continue; }
+            Reading thresholds = groups.get(g).get(0);
             states[k] = value >= thresholds.high ? ZONE_HIGH : value >= thresholds.medium ? ZONE_MEDIUM : ZONE_LOW;
+            values[k] = (float) value;
+            owners[k] = g;
         }
-        return new Raster(rows, columns, states, evaluated, clipped);
+        return new Raster(rows, columns, states, values, owners, evaluated, clipped);
     }
 
     /**
@@ -712,64 +742,82 @@ public final class PublicReadings {
      * y en vertical (casi una gaussiana) sobre los colores premultiplicados, así el borde se desvanece hacia
      * transparente sin oscurecerse. Fuera de la imagen cuenta como transparente. Devuelve una imagen nueva.
      */
-    // ----------------------------------------------------------------
-    //
-    // + argb: [ Z ], width: Z, height: Z, radius: Z
-    //     -->
-    //         soften() --x
-    //     <--
-    // [ Z ]
-    //
-    // Difumina una imagen ARGB con un radio en píxeles y devuelve el resultado.
-    //
-    // ----------------------------------------------------------------
-    public static int[] soften(int[] argb, int width, int height, int radius) {
-        int n = width * height;
-        if (radius <= 0 || width <= 0 || height <= 0 || argb.length < n) return argb.clone();
-        float[][] channels = new float[4][n];
-        for (int k = 0; k < n; k++) {
-            int c = argb[k];
-            float alpha = (c >>> 24) / 255f;
-            channels[0][k] = alpha;
-            channels[1][k] = ((c >> 16) & 255) * alpha;
-            channels[2][k] = ((c >> 8) & 255) * alpha;
-            channels[3][k] = (c & 255) * alpha;
-        }
-        float[] line = new float[Math.max(width, height)];
-        for (int pass = 0; pass < 2; pass++) for (float[] channel : channels) {
-            for (int y = 0; y < height; y++) boxBlur(channel, y * width, 1, width, radius, line);
-            for (int x = 0; x < width; x++) boxBlur(channel, x, width, height, radius, line);
-        }
-        int[] out = new int[n];
-        for (int k = 0; k < n; k++) {
-            float alpha = channels[0][k];
-            if (alpha < .5f / 255f) continue;
-            int r = Math.min(255, Math.round(channels[1][k] / alpha));
-            int g = Math.min(255, Math.round(channels[2][k] / alpha));
-            int b = Math.min(255, Math.round(channels[3][k] / alpha));
-            out[k] = Math.min(255, Math.round(alpha * 255)) << 24 | r << 16 | g << 8 | b;
-        }
-        return out;
-    }
+    // ---------------------------------------------------------------- degradado (T60)
+
+    /** T60: colores de la rampa del mapa, los mismos que COLORES de aeriq-domain.js (RGB, sin alfa). */
+    public static final int RAMP_LOW = 0x219c72, RAMP_MEDIUM = 0xeea22d, RAMP_HIGH = 0xe35b5d;
+    /** T69: escala fija de la temperatura del sensor (°C), la misma que RAMPA_TEMPERATURA de aeriq-domain.js. */
+    public static final double[] TEMPERATURE_AT = {0, 10, 20, 30, 40};
+    public static final int[] TEMPERATURE_COLORS = {0x2c5cbe, 0x3ea0c8, 0xf0c846, 0xee8c2d, 0xc8323c};
 
     // ----------------------------------------------------------------
     //
-    // - data: [ R ], start: Z, stride: Z, length: Z, radius: Z, line: [ R ]
+    // + celsius: R
     //     -->
-    //         boxBlur() --x
+    //         temperatureColor() --x
+    //     <--
+    // Z
     //
     // ----------------------------------------------------------------
-    /** Media móvil de 2·radius+1 valores sobre una fila o columna (start, stride, length) de data. */
-    private static void boxBlur(float[] data, int start, int stride, int length, int radius, float[] line) {
-        for (int i = 0; i < length; i++) line[i] = data[start + i * stride];
-        float window = 0, size = 2 * radius + 1;
-        for (int i = 0; i <= radius && i < length; i++) window += line[i];
-        for (int i = 0; i < length; i++) {
-            data[start + i * stride] = window / size;
-            int enter = i + radius + 1, leave = i - radius;
-            if (enter < length) window += line[enter];
-            if (leave >= 0) window -= line[leave];
+    public static int temperatureColor(double celsius) { return stops(celsius, TEMPERATURE_AT, TEMPERATURE_COLORS); }
+
+    // ----------------------------------------------------------------
+    //
+    // + estimate: Estimate, radius: Z, simulated: B
+    //     -->
+    //         describeTemperature() --x
+    //     <--
+    // [ Text ]
+    //
+    // T69: igual que describe(), pero la temperatura es la del sensor, no la del aire, y no tiene niveles.
+    //
+    // ----------------------------------------------------------------
+    public static String[] describeTemperature(Estimate estimate, int radius, boolean simulated) {
+        String positions = estimate.positions + (estimate.positions == 1 ? " posición" : " posiciones") + " en " + radius + " m";
+        if (estimate.value != null) return new String[]{"Temperatura del sensor: " + celsius(estimate.value) + " °C",
+            positions + " · la más cercana a " + Math.round(estimate.nearest) + " m. "
+                + (estimate.own ? "Junto a esa medición se muestra su valor medido" : "Valor interpolado, no medido")
+                + ". Es la temperatura del sensor, no la del aire" + (simulated ? " · datos simulados." : ".")};
+        if (estimate.reason == Reason.INSUFFICIENT) return new String[]{"Datos insuficientes", positions + "; hacen falta " + MIN_POSITIONS + ". No se estima la temperatura."};
+        return describe(estimate, radius, "°C", 0, 0, simulated);
+    }
+
+    /** Temperatura con un decimal y coma («21,5»). */
+    public static String celsius(double value) { return String.format(java.util.Locale.ROOT, "%.1f", value).replace('.', ','); }
+
+    // ----------------------------------------------------------------
+    //
+    // + value: R, medium: R, high: R
+    //     -->
+    //         rampColor() --x
+    //     <--
+    // Z
+    //
+    // Color RGB de un valor sobre la rampa de la campaña (sustituye al difuminado de T54). Igual que
+    // AeriqDomain.rampa/colorRampa: la mezcla solo ocurre en una banda estrecha alrededor de cada umbral
+    // (±15 % del moderado, ±10 % del alto); fuera de ella el color es el del nivel que se lee al pulsar.
+    //
+    // ----------------------------------------------------------------
+    public static int rampColor(double value, double medium, double high) {
+        if (!isFinite(medium) || !isFinite(high) || !(high > medium)) return RAMP_LOW;
+        double top = Math.min(medium * 1.15, (medium + high) / 2), bottom = Math.max(high * .9, (medium + high) / 2);
+        return stops(value, new double[]{medium * .85, top, bottom, high * 1.1}, new int[]{RAMP_LOW, RAMP_MEDIUM, RAMP_MEDIUM, RAMP_HIGH});
+    }
+
+    /** Interpolación lineal de color entre las dos paradas que rodean value (como colorRampa de la web). */
+    private static int stops(double value, double[] at, int[] colors) {
+        if (!(value > at[0])) return colors[0];
+        for (int i = 1; i < at.length; i++) {
+            if (value > at[i]) continue;
+            double t = at[i] > at[i - 1] ? (value - at[i - 1]) / (at[i] - at[i - 1]) : 1;
+            int a = colors[i - 1], b = colors[i], out = 0;
+            for (int shift = 16; shift >= 0; shift -= 8) {
+                int ca = (a >> shift) & 255, cb = (b >> shift) & 255;
+                out |= (int) Math.round(ca + (cb - ca) * t) << shift;
+            }
+            return out;
         }
+        return colors[colors.length - 1];
     }
 
     // ----------------------------------------------------------------

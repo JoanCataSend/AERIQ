@@ -75,7 +75,10 @@
       <div class="map-layer-options" id="map-layer-options">
         <label class="check"><input checked id="heat-toggle" type="checkbox">Zonas estimadas (interpolación)</label>
         <label class="check"><input id="marker-toggle" type="checkbox">Puntos de medición</label>
+        <!-- T75: estaciones oficiales (OpenAQ) aparte de AERIQ: no se interpolan ni se mezclan (public-map.js). -->
+        <label class="check"><input id="stations-toggle" type="checkbox" aria-describedby="stations-note">Estaciones oficiales</label>
       </div>
+      <p class="help" id="stations-note">Estaciones de las redes oficiales a menos de 25 km del centro del mapa, con su último dato horario. Fuente: OpenAQ. No se mezclan con las mediciones de AERIQ.</p>
       <!-- Solo con «Mi organización»: el mapa público no lleva el AERIQ de cada medición (public-map.js). -->
       <div class="route-control" id="route-control" hidden>
         <label class="check"><input id="route-toggle" type="checkbox">Ruta del sensor</label>
@@ -86,11 +89,11 @@
       </div>
       <div class="radius-control">
         <label for="radius-range">Radio de interpolación <output for="radius-range" id="radius-value">30 m</output></label>
-        <input aria-describedby="radius-note" id="radius-range" max="50" min="20" step="5" type="range" value="30">
+        <input aria-describedby="radius-note" id="radius-range" max="100" min="20" step="5" type="range" value="30">
         <p class="help" id="radius-note">Se aplica el radio configurado en cada campaña.</p>
         <button class="radius-reset" hidden id="radius-reset" type="button">Usar el radio de cada campaña</button>
       </div>
-      <details class="map-help"><summary>¿Cómo se colorean las zonas?</summary><p class="help">Cada medición alcanza un círculo del radio elegido (20 a 50 m). Una zona solo se colorea donde se juntan al menos tres posiciones medidas, y su borde se difumina. Gris: hay mediciones cerca, pero no bastan. Sin color: sin datos, no aire limpio. Pulsa el mapa para consultar un punto; los puntos de medición se activan en «Capas».</p></details>
+      <details class="map-help"><summary>¿Cómo se colorean las zonas?</summary><p class="help">Cada medición alcanza un círculo del radio elegido (20 a 100 m). Una zona solo se colorea donde se juntan al menos tres posiciones medidas; el color pasa en degradado de un nivel a otro según el valor estimado. Gris: hay mediciones cerca, pero no bastan. Sin color: sin datos, no aire limpio. Pulsa el mapa para consultar un punto; los puntos de medición se activan en «Capas».</p></details>
     </section>
 
     <section class="side-group sensor-directory" aria-labelledby="g-lista" id="sensor-directory" hidden>
@@ -110,7 +113,7 @@
   <section class="map-main" aria-label="Mapa">
     <div class="map-toolbar">
       <div class="map-search-wrap"><label class="map-search"><svg aria-hidden="true"><use href="#i-search"/></svg><span class="visually-hidden">Buscar lugar</span><input id="map-search" type="search" placeholder="Busca una ciudad, pueblo o dirección" enterkeyhint="search" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="map-search-results"></label><ul class="map-search-results" id="map-search-results" role="listbox" aria-label="Lugares encontrados" hidden></ul></div>
-      <div class="map-toolbar-actions"><span class="period-label" id="period-label">Periodo</span><div class="segmented period-switch" role="radiogroup" aria-labelledby="period-label" id="period-switch"><button type="button" role="radio" aria-checked="true" class="selected" data-hours="24">24 h</button><button type="button" role="radio" aria-checked="false" data-hours="168">7 días</button><button type="button" role="radio" aria-checked="false" data-hours="0">Todo</button></div><input type="hidden" id="public-period" value="24"></div>
+      <div class="map-toolbar-actions"><span class="period-label" id="magnitude-label">Mapa de</span><div class="segmented period-switch" role="radiogroup" aria-labelledby="magnitude-label" id="magnitude-switch"><button type="button" role="radio" aria-checked="true" class="selected" data-magnitude="ozono">Ozono</button><button type="button" role="radio" aria-checked="false" data-magnitude="temperatura">Temperatura</button></div><span class="period-label" id="period-label">Periodo</span><div class="segmented period-switch" role="radiogroup" aria-labelledby="period-label" id="period-switch"><button type="button" role="radio" aria-checked="true" class="selected" data-hours="24">24 h</button><button type="button" role="radio" aria-checked="false" data-hours="168">7 días</button><button type="button" role="radio" aria-checked="false" data-hours="0">Todo</button></div><input type="hidden" id="public-period" value="24"></div>
     </div>
     <div class="map-visual">
       <div aria-label="Mapa de calles del campus UPV de Gandia y su entorno" class="real-gandia-map" id="real-gandia-map" role="application"></div>
@@ -120,9 +123,11 @@
       <button class="map-float map-filters-toggle" id="filters-toggle" type="button" aria-controls="map-sidebar" aria-expanded="true" aria-label="Ocultar filtros" title="Ocultar filtros"><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
       <div class="map-float map-zoom"><button aria-label="Acercar el mapa" id="zoomin-map" type="button"><svg aria-hidden="true"><use href="#i-plus"/></svg></button><button aria-label="Alejar el mapa" id="zoomout-map" type="button"><svg aria-hidden="true"><use href="#i-minus"/></svg></button></div>
       <div class="map-float map-legend">
-        <strong>Nivel de ozono</strong>
+        <strong id="legend-title">Nivel de ozono</strong>
         <div class="scale-strip" aria-hidden="true"><span></span><span></span><span></span></div>
-        <div class="scale-labels"><span>Bajo</span><span>Moderado</span><span>Alto</span></div>
+        <div class="scale-ticks" id="legend-ticks" aria-hidden="true"></div>
+        <div class="scale-labels" id="legend-levels"><span>Bajo</span><span>Moderado</span><span>Alto</span></div>
+        <p class="legend-thresholds" id="legend-thresholds"></p>
         <ul class="legend-states">
           <li hidden id="legend-coverage"><span aria-hidden="true" class="legend-swatch legend-coverage"></span>Lugar con mediciones</li>
           <li hidden id="legend-route"><span aria-hidden="true" class="legend-swatch legend-route"></span>Ruta del sensor</li>
