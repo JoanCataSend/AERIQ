@@ -12,7 +12,13 @@ node scripts/tests/aeriq-domain.test.js
 node scripts/tests/ui-contract.test.js
 node scripts/tests/map-interpolation.test.js
 python scripts/tests/integration-aeriq.py --php C:/xampp/php/php.exe --mysql-bin C:/xampp/mysql/bin
+python -X utf8 scripts/tests/integration-sprint3.py --php C:/xampp/php/php.exe --mysql-bin C:/xampp/mysql/bin
+php scripts/tests/actividad-unit.php
+php scripts/tests/comparacion-unit.php
+php scripts/tests/estaciones-unit.php
 ```
+
+**Sprint 3 (15/12/2026).** `integration-sprint3.py` levanta PHP y MariaDB aislados con `1-instalar.sql` + `2-simulacion.sql` y comprueba con las cuentas de simulación: batería 410 (T56), radio 20–100 m (T61), mapa de temperatura (T69), comparación pública y de campaña con sus permisos (T73) y el resumen de actividad solo con lecturas válidas y reales (T72). Las pruebas `*-unit.php` no usan red ni base de datos. `integration-aeriq.py` está desfasada: sigue esperando los roles antiguos «analista» y «comercial» y el permiso `organizacion.gestionar`, y falla en el primer inicio de sesión (también sin los cambios del Sprint 3); hay que rehacerla con el modelo de roles por campaña. La consulta real a OpenAQ (T75) necesita una clave y se prueba a mano: con `server/EstacionesConfig.php` relleno, `public.php?action=stations&lat=38.97&lon=-0.18` debe devolver `available: true` y las estaciones de Gandia y alrededores.
 
 La prueba DOM utiliza jsdom instalado solo en `.local-backups/test-tools/`; no añade dependencias de ejecución a la web. Lee [scripts](../scripts/README.md) para prepararla. Google Authentication tiene pruebas propias en [pruebas-google.md](pruebas-google.md).
 
@@ -20,7 +26,7 @@ La prueba DOM utiliza jsdom instalado solo en `.local-backups/test-tools/`; no a
 
 Se crea una MariaDB temporal y una copia del backend con configuración propia. No se lee la configuración privada del alojamiento. SMTP se sustituye por un transporte de prueba que conserva mensajes localmente; no se envía correo real. Los procesos se detienen al terminar y los entornos se conservan en `.local-backups/` para inspección.
 
-Se comprueban: esquema y datos demo, roles/CSRF, invitación/rollback/fecha de caducidad/activación, recuperación de un solo uso, propiedad de Orb, campos y unidades, reintentos, informes por organización, publicación y retirada, asignaciones históricas, bajas y solicitudes. El script de recreación se ejecuta exclusivamente sobre otra base temporal, comprobando copia previa y rechazo sin confirmación; el importador conserva valores 123 ppb y −12 °C y el origen, con GPS nulo.
+Se comprueban: esquema y datos demo, roles/CSRF, invitación/rollback/fecha de caducidad/activación, recuperación de un solo uso, propiedad de sensor, campos y unidades, reintentos, informes por organización, publicación y retirada, asignaciones históricas, bajas y solicitudes. El script de recreación se ejecuta exclusivamente sobre otra base temporal, comprobando copia previa y rechazo sin confirmación; el importador conserva valores 123 ppb y −12 °C y el origen, con GPS nulo.
 
 ## Interfaz y dominio
 

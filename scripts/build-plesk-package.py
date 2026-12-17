@@ -1,14 +1,23 @@
+# Fichero: build-plesk-package.py
+# Autor: Codigo Norte
+# Descripción: Empaqueta src/web para Plesk en .dist/ sin credenciales privadas ni dependencias instaladas.
+# Fecha: 2026-09-25
+# Copyright (c) 2026 Codigo Norte
+
 """Genera una carpeta Plesk sin secretos ni documentación, sin sobrescribir."""
 
 import argparse
 import shutil
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "src" / "web"
 
-
+# ----------------------------------------------------------------
+#
+# deploy_files() --> Text
+#
+# ----------------------------------------------------------------
 def deploy_files():
     """Lista explícita de código y recursos; no recorre configuración privada."""
     for path in sorted(WEB.iterdir()):
@@ -19,15 +28,20 @@ def deploy_files():
             yield path
     for path in sorted((WEB / "assets").rglob("*")):
         if path.is_file() and path.suffix.lower() in {
-            ".png", ".jpg", ".jpeg", ".webp", ".svg", ".glb", ".ico",
+            ".png", ".jpg", ".jpeg", ".webp", ".svg", ".glb", ".hdr", ".ico",
         }:
             yield path
-    yield WEB / "assets" / "model-viewer-LICENSE.txt"
+    license_file = WEB / "assets" / "model-viewer-LICENSE.txt"  # opcional: no está en todas las copias
+    if license_file.is_file():
+        yield license_file
     for name in (
-        "Logica.php", "AuthCore.php", "AeriqCore.php", "AeriqHttp.php", "SensorLink.php", "SDBaseDatos.example.php",
+        "Logica.php", "AuthCore.php", "AeriqCore.php", "AeriqHttp.php", "AeriqMail.php", "Avisos.php", "SensorLink.php", "Asistente.php", "AsistenteGuias.php", "AsistenteEjemplos.php", "AsistenteConfig.example.php", "SDBaseDatos.example.php",
         "SMTPConfig.example.php", "MailConfig.example.php", "FirebaseAuth.php", "FirebaseConfig.example.php", ".htaccess",
+        "Actividad.php", "Comparacion.php", "Estaciones.php", "EstacionesConfig.example.php",
     ):
         yield WEB / "server" / name
+    for name in ("business_logic/DomainError.php", "communication/HttpErrorMapper.php", "communication/MailTransport.php", "communication/OllamaClient.php", "communication/Geocoder.php", "communication/Meteo.php", "database/SqlGateway.php", "database/AuthRepository.php", "database/AeriqQueryCatalog.php", "database/AeriqRepository.php"):
+        yield WEB / name
     # La configuración web de Firebase es pública (apiKey de navegador), no un secreto.
     # Se incluye si existe para que el paquete quede operativo; no se versiona en Git.
     firebase_config = WEB / "server" / "FirebaseConfig.php"
@@ -35,7 +49,13 @@ def deploy_files():
         yield firebase_config
     yield WEB / "vendor" / ".htaccess"
 
-
+# ----------------------------------------------------------------
+#
+# main() --> Text
+#
+# Coordina la ejecución del programa y devuelve su código de salida.
+#
+# ----------------------------------------------------------------
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", default=".dist/plesk/web")
@@ -58,7 +78,6 @@ def main():
     print(f"Paquete generado: {output}")
     print(f"Archivos: {len(files)}. Sin credenciales privadas ni vendor instalado.")
     print("Completa base de datos y correo según doc/despliegue.md.")
-
 
 if __name__ == "__main__":
     main()

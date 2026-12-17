@@ -1,0 +1,182 @@
+[
+  {
+    "file": "src/android/app/src/main/java/com/aeriq/app/ble/AeriqBleController.java",
+    "lines": 402,
+    "sha256": "a2582d32dd6c2f838f3995d4175e2a6c1c4c74318b07188b7ac55218a3d268b2"
+  },
+  {
+    "file": "src/android/app/src/main/java/com/aeriq/app/ble/BeaconReading.java",
+    "lines": 35,
+    "sha256": "dddcfa75244ac21ac6fc59f6985f0cb06e604d12bbb41e1b2309999e194964c7"
+  },
+  {
+    "file": "src/android/app/src/main/java/com/aeriq/app/ble/IBeaconParser.java",
+    "lines": 78,
+    "sha256": "055fc53fa11b678b8edf5f8b7a54ef3fe0722c90bc5d72aec884706c2eb257a3"
+  },
+  {
+    "file": "src/android/app/src/main/java/com/aeriq/app/ble/LiveMeasurement.java",
+    "lines": 25,
+    "sha256": "7766d7ccc4ace4cd844ae6431e1d31e2fd57053546d1c3a54c4fecf5fd962875"
+  },
+  {
+    "file": "src/android/app/src/main/java/com/aeriq/app/data/AeriqAuthManager.java",
+    "lines": 244,
+    "sha256": "d78f87478c53efef3cd939716ac02fa44939903a62adb4ee4c193a76f4ce3dc9"
+  },
+  {
+    "file": "src/android/app/src/main/java/com/aeriq/app/data/AeriqFieldClient.java",
+    "lines": 362,
+    "sha256": "cc5cc47c65d0e5dc31de9ec1409183e057ccc7dfde30e8e15d6bf4550db46d41"
+  },
+  {
+    "file": "src/android/app/src/main/java/com/aeriq/app/data/AeriqTokenStore.java",
+    "lines": 120,
+    "sha256": "88abcb34905b544749672ca6c8a96e8584019eea5c667837b34e433cdfe7b8b8"
+  },
+  {
+    "file": "src/android/app/src/main/java/com/aeriq/app/data/ApiRoutes.java",
+    "lines": 24,
+    "sha256": "378c4c31efbb8d3a167261c4978fc74151e8eb2dc8c99cb836058a3e1aa3f619"
+  },
+  {
+    "file": "src/android/app/src/main/java/com/aeriq/app/data/AppPrefs.java",
+    "lines": 90,
+    "sha256": "e1b60b860d630c0bb036fcdbac1d37c515ac334d3502813246d46ed317478468"
+  },
+  {
+    "file": "src/android/app/src/main/java/com/aeriq/app/data/BiometricAccessStore.java",
+    "lines": 247,
+    "sha256": "292cad68f6d04eda46db11e3255bf99ddd1eeb3fd103c5d591dbbc8f4f4dd1f1"
+  },
+  {
+    "file": "src/android/app/src/main/java/com/aeriq/app/data/CampaignTeam.java",
+    "lines": 104,
+    "sha256": "362879278cbea9115e071b7aa101eb6b26c60b6bc02265b86a408e2db6d0e554"
+  },
+  {
+    "file": "src/android/app/src/main/java/com/aeriq/app/data/ForegroundCaptureLocation.java",
+    "lines": 183,
+    "sha256": "34758d92e38e88a63e0de239d93114e3a04637ce8e150b20ec3b535c481f8366"
+  },
+  {
+    "file": "src/android/app/src/main/java/com/aeriq/app/data/JsonHttp.java",
+    "lines": 111,
+    "sha256": "712e8bd86268bf38d5ba87f2bce2fa7d8eb25a9495a10e8a81de47b1dd8c453d"
+  },
+  {
+    "file": "src/android/app/src/main/java/com/aeriq/app/data/MeasurementCsv.java",
+    "lines": 40,
+    "sha256": "cc76ccbee9d955113675622fed1c0ddffc0a21035ae7e481c76305fdc354ec97"
+  },
+  {
+    "file": "src/android/app/src/main/java/com/aeriq/app/data/Notices.java",
+    "lines": 172,
+    "sha256": "0db156152e035882fbf89cbde7faf3432f2aeef6945a3756894cba08a786ce9c"
+  },
+  {
+    "file": "src/android/app/src/main/java/com/aeriq/app/data/OrbAssignment.java",
+    "lines": 73,
+    "sha256": "e5b5812e5bbc13b464de6e88212a989f0c5cebf3c4832ea828067d669e900455"
+  },
+  {
+    "file": "src/android/app/src/main/java/com/aeriq/app/data/PasswordRules.java",
+    "lines": 64,
+    "sha256": "7db761f1351cf1b7b5d9606d561ac31d9515b10be8b51bfc9bd9e89955cb51a7"
+  },
+  {
+    "file": "src/android/app/src/main/java/com/aeriq/app/data/PlaceSearch.java",
+    "lines": 254,
+    "sha256": "2fed9cec405d0c06dcbe990ba46e3bd6dbbed60d49dc715fb0e3a57783010947"
+  },
+  {
+    "file": "src/android/app/src/main/java/com/aeriq/app/data/PublicReadings.java",
+    "lines": 606,
+    "sha256": "368b1e9851e671a1564a52fa1fa0f7b3d37372c5e8434dee382c62be41186ac8"
+  },
+  {
+    "file": "src/android/app/src/main/java/com/aeriq/app/data/ReadingOutbox.java",
+    "lines": 105,
+    "sha256": "f1266f46210a8abe7d985583a4f5feb8ee372d2b720e3f70c44f2070464baeea"
+  },
+  {
+    "file": "src/android/app/src/main/java/com/aeriq/app/data/StoredReading.java",
+    "lines": 60,
+    "sha256": "8ab476f57dccaae78140cf3fdfc66be03d3505a7ed22b8a82f2b26cda01620d4"
+  },
+  {
+    "file": "src/android/app/src/main/java/com/aeriq/app/MainActivity.java",
+    "lines": 1671,
+    "sha256": "797acb57d2da813fd9968860f0a657cb5e22ba3633838e2436de19d52c39a28f"
+  },
+  {
+    "file": "src/android/app/src/main/java/com/aeriq/app/MeasurementService.java",
+    "lines": 199,
+    "sha256": "6cc205a9b9726c79aa1c5551b6d1d58d2b07e877199a3ce6b9f9f2f84d665850"
+  },
+  {
+    "file": "src/android/app/src/main/java/com/aeriq/app/ui/AppSheet.java",
+    "lines": 259,
+    "sha256": "084d8b864f9d6c135972b00ca65a7a07cf5e45608f22829f5836f972edf0c285"
+  },
+  {
+    "file": "src/android/app/src/main/java/com/aeriq/app/ui/AuthScreens.java",
+    "lines": 492,
+    "sha256": "e2c7252a981efb51535b1afe1b08e26eb8623b5ed4dfe089851ce7e9d39ba2a1"
+  },
+  {
+    "file": "src/android/app/src/main/java/com/aeriq/app/ui/DesignScreens.java",
+    "lines": 992,
+    "sha256": "783997ea88d131cf97f8b692289a7207b124e10765edfc93476b4414fb23f078"
+  },
+  {
+    "file": "src/android/app/src/main/java/com/aeriq/app/ui/InsetScrollView.java",
+    "lines": 26,
+    "sha256": "eb039a214ed91f2bccd7dc366ac5e2588cbd2681f579139976651e666fff77d1"
+  },
+  {
+    "file": "src/android/app/src/main/java/com/aeriq/app/ui/MeasurementGraph.java",
+    "lines": 75,
+    "sha256": "4d18ca0254a28b84d3b7bd1953ede75035d42ac3ddef52f77a6c5da6454847f2"
+  },
+  {
+    "file": "src/android/app/src/main/java/com/aeriq/app/ui/NoticeScreens.java",
+    "lines": 290,
+    "sha256": "061cf6063995a346d4f25a70115bca3ba82258848d0b0d8546a6ca08f48f4ad3"
+  },
+  {
+    "file": "src/android/app/src/main/java/com/aeriq/app/ui/PublicMapScreen.java",
+    "lines": 1407,
+    "sha256": "6feb7ad0ffe52544b0619c44ca86fbf9364f34dee9a84f0fda3a6c739d930d6d"
+  },
+  {
+    "file": "src/android/app/src/main/java/com/aeriq/app/ui/Quality.java",
+    "lines": 128,
+    "sha256": "0dc3b6d71ea158f1eb65d45c509b755da094124c7d2b27a75595d07133c82b23"
+  },
+  {
+    "file": "src/android/app/src/main/java/com/aeriq/app/ui/SensorWidgets.java",
+    "lines": 352,
+    "sha256": "7c6f1195469c6c505f35197159f8a5b66edcfe9b0de0bd57fd9b2a365b2d0612"
+  },
+  {
+    "file": "src/android/app/src/main/java/com/aeriq/app/ui/SplashView.java",
+    "lines": 226,
+    "sha256": "223a61eaade917d856fccc7bc8923312f6f4651430507bb20db59bda904d8e2b"
+  },
+  {
+    "file": "src/android/app/src/main/java/com/aeriq/app/ui/SpotlightTour.java",
+    "lines": 388,
+    "sha256": "926ccfb29b23f74596c55b6c562e4d045e35a9c709ec7f506e96b0e28f10dac3"
+  },
+  {
+    "file": "src/android/app/src/main/java/com/aeriq/app/ui/Views.java",
+    "lines": 516,
+    "sha256": "6b08f458c422b62b655bcd72084604361036545b23612e857e399823b145bbef"
+  },
+  {
+    "file": "src/android/app/src/main/java/com/aeriq/app/ui/WorkScreens.java",
+    "lines": 852,
+    "sha256": "9ab870e3d7a499b79e59f5918c6a0d0e2e1520394270f6250f68f75e02241b8b"
+  }
+]

@@ -47,7 +47,7 @@ Antes de cualquier cambio, exporta una copia SQL desde phpMyAdmin (**Exportar**)
 
 ## Comprobarlo
 
-1. Iniciar sesión en Android, asignar/seleccionar Orb y mantener la app visible.
+1. Iniciar sesión en Android, asignar/seleccionar sensor y mantener la app visible.
 2. En **Mi sensor → Servidor**, comprobar `lecturas confirmadas`, `pendientes` y
    `requieren revisión`. «Guardada en el móvil» todavía no confirma MariaDB.
 3. Sin Internet, las lecturas quedan pendientes. Reconectar y comprobar confirmación.
@@ -55,7 +55,7 @@ Antes de cualquier cambio, exporta una copia SQL desde phpMyAdmin (**Exportar**)
    en informes, elegir la campaña del sensor y las fechas UTC actuales.
 5. Sin GPS las lecturas se guardan y salen en informes/historial, pero no en el
    mapa. Con GPS se ven en **Mi organización → Mediciones reales**, y la casilla
-   **Ruta del Orb** dibuja por dónde ha pasado cada Orb. En el mapa público
+   **Ruta del sensor** dibuja por dónde ha pasado cada sensor. En el mapa público
    salen si la campaña está publicada: la personal («Mis mediciones · <id>», la
    que crea vincular el sensor desde el móvil) se publica con **Compartir con la
    red** y se retira al apagarlo; una campaña de la organización la publica su

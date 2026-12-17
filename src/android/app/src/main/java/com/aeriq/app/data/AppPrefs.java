@@ -1,30 +1,67 @@
 package com.aeriq.app.data;
-
+/*
+ * Fichero: AppPrefs.java
+ * Autor: Codigo Norte
+ * Descripción: Preferencias locales de la app (tutorial visto, compartir con la red, ajustes).
+ * Fecha: 2026-09-25
+ * Copyright (c) 2026 Codigo Norte
+ */
 import android.content.Context;
 import android.content.SharedPreferences;
 import java.util.Locale;
 
-/** Ajustes locales del móvil (no se envían al servidor). */
 public final class AppPrefs {
     private final SharedPreferences prefs;
-
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee o escribe las preferencias guardadas
+    // + context: Contexto
+    //     -->
+    //         AppPrefs() -->
+    //
+    // ----------------------------------------------------------------
     public AppPrefs(Context context) {
         prefs = context.getApplicationContext().getSharedPreferences("aeriq_ajustes", Context.MODE_PRIVATE);
     }
 
-    /** Nombre que el usuario da a su sensor en este móvil; null si no ha puesto ninguno. */
+    // ----------------------------------------------------------------
+    //
+    // + address: Text
+    //     -->
+    //         alias() <--
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     public String alias(String address) {
         if (address == null || address.isEmpty()) return null;
         String value = prefs.getString("alias_" + address.toUpperCase(Locale.ROOT), null);
         return value == null || value.trim().isEmpty() ? null : value;
     }
 
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee o escribe las preferencias guardadas
+    // + address: Text, name: Text
+    //     -->
+    //         setAlias() -->
+    //
+    // ----------------------------------------------------------------
     public void setAlias(String address, String name) {
         if (address == null || address.isEmpty()) return;
         prefs.edit().putString("alias_" + address.toUpperCase(Locale.ROOT), name == null ? "" : name.trim()).apply();
     }
 
-    /** Consumes the old boolean-only biometric flag; it is replaced by a Keystore enrollment. */
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee o escribe las preferencias guardadas
+    // + user_id: N
+    //     -->
+    //         consumeLegacyFingerprint() -->
+    //     <--
+    // B
+    //
+    // ----------------------------------------------------------------
     public boolean consumeLegacyFingerprint(long userId) {
         if (userId <= 0) return false;
         String key = "huella_usuario_" + userId;
@@ -33,11 +70,63 @@ public final class AppPrefs {
         return enabled;
     }
 
-    /** Avisos cuando el ozono de tu zona pasa a moderado o alto. */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         ozoneAlerts() <--
+    //     <--
+    // B
+    //
+    // ----------------------------------------------------------------
     public boolean ozoneAlerts() { return prefs.getBoolean("avisos", true); }
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee o escribe las preferencias guardadas
+    // + enabled: B
+    //     -->
+    //         setOzoneAlerts() -->
+    //
+    // ----------------------------------------------------------------
     public void setOzoneAlerts(boolean enabled) { prefs.edit().putBoolean("avisos", enabled).apply(); }
 
-    /** Adjuntar la posición GPS a tus lecturas (recorrido y distancia, solo visibles para ti). */
+    /**
+     * Tutorial de la primera vez (HU33): true cuando ya se ha terminado o saltado. Vive en los datos de la app,
+     * así que solo vuelve a salir si se borran los datos o se reinstala.
+     */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         tutorialSeen() <--
+    //     <--
+    // B
+    //
+    // ----------------------------------------------------------------
+    public boolean tutorialSeen() { return prefs.getBoolean("tour_foco_visto", false); }
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee o escribe las preferencias guardadas
+    // +
+    //         setTutorialSeen() -->
+    //
+    // ----------------------------------------------------------------
+    public void setTutorialSeen() { prefs.edit().putBoolean("tour_foco_visto", true).apply(); }
+
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         saveRoute() <--
+    //     <--
+    // B
+    //
+    // ----------------------------------------------------------------
     public boolean saveRoute() { return prefs.getBoolean("recorrido", true); }
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee o escribe las preferencias guardadas
+    // + enabled: B
+    //     -->
+    //         setSaveRoute() -->
+    //
+    // ----------------------------------------------------------------
     public void setSaveRoute(boolean enabled) { prefs.edit().putBoolean("recorrido", enabled).apply(); }
 }

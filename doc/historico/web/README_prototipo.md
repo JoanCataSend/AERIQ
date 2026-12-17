@@ -1,5 +1,7 @@
 # AERIQ · WEB (Proyecto Aplicaciones de Biometría y Medio Ambiente)
 
+Este README documenta un prototipo web histórico de AERIQ y registra sus cambios de diseño y funcionamiento. Puede describir interfaces o límites que ya no corresponden a la web vigente; úsalo solo como referencia de versiones anteriores.
+
 ## Estado actual: copia de Plesk sincronizada el 2 de noviembre de 2026
 
 Esta carpeta incorpora los archivos de `AERIQ/` del archivo `tal.zip` facilitado
@@ -112,3 +114,19 @@ La sección de introducción de `index.html` ahora muestra capturas de las vista
 ## Actualización de cuentas y datos de mapa (noviembre 2026)
 
 Para el inicio de sesión real con verificación por correo, recuperación de contraseña y sensores simulados desde MariaDB, leer `../GUIA_DESPLIEGUE_PLESK.md`. Esta guía más reciente sustituye cualquier referencia previa que indicase que el login todavía era ficticio. Google y Apple continúan sin OAuth y los pagos siguen siendo demostrativos.
+
+---
+
+## Autoría y copyright
+
+Proyecto académico realizado para la asignatura **Proyecto de Biometría y Medio Ambiente** del **Grado en Tecnologías Interactivas de la Universitat Politècnica de València (UPV)**.
+
+Desarrollado por:
+
+- **Joan Catalá**
+- **Matilde Calleja**
+- **Lucía Díaz**
+- **Enrique Buerbaum**
+- **Sergio García**
+
+© 2026 Joan Catalá, Matilde Calleja, Lucía Díaz, Enrique Buerbaum y Sergio García. Año de realización: 2026.

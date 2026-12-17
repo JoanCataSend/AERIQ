@@ -1,5 +1,11 @@
 package com.aeriq.app.data;
-
+/*
+ * Fichero: PlaceSearch.java
+ * Autor: Codigo Norte
+ * Descripción: Búsqueda de lugares para el mapa (Photon y, sin conexión, el geocodificador del sistema).
+ * Fecha: 2026-09-25
+ * Copyright (c) 2026 Codigo Norte
+ */
 import android.content.Context;
 import android.location.Address;
 import android.location.Geocoder;
@@ -21,10 +27,15 @@ public final class PlaceSearch {
     public static final class Place {
         public final String name, detail;
         public final double latitude, longitude;
-        /** Caja [norte, este, sur, oeste] o null si el servicio no la devuelve. */
         public final double[] box;
         public final String kind;
-
+        // ----------------------------------------------------------------
+        //
+        // + name: Text, detail: Text, latitude: R, longitude: R, box: [ R ], kind: Text
+        //     -->
+        //         Place() -->
+        //
+        // ----------------------------------------------------------------
         Place(String name, String detail, double latitude, double longitude, double[] box, String kind) {
             this.name = name;
             this.detail = detail;
@@ -34,6 +45,14 @@ public final class PlaceSearch {
             this.kind = kind == null ? "" : kind;
         }
 
+        // ----------------------------------------------------------------
+        //
+        // +
+        //         zoom() <--
+        //     <--
+        // R
+        //
+        // ----------------------------------------------------------------
         public double zoom() {
             switch (kind) {
                 case "country": return 6;
@@ -48,22 +67,52 @@ public final class PlaceSearch {
         }
     }
 
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         PlaceSearch() -->
+    //
+    // ----------------------------------------------------------------
     private PlaceSearch() {}
 
-    /** Ciudades ya resueltas, por coordenadas redondeadas a unos 100 m: así no se repite la consulta. */
     private static final Map<String, String> CITIES = new java.util.concurrent.ConcurrentHashMap<>();
-
+    // ----------------------------------------------------------------
+    //
+    // - latitude: R, longitude: R
+    //     -->
+    //         cityKey() --x
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     private static String cityKey(double latitude, double longitude) {
         return String.format(Locale.ROOT, "%.3f,%.3f", latitude, longitude);
     }
 
-    /** Ciudad ya conocida para esas coordenadas, sin consultar nada; null si aún no se ha resuelto. */
+    // ----------------------------------------------------------------
+    //
+    // + latitude: R, longitude: R
+    //     -->
+    //         cachedCity() --x
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     public static String cachedCity(double latitude, double longitude) { return CITIES.get(cityKey(latitude, longitude)); }
 
     /**
      * Ciudad o pueblo de unas coordenadas (sin calle). Primero el geocodificador del sistema y, si no responde,
      * Photon. Devuelve null si ninguno lo sabe. Hace red: llamar fuera del hilo principal.
      */
+    // ----------------------------------------------------------------
+    //
+    // + context: Contexto, latitude: R, longitude: R
+    //     -->
+    //         city() --x
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     public static String city(Context context, double latitude, double longitude) {
         String key = cityKey(latitude, longitude);
         String known = CITIES.get(key);
@@ -76,6 +125,15 @@ public final class PlaceSearch {
     }
 
     @SuppressWarnings("deprecation")
+    // ----------------------------------------------------------------
+    //
+    // - context: Contexto, latitude: R, longitude: R
+    //     -->
+    //         androidCity() --x
+    //     <--
+    // Text | IOException
+    //
+    // ----------------------------------------------------------------
     private static String androidCity(Context context, double latitude, double longitude) throws IOException {
         if (!Geocoder.isPresent()) return null;
         List<Address> found = new Geocoder(context, Locale.getDefault()).getFromLocation(latitude, longitude, 1);
@@ -87,6 +145,15 @@ public final class PlaceSearch {
         return null;
     }
 
+    // ----------------------------------------------------------------
+    //
+    // - latitude: R, longitude: R
+    //     -->
+    //         photonCity() --x
+    //     <--
+    // Text | Exception
+    //
+    // ----------------------------------------------------------------
     private static String photonCity(double latitude, double longitude) throws Exception {
         JSONArray features = new JSONObject(get(new URL(String.format(Locale.ROOT,
             "https://photon.komoot.io/reverse?limit=1&lat=%.5f&lon=%.5f", latitude, longitude)))).getJSONArray("features");
@@ -104,6 +171,15 @@ public final class PlaceSearch {
         return null;
     }
 
+    // ----------------------------------------------------------------
+    //
+    // + context: Contexto, query: Text, limit: N
+    //     -->
+    //         search() --x
+    //     <--
+    // [ Place ] | IOException
+    //
+    // ----------------------------------------------------------------
     public static List<Place> search(Context context, String query, int limit) throws IOException {
         String term = query.trim();
         if (term.isEmpty()) return Collections.emptyList();
@@ -116,6 +192,16 @@ public final class PlaceSearch {
         return android(context, term, limit);
     }
 
+    // ----------------------------------------------------------------
+    //
+    // # effects: accede a la red
+    // - url: URL
+    //     -->
+    //         get() --x
+    //     <--
+    // Text | IOException
+    //
+    // ----------------------------------------------------------------
     private static String get(URL url) throws IOException {
         HttpURLConnection connection = (HttpURLConnection) url.openConnection();
         try {
@@ -125,6 +211,7 @@ public final class PlaceSearch {
             connection.setRequestProperty("User-Agent", "AERIQ-Android/1.0");
             if (connection.getResponseCode() != 200) throw new IOException("HTTP " + connection.getResponseCode());
             StringBuilder content = new StringBuilder();
+
             try (Reader reader = new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8)) {
                 char[] buffer = new char[4096];
                 int count;
@@ -139,6 +226,15 @@ public final class PlaceSearch {
         }
     }
 
+    // ----------------------------------------------------------------
+    //
+    // - term: Text, limit: N
+    //     -->
+    //         photon() --x
+    //     <--
+    // [ Place ] | Exception
+    //
+    // ----------------------------------------------------------------
     private static List<Place> photon(String term, int limit) throws Exception {
         URL url = new URL("https://photon.komoot.io/api/?limit=" + limit + "&q="
             + URLEncoder.encode(term, "UTF-8"));
@@ -171,6 +267,15 @@ public final class PlaceSearch {
     }
 
     @SuppressWarnings("deprecation")
+    // ----------------------------------------------------------------
+    //
+    // - context: Contexto, term: Text, limit: N
+    //     -->
+    //         android() --x
+    //     <--
+    // [ Place ] | IOException
+    //
+    // ----------------------------------------------------------------
     private static List<Place> android(Context context, String term, int limit) throws IOException {
         if (!Geocoder.isPresent()) throw new IOException("No hay servicio de búsqueda disponible");
         List<Address> addresses = new Geocoder(context, Locale.getDefault()).getFromLocationName(term, limit);

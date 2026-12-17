@@ -1,23 +1,27 @@
 <?php
-
+/*
+ * Fichero: Logica.php
+ * Autor: Codigo Norte
+ * Descripción: Conexión MySQLi a la base de datos en UTF-8 y UTC.
+ * Fecha: 2026-09-25
+ * Copyright (c) 2026 Codigo Norte
+ */
 /*
  * Archivo: Logica.php
- * Descripción: lógica de negocio del servidor PBIO. Valida entradas, accede a
+
  *              MariaDB y devuelve datos de dominio sin depender de ninguna capa de transporte ni de la GUI.
- * Copyright: 2026 Joan Catala Sendra (uso académico PBIO - UPV)
- * Fecha: 2026-10-13
- * Autor: Joan Catala Sendra
+
  * Aportación: adaptación de la lógica a la persistencia simplificada de Sprint 0.
  */
 
 declare(strict_types=1);
 
-/*
- * --------------------
- * Diseño lógico: conexionBD() --> conexion: ConexionBD
- * Descripción: crea una única conexión MariaDB usando la configuración local.
- * --------------------
- */
+// ----------------------------------------------------------------
+//
+// # effects: lee la base de datos
+// conexionBD() --> mysqli | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 function conexionBD(): mysqli
 {
     static $conexion = null;

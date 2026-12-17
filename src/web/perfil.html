@@ -1,3 +1,10 @@
+<!--
+ * Fichero: perfil.html
+ * Autor: Codigo Norte
+ * Descripción: Perfil de la cuenta y cambio de datos.
+ * Fecha: 2026-09-25
+ * Copyright (c) 2026 Codigo Norte
+-->
 <!doctype html>
 <html lang="es">
 <head>
@@ -20,10 +27,10 @@
 <header class="site-header">
   <div class="container header-inner">
     <a href="index.html" class="brand" aria-label="AERIQ, inicio"><img src="assets/aeriq_logo.png" alt="AERIQ" width="926" height="288"></a>
-    <nav class="main-nav" id="primary-navigation" aria-label="Principal"><a href="sensor.html">El AERIQ</a><a href="index.html#planes">Organizaciones</a><a href="index.html#nosotros">Nosotros</a><a href="index.html#contacto">Contacto</a></nav>
+    <nav class="main-nav" id="primary-navigation" aria-label="Principal"><a href="mapa.html">Mapa</a><a href="sensor.html">El sensor</a><a href="nosotros.html">Nosotros</a><a class="nav-cta" href="solicitar.html">Contáctanos</a></nav>
     <div class="header-actions">
       <a href="login.html" class="link-login" id="account-link">Iniciar sesión</a>
-      <a href="mapa.html" class="btn btn-primary btn-sm">Ver el mapa</a>
+      <a href="solicitar.html" class="btn btn-primary btn-sm">Contáctanos</a>
     </div>
     <button class="mobile-toggle" type="button" data-menu-toggle aria-controls="primary-navigation" aria-expanded="false" aria-label="Abrir menú"><svg aria-hidden="true"><use href="#i-menu"/></svg></button>
   </div>
@@ -58,8 +65,8 @@
           <form id="password-form" style="margin-top:20px">
             <label>Contraseña actual<input name="current" type="password" required autocomplete="current-password"></label>
             <div class="form-grid" style="margin-top:16px">
-              <label>Contraseña nueva<input type="password" name="password" required minlength="12" autocomplete="new-password" placeholder="Mínimo 12 caracteres"></label>
-              <label>Repite la contraseña nueva<input type="password" name="confirm" required minlength="12" autocomplete="new-password"></label>
+              <label>Contraseña nueva<input type="password" name="password" required data-password-rules autocomplete="new-password" placeholder="Mín. 8, con mayúscula, número y símbolo"></label>
+              <label>Repite la contraseña nueva<input type="password" name="confirm" required autocomplete="new-password"></label>
             </div>
             <div class="form-actions"><small>El cambio se guarda en el servidor al momento.</small><button class="btn btn-primary" type="submit">Cambiar contraseña</button></div>
           </form>
@@ -76,8 +83,8 @@
 <footer class="footer">
   <div class="container">
     <div class="footer-top">
-      <a href="index.html" class="footer-brand"><img src="assets/aeriq_logo.png" alt="AERIQ" width="926" height="288"><span>Medir para comprender.</span></a>
-      <nav aria-label="Pie de página"><a href="mapa.html">Mapa</a><a href="sensor.html">El AERIQ</a><a href="index.html#planes">Organizaciones</a><a href="index.html#nosotros">Nosotros</a><a href="index.html#contacto">Contacto</a></nav>
+      <a href="index.html" class="footer-brand"><img src="assets/codigo-norte-logo.svg?v=2" alt="Código Norte" width="220" height="41"><span>Medir para comprender.</span></a>
+      <nav aria-label="Pie de página"><a href="mapa.html">Mapa</a><a href="sensor.html">El sensor</a><a href="nosotros.html">Nosotros</a><a href="solicitar.html">Solicitar presupuesto</a></nav>
     </div>
     <div class="footer-bottom"><span>© 2026 AERIQ · Código Norte</span></div>
   </div>

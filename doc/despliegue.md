@@ -75,8 +75,8 @@ La verificación del token se hace en PHP con los certificados públicos de Goog
 
 La app mantiene `com.aeriq.app` y la identidad AERIQ. `data/ApiRoutes.java` centraliza el servidor en `https://jcatsen.upv.edu.es/AERIQ/`. Compila el APK después de fijar ese origen si usas otro alojamiento.
 
-1. Administrador: crear/consultar campaña, registrar Orb y asignar trabajador.
-2. Trabajador: entrar, sustituir temporal, actualizar asignaciones y seleccionar anuncios del Orb autorizado.
+1. Administrador: crear/consultar campaña, registrar sensor y asignar trabajador.
+2. Trabajador: entrar, sustituir temporal, actualizar asignaciones y seleccionar anuncios del sensor autorizado.
 3. Activar captura/envío; GPS es opcional. Comprobar recepción y servidor por separado.
 4. Consultar historial/informe y CSV. Autorizar publicación para ver las lecturas geolocalizadas.
 5. Probar solicitudes y seguimiento con comercial y aislar otra organización.

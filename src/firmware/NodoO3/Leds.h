@@ -1,3 +1,11 @@
+/*
+ * Fichero: Leds.h
+ * Autor: Codigo Norte
+ * Descripción: Indicaciones del LED sin bloquear el bucle principal.
+ * Fecha: 2026-09-25
+ * Copyright (c) 2026 Codigo Norte
+ */
+
 #pragma once
 #include <Arduino.h>
 #include "Protocolo.h"
@@ -11,6 +19,13 @@ class Leds {
   uint32_t inicio = 0;
   Color encendido = Color::NINGUNO;
 
+  // ----------------------------------------------------------------
+  //
+  // - color: Color
+  //     -->
+  //         mostrar() -->
+  //
+  // ----------------------------------------------------------------
   void mostrar(Color color) {
     if (color == encendido) return;
     digitalWrite(PIN_ROJO, color == Color::ROJO ? HIGH : LOW);
@@ -20,6 +35,13 @@ class Leds {
   }
 
  public:
+  // ----------------------------------------------------------------
+  //
+  // + ahora: N
+  //     -->
+  //         begin() -->
+  //
+  // ----------------------------------------------------------------
   void begin(uint32_t ahora) {
     const uint8_t pines[3] = {PIN_ROJO, PIN_VERDE, PIN_AZUL};
     for (uint8_t pin : pines) {
@@ -29,6 +51,15 @@ class Leds {
     inicio = ahora;
   }
   // Destello de 80 ms cada 5 s con el color del nivel; apagado si no se conoce.
+  // ----------------------------------------------------------------
+  //
+  // + ahora: N, porcentaje: Text
+  //     -->
+  //         actualizar() -->
+  //
+  // Actualiza el estado con las medidas o los datos recibidos..
+  //
+  // ----------------------------------------------------------------
   void actualizar(uint32_t ahora, int16_t porcentaje) {
     mostrar(destelloEncendido(ahora, inicio) ? colorBateria(porcentaje) : Color::NINGUNO);
   }

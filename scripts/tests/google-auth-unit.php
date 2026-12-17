@@ -1,4 +1,11 @@
 <?php
+/*
+ * Fichero: google-auth-unit.php
+ * Autor: Codigo Norte
+ * Descripción: Pruebas unitarias de la verificación de tokens de Google (FirebaseAuth) con certificados de prueba.
+ * Fecha: 2026-09-25
+ * Copyright (c) 2026 Codigo Norte
+ */
 declare(strict_types=1);
 
 /**
@@ -19,6 +26,14 @@ require_once $root . '/src/web/server/FirebaseAuth.php';
 $passed = 0;
 $failed = 0;
 
+// ----------------------------------------------------------------
+//
+// # effects: escribe la respuesta HTTP
+// condition: B, label: Text --> check()
+//
+// Registra un fallo con su mensaje cuando la condición evaluada es falsa.
+//
+// ----------------------------------------------------------------
 function check(bool $condition, string $label): void {
     global $passed, $failed;
     if ($condition) {
@@ -30,11 +45,20 @@ function check(bool $condition, string $label): void {
     echo "FALLO {$label}\n";
 }
 
+// ----------------------------------------------------------------
+//
+// fn: Funcion, status: N, label: Text --> expect_auth_error()
+//
+// ----------------------------------------------------------------
 function expect_auth_error(callable $fn, int $status, string $label): void {
+    $category=match ($status) {
+        401=>'unauthenticated', 403=>'forbidden', 404=>'not_found', 409=>'conflict',
+        422=>'invalid_input', 503=>'unavailable', default=>'invalid_input',
+    };
     try {
         $fn();
     } catch (AeriqError $error) {
-        check($error->status === $status, $label . ' (' . $error->status . '=' . $status . ')');
+        check($error->category === $category, $label . ' (' . $error->category . '=' . $category . ')');
         return;
     } catch (Throwable $error) {
         check(false, $label . ' (excepción inesperada: ' . $error->getMessage() . ')');

@@ -6,7 +6,7 @@
 
 **Proyecto/producto:** AERIQ
 
-**Dispositivo físico:** Orb
+**Dispositivo físico:** sensor
 
 **Objetivo:** desarrollar una plataforma de monitorización ambiental mediante sensores móviles que registran mediciones de ozono (O₃).
 
@@ -18,7 +18,7 @@ Código Norte es la empresa que desarrolla y comercializa AERIQ. El proyecto con
 
 Los ciudadanos pueden consultar gratuitamente la información ambiental pública. Los trabajadores portadores de los sensores utilizan principalmente la aplicación Android, mientras que los administradores y técnicos gestionan usuarios, dispositivos y campañas desde la plataforma web.
 
-**Arquitectura técnica:** sensor Orb → Bluetooth Low Energy (BLE) → aplicación Android → API del servidor → base de datos → plataforma web y mapas.
+**Arquitectura técnica:** sensor sensor → Bluetooth Low Energy (BLE) → aplicación Android → API del servidor → base de datos → plataforma web y mapas.
 
 ### Prioridades
 
@@ -36,7 +36,7 @@ Las historias describen funcionalidades previstas y no implican que ya estén de
 
 **Historia de usuario**
 
-Como administrador de una organización, quiero registrar a los trabajadores que van a utilizar los sensores Orb, para que puedan acceder a la aplicación Android con una cuenta autorizada.
+Como administrador de una organización, quiero registrar a los trabajadores que van a utilizar los sensores sensor, para que puedan acceder a la aplicación Android con una cuenta autorizada.
 
 **Criterios de aceptación**
 
@@ -79,7 +79,7 @@ Como visitante de la página web, quiero consultar información sobre el proyect
 
 **Criterios de aceptación**
 
-1. La página principal explica el objetivo del proyecto AERIQ y el funcionamiento general del sensor Orb.
+1. La página principal explica el objetivo del proyecto AERIQ y el funcionamiento general del sensor sensor.
 2. Se informa de los servicios de venta de kits y estudios ambientales ofrecidos por Código Norte.
 3. El visitante puede acceder al mapa público desde la página principal.
 4. Se explican las limitaciones de las mediciones y se aclara que no sustituyen a los sistemas oficiales de vigilancia ambiental.
@@ -88,21 +88,21 @@ Como visitante de la página web, quiero consultar información sobre el proyect
 
 **Historia de usuario**
 
-Como trabajador portador de un Orb, quiero que la aplicación Android reciba las mediciones del dispositivo mediante Bluetooth y las envíe al servidor, para registrar automáticamente los datos de la campaña en la que participo.
+Como trabajador portador de un sensor, quiero que la aplicación Android reciba las mediciones del dispositivo mediante Bluetooth y las envíe al servidor, para registrar automáticamente los datos de la campaña en la que participo.
 
 **Criterios de aceptación**
 
-1. La aplicación identifica el Orb asignado y recibe las mediciones que transmite mediante BLE.
+1. La aplicación identifica el sensor asignado y recibe las mediciones que transmite mediante BLE.
 2. Cada medición se asocia al dispositivo, la fecha, la hora y la campaña correspondiente.
 3. Cuando el usuario autoriza la ubicación, se incorporan las coordenadas GPS del móvil.
 4. Las mediciones recibidas se envían al servidor para almacenarse en la base de datos.
 5. El sistema evita almacenar mediciones duplicadas y permite identificar los errores de envío.
 
-## HU06 – Estado de batería del Orb [P1]
+## HU06 – Estado de batería del sensor [P1]
 
 **Historia de usuario**
 
-Como trabajador portador de un Orb, quiero conocer el nivel de batería del dispositivo, para saber cuándo necesita cargarse y evitar que deje de registrar mediciones durante la jornada.
+Como trabajador portador de un sensor, quiero conocer el nivel de batería del dispositivo, para saber cuándo necesita cargarse y evitar que deje de registrar mediciones durante la jornada.
 
 **Criterios de aceptación**
 
@@ -129,7 +129,7 @@ Como responsable de una organización, quiero generar informes de las mediciones
 
 **Historia de usuario**
 
-Como administrador de una organización, quiero gestionar los dispositivos Orb asignados a mi entidad, para controlar su distribución, actividad y utilización en las campañas de medición.
+Como administrador de una organización, quiero gestionar los dispositivos sensor asignados a mi entidad, para controlar su distribución, actividad y utilización en las campañas de medición.
 
 **Criterios de aceptación**
 
@@ -210,11 +210,11 @@ Como usuario del mapa, quiero visualizar una representación de las zonas medida
 
 **Historia de usuario**
 
-Como trabajador portador de un Orb, quiero comprobar desde la aplicación Android si el dispositivo está transmitiendo mediciones y si estas se están enviando correctamente al servidor, para saber si el sistema funciona correctamente durante mi jornada.
+Como trabajador portador de un sensor, quiero comprobar desde la aplicación Android si el dispositivo está transmitiendo mediciones y si estas se están enviando correctamente al servidor, para saber si el sistema funciona correctamente durante mi jornada.
 
 **Criterios de aceptación**
 
-1. La aplicación muestra si está recibiendo anuncios Bluetooth del Orb asignado.
+1. La aplicación muestra si está recibiendo anuncios Bluetooth del sensor asignado.
 2. Se muestra de forma independiente el estado del envío de datos al servidor.
 3. La aplicación distingue entre un dispositivo del que no se reciben mediciones y un dispositivo que transmite correctamente, pero cuyos datos no pueden enviarse por falta de conexión a Internet.
 4. El trabajador recibe una indicación clara cuando se produce un error de recepción o envío.
@@ -254,7 +254,7 @@ Definir y preparar las tablas y relaciones necesarias para que cada organizació
 **Subtareas:**
 
 - [ ] Revisar esquema y datos de la BBDD actual.
-- [ ] Crear entidades organización, campaña y asignaciones de Orb.
+- [ ] Crear entidades organización, campaña y asignaciones de sensor.
 - [ ] Definir claves y separación de permisos por organización.
 - [ ] Ejecutar migración y comprobar que se conservan mediciones previas.
 
@@ -311,7 +311,7 @@ Adaptar el acceso a la app Android para los trabajadores dados de alta por su or
 
 **Comprobación adicional:** probar credenciales incorrectas y permisos de usuario.
 
-## T17 – Integrar la recepción BLE del sensor Orb en Android (6 h)
+## T17 – Integrar la recepción BLE del sensor sensor en Android (6 h)
 
 **Prioridad:** P0
 
@@ -319,11 +319,11 @@ Adaptar el acceso a la app Android para los trabajadores dados de alta por su or
 
 **Descripción:**
 
-Detectar los anuncios BLE del Orb y extraer la medición e identificador. Evitar hablar de una conexión permanente si el dispositivo se comunica mediante publicidad iBeacon.
+Detectar los anuncios BLE del sensor y extraer la medición e identificador. Evitar hablar de una conexión permanente si el dispositivo se comunica mediante publicidad iBeacon.
 
 **Subtareas:**
 
-- [ ] Verificar publicidad BLE e identificadores del Orb.
+- [ ] Verificar publicidad BLE e identificadores del sensor.
 - [ ] Implementar recepción BLE con permisos Android.
 - [ ] Interpretar y validar paquete de medición.
 - [ ] Probar recepción y pérdida de anuncios.
@@ -336,11 +336,11 @@ Detectar los anuncios BLE del Orb y extraer la medición e identificador. Evitar
 
 **Descripción:**
 
-Relacionar cada lectura recibida por la app con operador, Orb, campaña, fecha/hora y coordenadas cuando haya permiso. Enviar la medición a la API y gestionar errores de red.
+Relacionar cada lectura recibida por la app con operador, sensor, campaña, fecha/hora y coordenadas cuando haya permiso. Enviar la medición a la API y gestionar errores de red.
 
 **Subtareas:**
 
-- [ ] Vincular lectura con Orb, operador y campaña.
+- [ ] Vincular lectura con sensor, operador y campaña.
 - [ ] Solicitar permisos de ubicación y guardar coordenadas si están autorizadas.
 - [ ] Enviar lecturas a la API con fecha y unidad.
 - [ ] Gestionar errores y confirmar envío correcto.
@@ -370,7 +370,7 @@ Completar el endpoint del servidor que registra mediciones verificando autorizac
 
 **Descripción:**
 
-Añadir una sección de estado que distinga la recepción BLE del Orb del envío de datos a Internet y muestre al portador si hay errores.
+Añadir una sección de estado que distinga la recepción BLE del sensor del envío de datos a Internet y muestre al portador si hay errores.
 
 **Subtareas:**
 
@@ -387,16 +387,16 @@ Añadir una sección de estado que distinga la recepción BLE del Orb del envío
 
 **Descripción:**
 
-Preparar la API y el panel web para consultar, renombrar, dar de alta/baja administrativamente y asignar Orb a operadores o campañas, respetando siempre los permisos de cada organización.
+Preparar la API y el panel web para consultar, renombrar, dar de alta/baja administrativamente y asignar sensor a operadores o campañas, respetando siempre los permisos de cada organización.
 
 **Subtareas:**
 
-- [ ] Crear endpoints para alta, baja administrativa y edición de Orb.
+- [ ] Crear endpoints para alta, baja administrativa y edición de sensor.
 - [ ] Diseñar tabla web de flota con último dato y estado.
-- [ ] Permitir asignar Orb a usuario y campaña.
+- [ ] Permitir asignar sensor a usuario y campaña.
 - [ ] Probar aislamiento de datos entre organizaciones.
 
-## T22 – Programar los tres LED indicadores de batería del Orb (7 h)
+## T22 – Programar los tres LED indicadores de batería del sensor (7 h)
 
 **Prioridad:** P1
 
@@ -421,11 +421,11 @@ Probar la medición del nivel de batería con el hardware disponible y configura
 
 **Descripción:**
 
-Reutilizar los diseños web existentes y adaptar portada, textos y navegación: AERIQ es el producto, Código Norte es la empresa y Orb es el sensor. Mostrar información ambiental, soluciones y acceso al mapa.
+Reutilizar los diseños web existentes y adaptar portada, textos y navegación: AERIQ es el producto, Código Norte es la empresa y sensor es el sensor. Mostrar información ambiental, soluciones y acceso al mapa.
 
 **Subtareas:**
 
-- [ ] Actualizar nombre AERIQ, producto Orb y crédito a Código Norte.
+- [ ] Actualizar nombre AERIQ, producto sensor y crédito a Código Norte.
 - [ ] Revisar contenido de portada y navegación responsive.
 - [ ] Añadir información sobre O₃, servicios y limitaciones.
 - [ ] Verificar enlaces a mapa y contacto.
@@ -540,13 +540,13 @@ Permitir descargar mediciones filtradas por campaña, fechas, zona o dispositivo
 
 **Descripción:**
 
-Verificar los flujos de alta y acceso, captación BLE, ubicación, recepción en API, gestión de Orb y representación en el mapa. Registrar errores y preparar una demo con datos reales o simulados correctamente marcados.
+Verificar los flujos de alta y acceso, captación BLE, ubicación, recepción en API, gestión de sensor y representación en el mapa. Registrar errores y preparar una demo con datos reales o simulados correctamente marcados.
 
 **Subtareas:**
 
 - [ ] Probar alta y acceso con dos roles distintos.
 - [ ] Probar flujo BLE → Android → API → BBDD.
-- [ ] Probar mapa, gestión de Orb y errores de envío.
+- [ ] Probar mapa, gestión de sensor y errores de envío.
 - [ ] Preparar demo y documentar problemas pendientes.
 
 ---
@@ -589,14 +589,14 @@ Las estimaciones son orientativas y deben ajustarse a la capacidad y experiencia
 
 Al utilizar esta documentación para implementar AERIQ, se deben respetar las siguientes condiciones:
 
-1. Mantener Código Norte como empresa desarrolladora y comercializadora, AERIQ como producto y Orb como dispositivo físico.
+1. Mantener Código Norte como empresa desarrolladora y comercializadora, AERIQ como producto y sensor como dispositivo físico.
 2. Respetar las historias de usuario y sus criterios de aceptación.
 3. Desarrollar las tareas por orden de dependencias técnicas, priorizando el flujo completo de mediciones.
 4. Aprovechar el código y los diseños que ya existan, evitando rehacer funcionalidades que estén implementadas y probadas.
 5. Mantener el aislamiento de datos privados entre las organizaciones.
 6. Diferenciar las mediciones reales de las simuladas.
 7. Evitar las antiguas funcionalidades Premium, las suscripciones personales y la venta de sensores a ciudadanos.
-8. Mantener la compatibilidad entre Android, el firmware del Orb, la API, la base de datos y la plataforma web.
+8. Mantener la compatibilidad entre Android, el firmware del sensor, la API, la base de datos y la plataforma web.
 9. No considerar una tarea terminada hasta comprobar que funciona y cumple los criterios asociados.
 10. Registrar cualquier limitación de hardware, error de integración o funcionalidad que quede pendiente.
 

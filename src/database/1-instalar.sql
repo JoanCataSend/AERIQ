@@ -1,3 +1,8 @@
+# Fichero: 1-instalar.sql
+# Autor: Codigo Norte
+# Descripción: Instalación completa (destructiva): tablas, vistas, catálogos, organización inicial y admin principal.
+# Fecha: 2026-09-25
+# Copyright (c) 2026 Codigo Norte
 -- =====================================================================
 -- AERIQ · 1-instalar.sql
 -- Instala la base de datos completa de AERIQ en la base que tengas
@@ -7,7 +12,7 @@
 --
 -- ⚠ BORRA todas las tablas y vistas de esa base antes de instalar.
 --
--- Crea: 26 tablas, 4 vistas, los catálogos (roles, permisos, magnitudes,
+-- Crea: 33 tablas, 4 vistas, los catálogos (roles, permisos, magnitudes,
 -- servicios…), la organización «AERIQ Gandia» y el admin principal
 --   gandia@gmail.com / 1234  (cámbiala tras el primer acceso).
 -- Después, si quieres datos de prueba, importa 2-simulacion.sql.
@@ -95,17 +100,20 @@ INSERT INTO rol_permisos (rol_id,permiso_id) VALUES
 
 -- El id coincide con el código de tipo del anuncio BLE del AERIQ (14 = O3, 12 = temperatura):
 -- es una clave natural fijada por el firmware, por eso no es AUTO_INCREMENT.
+-- valor_minimo/valor_maximo: rango admitido (HU35); fuera de él la lectura se guarda como no válida.
+-- salto_maximo: diferencia máxima con la media de las 5 lecturas anteriores; si la supera, es anómala.
 CREATE TABLE magnitudes (
  id INT PRIMARY KEY, nombre VARCHAR(60) NOT NULL, unidad VARCHAR(16) NOT NULL,
  valor_minimo DOUBLE NOT NULL, valor_maximo DOUBLE NOT NULL,
  umbral_medio_defecto DOUBLE NULL, umbral_alto_defecto DOUBLE NULL,
- CHECK (valor_maximo >= valor_minimo),
+ salto_maximo DOUBLE NULL,
+ CHECK (valor_maximo >= valor_minimo), CONSTRAINT magnitud_salto CHECK (salto_maximo IS NULL OR salto_maximo > 0),
  CHECK ((umbral_medio_defecto IS NULL AND umbral_alto_defecto IS NULL) OR
         (umbral_medio_defecto >= 0 AND umbral_alto_defecto > umbral_medio_defecto))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-INSERT INTO magnitudes VALUES
- (14,'Ozono','ppb',0,65535,60,100),
- (12,'Temperatura','°C',-32768,32767,NULL,NULL);
+INSERT INTO magnitudes (id,nombre,unidad,valor_minimo,valor_maximo,umbral_medio_defecto,umbral_alto_defecto,salto_maximo) VALUES
+ (14,'Ozono','ppb',0,500,60,100,100),
+ (12,'Temperatura','°C',-20,70,NULL,NULL,10);
 
 CREATE TABLE modelos_dispositivo (
  id SMALLINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -113,7 +121,7 @@ CREATE TABLE modelos_dispositivo (
  nombre VARCHAR(120) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 INSERT INTO modelos_dispositivo (id,codigo,nombre) VALUES
- (1,'orb-v1','AERIQ v1 · nRF52840 (ozono y temperatura)');
+ (1,'sensor-v1','AERIQ v1 · nRF52840 (ozono y temperatura)');
 
 -- Qué magnitudes puede enviar cada modelo; la ingesta lo comprueba.
 CREATE TABLE modelo_magnitudes (
@@ -166,6 +174,21 @@ INSERT INTO objetivos_medicion (id,codigo,nombre,orden) VALUES
  (2,'salud_laboral','Salud y seguridad laboral',2),
  (3,'normativa','Informe técnico o normativa',3),
  (4,'investigacion','Investigación o divulgación',4),
+ (5,'otro','Otro',5);
+
+-- Qué resultados o informes espera recibir el cliente. Ayuda a preparar el presupuesto.
+CREATE TABLE resultados_solicitud (
+ id TINYINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ codigo VARCHAR(30) NOT NULL UNIQUE,
+ nombre VARCHAR(80) NOT NULL,
+ orden TINYINT UNSIGNED NOT NULL DEFAULT 0,
+ activo BOOLEAN NOT NULL DEFAULT TRUE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+INSERT INTO resultados_solicitud (id,codigo,nombre,orden) VALUES
+ (1,'informe_tecnico','Informe técnico con conclusiones',1),
+ (2,'datos_csv','Datos de medición descargables (CSV)',2),
+ (3,'mapa','Mapa de la zona medida',3),
+ (4,'evolucion','Evolución temporal y picos',4),
  (5,'otro','Otro',5);
 
 CREATE TABLE estados_solicitud (
@@ -244,7 +267,7 @@ CREATE TABLE campanas (
  UNIQUE KEY campana_organizacion (id,organizacion_id),
  FOREIGN KEY (organizacion_id) REFERENCES organizaciones(id),
  FOREIGN KEY (zona_id,organizacion_id) REFERENCES zonas(id,organizacion_id),
- CHECK (fin >= inicio), CHECK (radio_m BETWEEN 20 AND 50)
+ CHECK (fin >= inicio), CONSTRAINT campana_radio CHECK (radio_m BETWEEN 20 AND 100)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 -- Cada cuenta pertenece a una campaña de SU organización (NULL = admin principal, que ve todas).
 ALTER TABLE usuarios ADD CONSTRAINT usuario_campana FOREIGN KEY (campana_id,organizacion_id) REFERENCES campanas(id,organizacion_id);
@@ -312,6 +335,8 @@ CREATE TABLE mediciones (
  latitud DOUBLE NULL, longitud DOUBLE NULL, precision_m DOUBLE NULL,
  contador TINYINT UNSIGNED NULL, rssi TINYINT NULL,
  simulado BOOLEAN NOT NULL, valida BOOLEAN NOT NULL DEFAULT TRUE,
+ -- HU35: por qué no es válida. Se guarda para dejar constancia; mapas, informes, historial y CSV usan valida=1.
+ motivo_descarte VARCHAR(20) NULL,
  UNIQUE KEY evento_unico (evento),
  FOREIGN KEY (asignacion_id) REFERENCES asignaciones(id),
  FOREIGN KEY (magnitud_id) REFERENCES magnitudes(id),
@@ -319,6 +344,7 @@ CREATE TABLE mediciones (
    (latitud IS NOT NULL AND longitud IS NOT NULL AND precision_m IS NOT NULL AND
     latitud BETWEEN -90 AND 90 AND longitud BETWEEN -180 AND 180 AND precision_m BETWEEN 0 AND 10000)),
  CHECK (rssi BETWEEN -127 AND 20),
+ CONSTRAINT medicion_descarte CHECK ((valida = 1 AND motivo_descarte IS NULL) OR (valida = 0 AND motivo_descarte IN ('fuera_de_rango','anomala'))),
  INDEX (capturada_en), INDEX (asignacion_id,magnitud_id,capturada_en)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -342,6 +368,10 @@ CREATE TABLE solicitudes (
  necesidades TEXT NOT NULL,
  consentimiento_en DATETIME NULL DEFAULT CURRENT_TIMESTAMP,
  recibida_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ -- Clave del enlace que recibe el solicitante para ver su solicitud y escribir en el chat (sin cuenta).
+ clave_chat CHAR(48) NULL UNIQUE,
+ -- Última vez que el admin principal abrió el chat: los mensajes del solicitante posteriores cuentan como nuevos.
+ visto_admin_en DATETIME NULL,
  FOREIGN KEY (servicio_id) REFERENCES servicios(id),
  FOREIGN KEY (tipo_organizacion_id) REFERENCES tipos_organizacion(id),
  FOREIGN KEY (estado_id) REFERENCES estados_solicitud(id),
@@ -358,6 +388,15 @@ CREATE TABLE solicitud_objetivos (
  FOREIGN KEY (objetivo_id) REFERENCES objetivos_medicion(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Resultados o informes pedidos en cada solicitud (ninguno, uno o varios).
+CREATE TABLE solicitud_resultados (
+ solicitud_id BIGINT UNSIGNED NOT NULL,
+ resultado_id TINYINT UNSIGNED NOT NULL,
+ PRIMARY KEY (solicitud_id,resultado_id),
+ FOREIGN KEY (solicitud_id) REFERENCES solicitudes(id) ON DELETE CASCADE,
+ FOREIGN KEY (resultado_id) REFERENCES resultados_solicitud(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- Quién cambió cada solicitud de estado y cuándo. usuario_id NULL = formulario público.
 CREATE TABLE solicitudes_historial (
  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -369,6 +408,67 @@ CREATE TABLE solicitudes_historial (
  FOREIGN KEY (estado_id) REFERENCES estados_solicitud(id),
  FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE SET NULL,
  INDEX (solicitud_id,cambiado_en)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+-- Chat de cada solicitud: mensajes del admin principal (salen por correo) y del solicitante (desde su enlace).
+CREATE TABLE solicitud_respuestas (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ solicitud_id BIGINT UNSIGNED NOT NULL,
+ usuario_id BIGINT UNSIGNED NULL,
+ mensaje TEXT NOT NULL,
+ de_solicitante BOOLEAN NOT NULL DEFAULT FALSE,
+ enviada_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ correo_enviado BOOLEAN NOT NULL DEFAULT FALSE,
+ -- Message-ID del correo con el que respondió el solicitante (se lee del buzón): evita guardarlo dos veces.
+ id_correo VARCHAR(255) NULL UNIQUE,
+ FOREIGN KEY (solicitud_id) REFERENCES solicitudes(id) ON DELETE CASCADE,
+ FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE SET NULL,
+ INDEX (solicitud_id,enviada_en)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ============================================================ Avisos entre personas (HU36)
+-- Conversaciones tipo solicitud entre dos cuentas de la misma organización: el admin principal con
+-- admins y operadores; el admin de campaña con los operadores de su campaña (y con el admin principal).
+-- Quién puede escribir a quién lo decide el servidor (server/Avisos.php), no el formulario.
+CREATE TABLE estados_aviso (
+ id TINYINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ codigo VARCHAR(30) NOT NULL UNIQUE,
+ nombre VARCHAR(60) NOT NULL,
+ orden TINYINT UNSIGNED NOT NULL,
+ final BOOLEAN NOT NULL DEFAULT FALSE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+INSERT INTO estados_aviso (id,codigo,nombre,orden,final) VALUES
+ (1,'abierto','Abierto',1,0),
+ (2,'respondido','Respondido',2,0),
+ (3,'cerrado','Cerrado',3,1);
+
+CREATE TABLE avisos (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ organizacion_id BIGINT UNSIGNED NOT NULL,
+ creado_por BIGINT UNSIGNED NOT NULL,
+ destinatario_id BIGINT UNSIGNED NOT NULL,
+ asunto VARCHAR(160) NOT NULL,
+ estado_id TINYINT UNSIGNED NOT NULL DEFAULT 1,
+ creado_en DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ actualizado_en DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ -- Última vez que cada parte abrió la conversación: lo que llegó después es «nuevo».
+ visto_creador_en DATETIME(3) NULL,
+ visto_destinatario_en DATETIME(3) NULL,
+ FOREIGN KEY (creado_por,organizacion_id) REFERENCES usuarios(id,organizacion_id),
+ FOREIGN KEY (destinatario_id,organizacion_id) REFERENCES usuarios(id,organizacion_id),
+ FOREIGN KEY (estado_id) REFERENCES estados_aviso(id),
+ CHECK (creado_por <> destinatario_id),
+ INDEX (creado_por,actualizado_en), INDEX (destinatario_id,actualizado_en)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE aviso_mensajes (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ aviso_id BIGINT UNSIGNED NOT NULL,
+ autor_id BIGINT UNSIGNED NOT NULL,
+ texto TEXT NOT NULL,
+ creado_en DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ FOREIGN KEY (aviso_id) REFERENCES avisos(id) ON DELETE CASCADE,
+ FOREIGN KEY (autor_id) REFERENCES usuarios(id),
+ INDEX (aviso_id,creado_en)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ============================================================ Seguridad técnica
@@ -399,7 +499,7 @@ CREATE VIEW vista_mediciones AS
  CONCAT(u.nombre,' ',u.apellidos) AS trabajador,
  t.nombre AS magnitud,m.valor,t.unidad,m.latitud,m.longitud,
  IF(m.simulado,'Simulado','Real') AS origen,
- IF(m.valida,'Válida','Pendiente o inválida') AS validacion
+ IF(m.valida,'Válida',CONCAT('Descartada: ',CASE m.motivo_descarte WHEN 'fuera_de_rango' THEN 'fuera de rango' WHEN 'anomala' THEN 'anómala' ELSE 'sin motivo' END)) AS validacion
  FROM mediciones m JOIN asignaciones a ON a.id=m.asignacion_id
  JOIN organizaciones o ON o.id=a.organizacion_id JOIN campanas c ON c.id=a.campana_id
  JOIN zonas z ON z.id=c.zona_id
@@ -432,10 +532,24 @@ CREATE VIEW vista_solicitudes AS
  s.entidad,s.contacto,s.email,s.telefono,s.municipio,s.provincia,s.zona,s.superficie,s.duracion,s.inicio_deseado,
  (SELECT GROUP_CONCAT(o.nombre ORDER BY o.orden SEPARATOR ', ') FROM solicitud_objetivos so
   JOIN objetivos_medicion o ON o.id=so.objetivo_id WHERE so.solicitud_id=s.id) AS objetivos,
+ (SELECT GROUP_CONCAT(r.nombre ORDER BY r.orden SEPARATOR ', ') FROM solicitud_resultados sr
+  JOIN resultados_solicitud r ON r.id=sr.resultado_id WHERE sr.solicitud_id=s.id) AS resultados,
  (SELECT MAX(h.cambiado_en) FROM solicitudes_historial h WHERE h.solicitud_id=s.id) AS ultimo_cambio
  FROM solicitudes s JOIN servicios sv ON sv.id=s.servicio_id
  LEFT JOIN tipos_organizacion t ON t.id=s.tipo_organizacion_id
  JOIN estados_solicitud e ON e.id=s.estado_id;
+
+-- Mensajes enviados desde la app Android: cada envío lleva un identificador para que, si se repite por mala
+-- conexión, no se cree el mismo mensaje dos veces.
+CREATE TABLE IF NOT EXISTS aviso_peticiones (
+  autor_id BIGINT UNSIGNED NOT NULL,
+  peticion_uuid CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  contenido_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  aviso_id BIGINT UNSIGNED NULL,
+  PRIMARY KEY (autor_id, peticion_uuid),
+  CONSTRAINT fk_peticion_autor FOREIGN KEY (autor_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+  CONSTRAINT fk_peticion_aviso FOREIGN KEY (aviso_id) REFERENCES avisos(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 SET @aeriq_sql = CONCAT('ALTER TABLE usuarios AUTO_INCREMENT = ', @aeriq_next_user);
 PREPARE aeriq_stmt FROM @aeriq_sql; EXECUTE aeriq_stmt; DEALLOCATE PREPARE aeriq_stmt;

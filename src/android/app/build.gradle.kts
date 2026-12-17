@@ -1,7 +1,19 @@
+// Fichero: build.gradle.kts
+// Autor: Codigo Norte
+// Descripción: Configuración de compilación del módulo de la app Android (SDK, dependencias y pruebas).
+// Fecha: 2026-09-25
+// Copyright (c) 2026 Codigo Norte
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     id("com.google.gms.google-services")
 }
+
+// Para probar el asistente con el Ollama de tu portátil (doc/asistente.md). Sale de local.properties, que no va a Git.
+val asistenteLocal: String = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}.getProperty("asistente.local", "")
 
 android {
     namespace = "com.aeriq.app"
@@ -19,8 +31,12 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    buildFeatures { buildConfig = true }
+
     buildTypes {
+        debug { buildConfigField("String", "ASISTENTE_LOCAL", "\"$asistenteLocal\"") }
         release {
+            buildConfigField("String", "ASISTENTE_LOCAL", "\"\"")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

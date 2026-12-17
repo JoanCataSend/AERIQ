@@ -1,5 +1,11 @@
 package com.aeriq.app.ui;
-
+/*
+ * Fichero: DesignScreens.java
+ * Autor: Codigo Norte
+ * Descripción: Pantallas Aprende y Cuenta, y piezas visuales compartidas del diseño de la app.
+ * Fecha: 2026-09-25
+ * Copyright (c) 2026 Codigo Norte
+ */
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.text.SpannableString;
@@ -19,30 +25,58 @@ import java.util.concurrent.ExecutorService;
 
 import static com.aeriq.app.ui.Views.*;
 
-/** Pantallas del diseño Android de Figma: Aprende, Historial, Configurar, Comparar y Cuenta. */
 public final class DesignScreens {
     private static final Locale ES = new Locale("es", "ES");
     private static final int FIELD = 0xfff1f4f3, PANEL_SOFT = 0xffe6efec, CHIP = 0xffeef1f0;
     private final MainActivity activity;
     private final Views ui;
-
+    // ----------------------------------------------------------------
+    //
+    // + activity: MainActivity, ui: Views
+    //     -->
+    //         DesignScreens() -->
+    //
+    // ----------------------------------------------------------------
     public DesignScreens(MainActivity activity, Views ui) {
         this.activity = activity;
         this.ui = ui;
     }
 
-    // ================================================================= utilidades comunes
+    // ================================================================
+    // BLOQUE · Piezas visuales compartidas
+    // Este bloque: paneles, textos, fichas, chips, pestañas y selectores con el estilo de la app.
+    // ================================================================
 
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - body: Vista, padding: Z
+    //     -->
+    //         panel() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     private LinearLayout panel(LinearLayout body, int padding) {
         LinearLayout panel = ui.column();
-        panel.setBackground(ui.shape(WHITE, 24, LINE));
-        panel.setPadding(ui.dp(padding), ui.dp(padding), ui.dp(padding), ui.dp(padding));
+        ui.surface(panel, 30);
+        panel.setPadding(ui.dp(Math.max(20, padding)), ui.dp(20), ui.dp(Math.max(20, padding)), ui.dp(20));
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-        params.bottomMargin = ui.dp(14);
+        params.bottomMargin = ui.dp(16);
         body.addView(panel, params);
         return panel;
     }
 
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - parent: Vista, value: Text, size: N, bold: B, color: Z, top: Z
+    //     -->
+    //         text() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     private TextView text(LinearLayout parent, String value, int size, boolean bold, int color, int top) {
         TextView view = ui.text(value, size, bold, color);
         view.setPadding(0, ui.dp(top), 0, 0);
@@ -50,27 +84,83 @@ public final class DesignScreens {
         return view;
     }
 
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - icon: Z, size: N, background: Z, tint: Z
+    //     -->
+    //         tile() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     private ImageView tile(int icon, int size, int background, int tint) {
         ImageView image = ui.image(icon, size, size);
         int pad = Math.round(size * .26f);
         image.setPadding(ui.dp(pad), ui.dp(pad), ui.dp(pad), ui.dp(pad));
-        image.setBackground(ui.shape(background, 12, 0));
+        image.setBackground(ui.shape(background, size / 2, 0));
         image.setColorFilter(tint);
         return image;
     }
 
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // -
+    //         divider() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     private View divider() {
         View line = new View(activity);
         line.setBackgroundColor(LINE);
         return line;
     }
 
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - parent: Vista, top: Z, bottom: Z
+    //     -->
+    //         addDivider() -->
+    //
+    // ----------------------------------------------------------------
     private void addDivider(LinearLayout parent, int top, int bottom) {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, ui.dp(1));
         params.setMargins(0, ui.dp(top), 0, ui.dp(bottom));
         parent.addView(divider(), params);
     }
 
+    // ----------------------------------------------------------------
+    //
+    // - view: Vista, color: Z
+    //     -->
+    //         statusDot() <--
+    //
+    // ----------------------------------------------------------------
+    /** Punto de estado dibujado (no un carácter): color 0 lo quita. */
+    private void statusDot(TextView view, int color) {
+        if (color == 0) { view.setCompoundDrawablesRelative(null, null, null, null); return; }
+        GradientDrawable dot = new GradientDrawable();
+        dot.setShape(GradientDrawable.OVAL);
+        dot.setColor(color);
+        dot.setSize(ui.dp(8), ui.dp(8));
+        dot.setBounds(0, 0, ui.dp(8), ui.dp(8));
+        view.setCompoundDrawablesRelative(dot, null, null, null);
+        view.setCompoundDrawablePadding(ui.dp(6));
+    }
+
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - label: Text, background: Z, color: Z
+    //     -->
+    //         chip() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     private TextView chip(String label, int background, int color) {
         TextView chip = ui.text(label, 13, true, color);
         chip.setPadding(ui.dp(12), ui.dp(5), ui.dp(12), ui.dp(5));
@@ -78,24 +168,44 @@ public final class DesignScreens {
         return chip;
     }
 
+    // ----------------------------------------------------------------
+    //
+    // - value: Text
+    //     -->
+    //         underline() --x
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     private CharSequence underline(String value) {
         SpannableString text = new SpannableString(value);
         text.setSpan(new UnderlineSpan(), 0, value.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         return text;
     }
 
-    /** Selector de pestañas: fondo gris, pestaña activa blanca. */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - body: Vista, labels: [ Text ], initial: Z, selected: IntConsumer
+    //     -->
+    //         tabs() -->
+    //     <--
+    // [ Vista ]
+    //
+    // ----------------------------------------------------------------
     private TextView[] tabs(LinearLayout body, String[] labels, int initial, java.util.function.IntConsumer selected) {
         LinearLayout strip = ui.row();
         strip.setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4));
-        strip.setBackground(ui.shape(0xffe6ebe9, 16, 0));
+        strip.setBackground(ui.shape(SOFT, 28, 0));
         TextView[] items = new TextView[labels.length];
         for (int i = 0; i < labels.length; i++) {
             final int option = i;
             TextView item = ui.text(labels[i], 14, true, MUTED);
             item.setGravity(Gravity.CENTER);
+            item.setMinHeight(ui.dp(48));
+            item.setPadding(ui.dp(4), ui.dp(10), ui.dp(4), ui.dp(10));
             items[i] = item;
-            strip.addView(item, new LinearLayout.LayoutParams(0, ui.dp(44), 1));
+            strip.addView(item, new LinearLayout.LayoutParams(0, -2, 1));
             item.setOnClickListener(view -> {
                 select(items, option);
                 selected.accept(option);
@@ -103,25 +213,42 @@ public final class DesignScreens {
         }
         select(items, initial);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-        params.bottomMargin = ui.dp(14);
+        params.bottomMargin = ui.dp(16);
         body.addView(strip, params);
         return items;
     }
 
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - items: [ Vista ], active: Z
+    //     -->
+    //         select() -->
+    //
+    // ----------------------------------------------------------------
     private void select(TextView[] items, int active) {
         for (int i = 0; i < items.length; i++) {
             items[i].setSelected(i == active);
             items[i].setTextColor(i == active ? INK : MUTED);
-            items[i].setBackground(i == active ? ui.shape(WHITE, 12, 0) : null);
+            items[i].setBackground(i == active ? ui.shape(WHITE, 24, 0) : null);
             items[i].setElevation(i == active ? ui.dp(1) : 0);
         }
     }
 
-    /** Fila de menú: icono en baldosa, título, subtítulo opcional y elemento final. */
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - parent: Vista, icon: Z, tint: Z, background: Z, title: Text, title_color: Z, subtitle: Text, trailing: Vista
+    //     -->
+    //         menuRow() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     private LinearLayout menuRow(LinearLayout parent, int icon, int tint, int background, String title, int titleColor,
                                  String subtitle, View trailing, Runnable click) {
         LinearLayout row = ui.row();
-        row.setPadding(0, ui.dp(12), 0, ui.dp(12));
+        row.setPadding(0, ui.dp(16), 0, ui.dp(16));
         row.addView(tile(icon, 40, background, tint), new LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)));
         LinearLayout texts = ui.column();
         texts.setPadding(ui.dp(14), 0, ui.dp(8), 0);
@@ -141,6 +268,14 @@ public final class DesignScreens {
         return row;
     }
 
+    // ----------------------------------------------------------------
+    //
+    // -
+    //         chevron() <--
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     private ImageView chevron() {
         ImageView image = ui.image(R.drawable.ic_chevron, 18, 18);
         image.setColorFilter(MUTED);
@@ -148,9 +283,19 @@ public final class DesignScreens {
         return image;
     }
 
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - body: Vista, title: Text, subtitle: Text
+    //     -->
+    //         darkPromo() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     private LinearLayout darkPromo(LinearLayout body, String title, String subtitle, Runnable click) {
         LinearLayout card = ui.row();
-        card.setBackground(ui.shape(DARK, 22, 0));
+        card.setBackground(ui.shape(GREEN, 28, 0));
         card.setPadding(ui.dp(14), ui.dp(16), ui.dp(18), ui.dp(16));
         card.addView(tile(R.drawable.ic_scale, 40, 0xff36403c, WHITE), new LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)));
         LinearLayout texts = ui.column();
@@ -165,11 +310,19 @@ public final class DesignScreens {
         card.addView(arrow, new LinearLayout.LayoutParams(ui.dp(18), ui.dp(18)));
         card.setOnClickListener(view -> click.run());
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-        params.bottomMargin = ui.dp(14);
+        params.bottomMargin = ui.dp(16);
         body.addView(card, params);
         return card;
     }
 
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - body: Vista, value: Text
+    //     -->
+    //         footer() -->
+    //
+    // ----------------------------------------------------------------
     private void footer(LinearLayout body, String value) {
         TextView note = ui.text(value, 12, false, MUTED);
         note.setGravity(Gravity.CENTER);
@@ -177,18 +330,34 @@ public final class DesignScreens {
         body.addView(note, new LinearLayout.LayoutParams(-1, -2));
     }
 
-    // ================================================================= Aprende
+    // ================================================================
+    // BLOQUE · Aprende
+    // Este bloque: pantalla educativa sobre el ozono, el sensor y cómo medir.
+    // ================================================================
 
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // + body: Vista
+    //     -->
+    //         learn() -->
+    //
+    // ----------------------------------------------------------------
     public void learn(LinearLayout body) {
-        LinearLayout hero = ui.column();
-        hero.setBackground(ui.shape(GREEN, 26, 0));
-        hero.setPadding(ui.dp(20), ui.dp(22), ui.dp(20), ui.dp(22));
-        TextView title = text(hero, "Un aire limpio empieza por conocerlo.", 28, true, WHITE, 0);
-        title.setLineSpacing(0, .95f);
-        text(hero, "Qué contamina, cómo afecta a tu salud y qué dice la normativa.", 14, false, 0xe6ffffff, 8);
-        LinearLayout.LayoutParams heroParams = new LinearLayout.LayoutParams(-1, -2);
-        heroParams.bottomMargin = ui.dp(16);
-        body.addView(hero, heroParams);
+        LinearLayout hero = panel(body, 20);
+        LinearLayout heroHeading = ui.row();
+        ImageView air = tile(R.drawable.ic_air, 44, SOFT, GREEN);
+        LinearLayout.LayoutParams airParams = new LinearLayout.LayoutParams(ui.dp(44), ui.dp(44));
+        airParams.rightMargin = ui.dp(14);
+        heroHeading.addView(air, airParams);
+        TextView title = ui.text("Un aire limpio empieza por conocerlo.", 22, true, INK);
+        heroHeading.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+        hero.addView(heroHeading, new LinearLayout.LayoutParams(-1, -2));
+        text(hero, "Qué contamina, cómo afecta a tu salud y qué dice la normativa.", 14, false, MUTED, 14);
+        // HU33: el tutorial de la primera vez se puede volver a ver aquí.
+        Button again = ui.action("Ver el tutorial de la app", WHITE, GREEN, 26, activity::showTutorial);
+        again.setContentDescription("Volver a ver el tutorial de la app");
+        ui.add(body, again);
 
         LinearLayout[] anchors = new LinearLayout[3];
         tabs(body, new String[]{"Ozono", "Salud", "Normativa"}, 0, index -> {
@@ -218,8 +387,9 @@ public final class DesignScreens {
 
         LinearLayout others = panel(body, 18);
         text(others, "Otros contaminantes", 18, true, INK, 0);
+        text(others, "Información educativa. El sensor AERIQ no mide todos estos gases. Revisión editorial: 6 de diciembre de 2026.", 13, false, MUTED, 8);
         String[][] rows = {
-            {"Ozono (O₃)", "Lo mide tu sensor AERIQ", "Gas oxidante que se forma con la luz del sol. Es el contaminante que mide tu sensor."},
+            {"Ozono (O₃)", "Lo mide tu sensor", "Gas oxidante que se forma con la luz del sol. Es el contaminante que mide el sensor."},
             {"Dióxido de nitrógeno (NO₂)", "Procede sobre todo del tráfico", "Lo emiten los motores de combustión. Irrita las vías respiratorias y ayuda a formar ozono."},
             {"Partículas (PM10 y PM2,5)", "Se pueden inhalar en profundidad", "Polvo y hollín microscópicos. Las PM2,5 llegan hasta los pulmones y la sangre."},
             {"Monóxido de carbono (CO)", "Combustión incompleta", "Gas sin olor que reduce el transporte de oxígeno en la sangre."}};
@@ -243,11 +413,22 @@ public final class DesignScreens {
             + "oficiales ni constituyen un diagnóstico de exposición personal.");
     }
 
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - body: Vista, icon: Z, title: Text, description: Text, bullets: [ Text ]
+    //     -->
+    //         infoCard() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     private LinearLayout infoCard(LinearLayout body, int icon, String title, String description, String[] bullets) {
         LinearLayout card = panel(body, 18);
         LinearLayout head = ui.row();
         head.addView(tile(icon, 38, PANEL_SOFT, GREEN), new LinearLayout.LayoutParams(ui.dp(38), ui.dp(38)));
         TextView heading = ui.text(title, 18, true, INK);
+        ui.heading(heading);
         heading.setPadding(ui.dp(12), 0, 0, 0);
         head.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
         card.addView(head, new LinearLayout.LayoutParams(-1, -2));
@@ -274,8 +455,19 @@ public final class DesignScreens {
         return card;
     }
 
-    // ================================================================= Historial
+    // ================================================================
+    // BLOQUE · Historial
+    // Este bloque: mediciones guardadas por día, con leyenda y estadísticas.
+    // ================================================================
 
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // + body: Vista, history: [ StoredReading ], status: Text, sensor: OrbAssignment
+    //     -->
+    //         history() -->
+    //
+    // ----------------------------------------------------------------
     public void history(LinearLayout body, List<StoredReading> history, String status, OrbAssignment sensor) {
         double medium = sensor == null ? 60 : sensor.medium, high = sensor == null ? 100 : sensor.high;
         List<StoredReading> ozone = new ArrayList<>();
@@ -285,12 +477,21 @@ public final class DesignScreens {
             ozone.add(reading);
         }
         LinearLayout content = ui.column();
-        tabs(body, new String[]{"Día", "Semana", "Mes", "Año"}, 0,
-            index -> showHistory(content, ozone, index, medium, high, status));
+        int selectedPeriod = activity.screenState().map.getInt("historyPeriod", 0);
+        tabs(body, new String[]{"Día", "Semana", "Mes", "Año"}, selectedPeriod,
+            index -> { activity.screenState().map.putInt("historyPeriod", index); showHistory(content, ozone, index, medium, high, status); });
         body.addView(content, new LinearLayout.LayoutParams(-1, -2));
-        showHistory(content, ozone, 0, medium, high, status);
+        showHistory(content, ozone, selectedPeriod, medium, high, status);
     }
 
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - content: Vista, all: [ StoredReading ], period: Z, medium: R, high: R, status: Text
+    //     -->
+    //         showHistory() -->
+    //
+    // ----------------------------------------------------------------
     private void showHistory(LinearLayout content, List<StoredReading> all, int period, double medium, double high, String status) {
         content.removeAllViews();
         long now = System.currentTimeMillis();
@@ -402,7 +603,7 @@ public final class DesignScreens {
         label.setPadding(0, 0, ui.dp(8), ui.dp(6));
         valueRow.addView(label);
         TextView value = ui.text(latest == null ? "—" : Quality.number(latest.value), 48, true, INK);
-        value.setTypeface(Typeface.create("sans-serif-black", Typeface.BOLD));
+        value.setLetterSpacing(0);
         value.setIncludeFontPadding(false);
         valueRow.addView(value);
         TextView unitView = ui.text(unit, 13, false, MUTED);
@@ -415,6 +616,14 @@ public final class DesignScreens {
         LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(-1, ui.dp(170));
         barParams.topMargin = ui.dp(16);
         card.addView(bars, barParams);
+        ui.link(card, "Consultar valores en una lista", () -> {
+            java.util.List<String> valuesList = new ArrayList<>();
+            for (StoredReading row : rows) valuesList.add(Quality.when(Quality.utc(row.date)) + " · " + Quality.number(row.value)
+                + " " + row.unit + "\n" + row.device + " · " + row.campaign + " · " + row.zone);
+            AccessibleData.show(activity, "Valores disponibles del periodo", valuesList);
+        });
+        text(card, "Muestra disponible: " + rows.size() + " observaciones. " + status
+            + ". Las estadísticas describen esta muestra, no garantizan cobertura continua del periodo.", 13, false, MUTED, 10);
         LinearLayout legend = ui.row();
         legend.setPadding(0, ui.dp(12), 0, 0);
         if (!levels[0] && !levels[1] && !levels[2]) { levels[0] = true; levels[1] = true; }
@@ -434,10 +643,20 @@ public final class DesignScreens {
         content.addView(second, new LinearLayout.LayoutParams(rowParams));
 
         // Sin exportación: en la web el operador consulta sus lecturas pero no las descarga; exporta el admin de campaña.
-        darkPromo(content, "Compara tu zona con el resto de la red", "Media de ozono de cada zona del mapa público",
+        darkPromo(content, "Compara tu zona con el resto de la red", "Media, mínimo y máximo de ozono de dos zonas",
             () -> activity.go(Screen.COMPARE));
     }
 
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - name: Text, color: Z
+    //     -->
+    //         legendItem() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     private View legendItem(String name, int color) {
         LinearLayout item = ui.row();
         item.setPadding(0, 0, ui.dp(16), 0);
@@ -453,9 +672,17 @@ public final class DesignScreens {
         return item;
     }
 
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - row: Vista, label: Text, value: Text, gap: B
+    //     -->
+    //         statTile() -->
+    //
+    // ----------------------------------------------------------------
     private void statTile(LinearLayout row, String label, String value, boolean gap) {
         LinearLayout tile = ui.column();
-        tile.setBackground(ui.shape(0xffeaefed, 18, 0));
+        tile.setBackground(ui.shape(SOFT, 24, 0));
         tile.setPadding(ui.dp(14), ui.dp(14), ui.dp(14), ui.dp(14));
         tile.addView(ui.text(label, 13, false, MUTED));
         TextView number = ui.text(value, 19, true, INK);
@@ -466,37 +693,76 @@ public final class DesignScreens {
         row.addView(tile, params);
     }
 
-    // ================================================================= Detalles del sensor
+    // ================================================================
+    // BLOQUE · Detalles del sensor
+    // Este bloque: hoja con el estado y los ajustes de medición en segundo plano.
+    // ================================================================
+
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // +
+    //         backgroundSheet() -->
+    //
+    // Aviso de que el ahorro de batería del móvil puede cortar la medición en segundo plano y.
+    //
+    // ----------------------------------------------------------------
+    public void backgroundSheet() {
+        AppSheet sheet = new AppSheet(activity, ui, "Medir con el móvil bloqueado",
+            "El ahorro de batería puede cortar la medición");
+        sheet.section("Qué pasa");
+        text(sheet.content, "AERIQ puede medir en segundo plano mientras el servicio esté activo, con una notificación fija. Android puede interrumpirlo. Algunos móviles "
+            + "(Xiaomi, Huawei, Samsung…) cierran las apps en segundo plano para ahorrar batería y la medición se cortaría.",
+            14, false, MUTED, 4);
+        sheet.section("Qué hacer");
+        text(sheet.content, "Pulsa «Abrir ajustes» y permite que AERIQ funcione sin restricciones de batería. "
+            + "Si tu móvil tiene su propio gestor de batería, busca AERIQ ahí y elige «Sin restricciones».",
+            14, false, MUTED, 4);
+        sheet.primary("Abrir ajustes", activity::openBackgroundSettings);
+        sheet.secondary("Ahora no", null);
+        sheet.show();
+    }
 
     /**
-     * Detalles del sensor para el operador: solo consulta. El nombre del Orb, su campaña y si se publica los
+     * Detalles del sensor para el operador: solo consulta. El nombre del sensor, su campaña y si se publica los
      * gestiona el admin de campaña en el panel web; el envío y la posición van siempre. Reconectar sí se ofrece.
      */
-    public void details(LinearLayout body, AeriqBleController ble, OrbAssignment sensor, boolean locationAllowed) {
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa el Bluetooth, modifica la interfaz
+    // + body: Vista, ble: AeriqBleController, sensor: OrbAssignment, location_allowed: B, background_allowed: B
+    //     -->
+    //         details() -->
+    //
+    // ----------------------------------------------------------------
+    public void details(LinearLayout body, AeriqBleController ble, OrbAssignment sensor, boolean locationAllowed,
+                        boolean backgroundAllowed) {
         LinearLayout state = panel(body, 18);
         LinearLayout head = ui.row();
         head.addView(ui.text("Estado del sensor", 18, true, INK), new LinearLayout.LayoutParams(0, -2, 1));
-        TextView connected = chip("● Conectado", PANEL_SOFT, GREEN);
+        TextView connected = chip("Conectado", PANEL_SOFT, GREEN);
+        statusDot(connected, GREEN);
         head.addView(connected);
         state.addView(head, new LinearLayout.LayoutParams(-1, -2));
         TextView connection = infoRow(state, "Conexión", "Bluetooth LE", true);
-        TextView battery = infoRow(state, "Batería", "—", true);
         TextView signal = infoRow(state, "Señal", "—", true);
         TextView sync = infoRow(state, "Última lectura", "—", true);
         infoRow(state, "Sensor", "SPEC O₃", false);
 
         LinearLayout assignment = panel(body, 18);
         text(assignment, "Tu asignación", 18, true, INK, 0);
-        infoRow(assignment, "Orb", sensor == null ? "Sin Orb asignado" : activity.sensorName(sensor), true);
+        infoRow(assignment, "sensor", sensor == null ? "Sin sensor asignado" : activity.sensorName(sensor), true);
         infoRow(assignment, "Campaña", sensor == null ? "—" : sensor.campaign, false);
-        text(assignment, "El nombre del Orb, su campaña y si sale en el mapa público los gestiona el admin de tu campaña "
+        text(assignment, "El nombre del sensor, su campaña y si sale en el mapa público los gestiona el admin de tu campaña "
             + "desde el panel web.", 13, false, MUTED, 10);
 
         LinearLayout capture = panel(body, 18);
         text(capture, "Envío y ubicación", 18, true, INK, 0);
-        text(capture, "Con la app abierta, cada lectura del Orb se envía sola a tu campaña con su posición y hora. "
-            + "Sin ubicación la lectura se guarda, pero no puede salir en el mapa.", 14, false, MUTED, 8);
+        text(capture, "Mientras mides, cada lectura del sensor se envía sola a tu campaña con su posición y hora, "
+            + "mientras la captura y el servicio estén activos. Android puede interrumpirlos. Sin conexión se guarda en el móvil y se envía "
+            + "al volver la cobertura. Sin ubicación la lectura se guarda, pero no puede salir en el mapa.", 14, false, MUTED, 8);
         infoRow(capture, "Permiso de ubicación", locationAllowed ? "Permitido" : "Falta", false);
+        infoRow(capture, "Posición disponible", activity.locationStatus(), false);
         if (!locationAllowed) {
             LinearLayout allow = wideButton(R.drawable.aeriq_location, "Permitir ubicación", WHITE, GREEN, 0);
             allow.setOnClickListener(view -> activity.requestCaptureLocation());
@@ -504,23 +770,30 @@ public final class DesignScreens {
             allowParams.topMargin = ui.dp(8);
             capture.addView(allow, allowParams);
         }
+        infoRow(capture, "Segundo plano", backgroundAllowed ? "Sin restricciones" : "Limitado por ahorro de batería", false);
+        if (!backgroundAllowed) {
+            LinearLayout unrestricted = wideButton(R.drawable.ic_battery, "Permitir en segundo plano", INK, WHITE, 0xffd5dcd9);
+            unrestricted.setOnClickListener(view -> activity.openBackgroundSettings());
+            LinearLayout.LayoutParams unrestrictedParams = new LinearLayout.LayoutParams(-1, ui.dp(52));
+            unrestrictedParams.topMargin = ui.dp(8);
+            capture.addView(unrestricted, unrestrictedParams);
+        }
 
         LinearLayout reconnect = wideButton(R.drawable.ic_refresh, "Reconectar sensor", INK, WHITE, 0xffd5dcd9);
         reconnect.setOnClickListener(view -> activity.reconnectSensor());
         LinearLayout.LayoutParams reconnectParams = new LinearLayout.LayoutParams(-1, ui.dp(54));
         reconnectParams.bottomMargin = ui.dp(12);
         body.addView(reconnect, reconnectParams);
-        footer(body, "Si el Orb no aparece, acércalo al móvil, comprueba que el Bluetooth está activado y pulsa Reconectar.");
+        footer(body, "Si el sensor no aparece, acércalo al móvil, comprueba que el Bluetooth está activado y pulsa Reconectar.");
 
         activity.updateLive(() -> {
             long age = System.currentTimeMillis() - ble.lastAdvertisementAt;
             boolean live = sensor != null && ble.lastAdvertisementAt > 0 && age <= 15_000;
-            connected.setText(live ? "● Conectado" : sensor == null ? "Sin sensor" : "● Sin conexión");
+            connected.setText(live ? "Conectado" : sensor == null ? "Sin sensor" : "Sin conexión");
             connected.setTextColor(live ? GREEN : MUTED);
+            statusDot(connected, sensor == null ? 0 : live ? GREEN : MUTED);
             connected.setBackground(ui.shape(live ? PANEL_SOFT : CHIP, 16, 0));
             connection.setText(ble.bluetoothEnabled() ? "Bluetooth LE" : "Bluetooth desactivado");
-            battery.setText(ble.batteryPercent >= 0 ? ble.batteryPercent + " %"
-                : sensor != null && sensor.batteryPercent >= 0 ? sensor.batteryPercent + " % (última)" : "—");
             Integer rssi = null;
             if (sensor != null) for (AeriqBleController.FoundDevice device : ble.devices())
                 if (device.address.equalsIgnoreCase(sensor.address)) rssi = device.rssi;
@@ -529,10 +802,22 @@ public final class DesignScreens {
         });
     }
 
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - parent: Vista, label: Text, value: Text, line: B
+    //     -->
+    //         infoRow() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     private TextView infoRow(LinearLayout parent, String label, String value, boolean line) {
         LinearLayout row = ui.row();
-        row.setPadding(0, ui.dp(12), 0, ui.dp(12));
-        row.addView(ui.text(label, 14, false, MUTED), new LinearLayout.LayoutParams(0, -2, 1));
+        boolean stacked = activity.getResources().getConfiguration().fontScale >= 1.5f;
+        if (stacked) row.setOrientation(LinearLayout.VERTICAL);
+        row.setPadding(0, ui.dp(16), 0, ui.dp(16));
+        row.addView(ui.text(label, 14, false, MUTED), new LinearLayout.LayoutParams(stacked ? -1 : 0, -2, stacked ? 0 : 1));
         TextView view = ui.text(value, 14, true, INK);
         row.addView(view);
         parent.addView(row, new LinearLayout.LayoutParams(-1, -2));
@@ -540,10 +825,21 @@ public final class DesignScreens {
         return view;
     }
 
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - icon: Z, label: Text, color: Z, background: Z, border: Z
+    //     -->
+    //         wideButton() -->
+    //     <--
+    // Vista
+    //
+    // ----------------------------------------------------------------
     private LinearLayout wideButton(int icon, String label, int color, int background, int border) {
         LinearLayout button = ui.row();
         button.setGravity(Gravity.CENTER);
-        button.setBackground(ui.shape(background, 18, border));
+        button.setBackground(ui.shape(background, 28, border));
+        button.setMinimumHeight(ui.dp(54));
         ImageView image = ui.image(icon, 22, 22);
         image.setColorFilter(color);
         button.addView(image, new LinearLayout.LayoutParams(ui.dp(22), ui.dp(22)));
@@ -554,108 +850,167 @@ public final class DesignScreens {
         return button;
     }
 
-    // ================================================================= Comparar zonas
+    // ================================================================
+    // BLOQUE · Comparar zonas
+    // Este bloque: compara el ozono medido en dos zonas o periodos.
+    // ================================================================
 
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz, usa otros hilos o temporizadores
+    // + body: Vista, worker: ExecutorService
+    //     -->
+    //         compare() -->
+    //
+    // ----------------------------------------------------------------
     public void compare(LinearLayout body, ExecutorService worker) {
-        // Función libre: usa las mismas mediciones públicas que el mapa, sin cuenta.
-        TextView subtitle = ui.text("Media de ozono de cada zona con mediciones publicadas.", 13, false, MUTED);
-        subtitle.setPadding(0, 0, 0, ui.dp(14));
-        body.addView(subtitle, new LinearLayout.LayoutParams(-1, -2));
-
+        // T73: media, mínimo y máximo del servidor (todas las lecturas del periodo, como en la web). El admin de
+        // campaña ve también su campaña, publicada o no; los demás, las zonas publicadas de la red.
+        ui.note(body, "Compara dos zonas con la misma unidad. Las cifras describen las lecturas disponibles, no exposición personal ni cobertura continua.");
         LinearLayout results = ui.column();
-        int[] request = {0};
-        @SuppressWarnings("unchecked") List<PublicReadings.Reading>[] cache = new List[]{null};
-        int[] period = {1};
-        Runnable render = () -> renderCompare(results, cache[0], period[0]);
-        tabs(body, new String[]{"24 h", "7 días", "30 días"}, 1, index -> { period[0] = index; render.run(); });
-        body.addView(results, new LinearLayout.LayoutParams(-1, -2));
-        text(results, "Consultando mediciones de la red…", 13, false, MUTED, 0);
-        int generation = ++request[0];
-        worker.execute(() -> {
-            try {
-                // Histórico (hasta 2.000 lecturas recientes): las pestañas de 7 y 30 días necesitan más que las últimas 24 h.
-                List<PublicReadings.Reading> rows = PublicReadings.fetch(false, 0).rows;
-                activity.runOnUiThread(() -> {
-                    if (!results.isAttachedToWindow() || generation != request[0]) return;
-                    cache[0] = rows;
-                    render.run();
-                });
-            } catch (Exception error) {
-                activity.runOnUiThread(() -> {
-                    if (!results.isAttachedToWindow()) return;
-                    results.removeAllViews();
-                    text(results, "No se pudo consultar la red: " + error.getMessage(), 13, false, MUTED, 0);
-                });
+        android.os.Bundle state = activity.screenState().map;
+        int[] period = {Math.max(0, Math.min(2, state.getInt("compare_period", 1)))};
+        boolean[] simulated = {state.getBoolean("compare_simulated", false)};
+        ZoneComparison[] cache = {null};
+        String[] selected = {state.getString("compare_a", ""), state.getString("compare_b", "")};
+        TextView status = ui.text("Consultando mediciones…", 14, false, MUTED);
+        ui.add(body, status);
+        LinearLayout selectors = ui.column();
+        Spinner[] spinners = new Spinner[2];
+        List<ZoneComparison.Zone> shown = new ArrayList<>();
+        Runnable render = () -> {
+            results.removeAllViews();
+            if (cache[0] == null) return;
+            ZoneComparison.Zone a = null, b = null;
+            for (ZoneComparison.Zone zone : shown) { if (zone.id.equals(selected[0])) a = zone; if (zone.id.equals(selected[1])) b = zone; }
+            if (shown.isEmpty()) {
+                LinearLayout empty = panel(results, 18);
+                text(empty, "Sin zonas que comparar", 19, true, INK, 0);
+                text(empty, "No hay mediciones " + (simulated[0] ? "simuladas" : "reales") + " de ozono en este periodo. Prueba con un periodo más largo.", 14, false, MUTED, 8);
+                return;
             }
+            if (a == null || b == null) { ui.note(results, "Elige dos zonas para ver su comparación."); return; }
+            if (a.id.equals(b.id)) { ui.note(results, "Selecciona dos zonas diferentes."); return; }
+            if (!a.unit.equals(b.unit)) { ui.note(results, "Las unidades no son compatibles. Elige zonas con la misma unidad."); return; }
+            renderCompare(results, cache[0], a, b, period[0]);
+        };
+        Runnable fillSelectors = () -> {
+            shown.clear();
+            if (cache[0] != null) shown.addAll(cache[0].of(simulated[0]));
+            boolean hasA = false, hasB = false;
+            for (ZoneComparison.Zone zone : shown) { hasA |= zone.id.equals(selected[0]); hasB |= zone.id.equals(selected[1]); }
+            // Por defecto: tu campaña (si la hay) y la zona con más datos.
+            if (!hasA) { selected[0] = ""; for (ZoneComparison.Zone zone : shown) if (zone.own) { selected[0] = zone.id; break; } if (selected[0].isEmpty() && !shown.isEmpty()) selected[0] = shown.get(0).id; }
+            if (!hasB || selected[1].equals(selected[0])) { selected[1] = ""; for (ZoneComparison.Zone zone : shown) if (!zone.id.equals(selected[0])) { selected[1] = zone.id; break; } }
+            List<String> options = new ArrayList<>(); options.add("Selecciona una zona");
+            for (ZoneComparison.Zone zone : shown) options.add(zone.label + (zone.enough ? "" : " · pocos datos"));
+            for (int i = 0; i < 2; i++) {
+                int index = 0;
+                for (int k = 0; k < shown.size(); k++) if (shown.get(k).id.equals(selected[i])) index = k + 1;
+                spinners[i].setAdapter(new ArrayAdapter<String>(activity, android.R.layout.simple_spinner_dropdown_item, options));
+                spinners[i].setSelection(index, false);
+                spinners[i].setEnabled(!shown.isEmpty());
+            }
+            render.run();
+        };
+        Runnable[] load = {null};
+        tabs(body, new String[]{"24 h", "7 días", "30 días"}, period[0], index -> {
+            period[0] = index; state.putInt("compare_period", index); load[0].run();
         });
+        tabs(body, new String[]{"Datos reales", "Simulados"}, simulated[0] ? 1 : 0, index -> {
+            simulated[0] = index == 1; state.putBoolean("compare_simulated", simulated[0]); fillSelectors.run();
+        });
+        ui.add(body, selectors);
+        for (int i = 0; i < 2; i++) {
+            final int index = i;
+            ui.label(selectors, i == 0 ? "Primera zona" : "Segunda zona", 14, true, INK);
+            Spinner spinner = new Spinner(activity);
+            spinner.setMinimumHeight(ui.dp(48));
+            spinner.setContentDescription(i == 0 ? "Primera zona a comparar" : "Segunda zona a comparar");
+            spinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+                // ----------------------------------------------------------------
+                //
+                // + parent: AdapterView
+                //     -->
+                //         onNothingSelected() --x
+                //
+                // ----------------------------------------------------------------
+                public void onNothingSelected(android.widget.AdapterView<?> parent) {}
+                // ----------------------------------------------------------------
+                //
+                // + parent: AdapterView, view: Vista, position: Z, id: N
+                //     -->
+                //         onItemSelected() <--
+                //
+                // ----------------------------------------------------------------
+                public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
+                    String chosen = position == 0 || position > shown.size() ? "" : shown.get(position - 1).id;
+                    if (chosen.equals(selected[index])) return; // la selección inicial no cuenta como cambio
+                    selected[index] = chosen;
+                    state.putString(index == 0 ? "compare_a" : "compare_b", selected[index]); render.run();
+                }
+            });
+            spinners[i] = spinner;
+            ui.add(selectors, spinner);
+        }
+        body.addView(results, new LinearLayout.LayoutParams(-1, -2));
+        ui.outline(body, "Actualizar comparación", () -> load[0].run());
+        boolean campaign = activity.canCompareCampaign();
+        int[] ticket = {0};
+        load[0] = () -> {
+            int hours = ZoneComparison.PERIODS[period[0]], mine = ++ticket[0];
+            status.setText("Consultando mediciones…");
+            worker.execute(() -> {
+                org.json.JSONObject own = null; boolean ownFailed = false;
+                if (campaign) {
+                    try { own = activity.campaignComparison(hours); } catch (Exception error) { ownFailed = true; }
+                }
+                try {
+                    ZoneComparison result = ZoneComparison.fetch(activity.getApplicationContext(), hours, own, ownFailed);
+                    activity.runOnUiThread(() -> {
+                        if (!results.isAttachedToWindow() || mine != ticket[0]) return;
+                        cache[0] = result;
+                        status.setText((result.fromCache ? "Sin conexión · copia de " : "Actualizado ") + Quality.when(result.fetchedAt)
+                            + (result.publicFailed ? " · sin la red pública" : result.ownFailed ? " · sin los datos de tu campaña" : "") + ".");
+                        fillSelectors.run();
+                    });
+                } catch (Exception error) { activity.runOnUiThread(() -> {
+                    if (results.isAttachedToWindow() && mine == ticket[0]) status.setText("No se pudo consultar la red. Usa Actualizar comparación para reintentar.");
+                }); }
+            });
+        };
+        load[0].run();
     }
 
-    private static final class Zone {
-        final String name;
-        final List<PublicReadings.Reading> rows = new ArrayList<>();
-        final Set<String> points = new HashSet<>();
-        double sum;
-        Zone(String name) { this.name = name; }
-        boolean enough() { return points.size() >= 3 && rows.size() >= 3; }
-        double average() { return sum / Math.max(1, rows.size()); }
-    }
-
-    private void renderCompare(LinearLayout results, List<PublicReadings.Reading> all, int period) {
-        if (all == null) return;
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // - results: Vista, data: ZoneComparison, a: Zone, b: Zone, period: Z
+    //     -->
+    //         renderCompare() -->
+    //
+    // Gráfica de la evolución de las dos zonas y, lado a lado, su media, mínimo y máximo.
+    //
+    // ----------------------------------------------------------------
+    private void renderCompare(LinearLayout results, ZoneComparison data, ZoneComparison.Zone a, ZoneComparison.Zone b, int period) {
         results.removeAllViews();
-        long now = System.currentTimeMillis();
-        long span = period == 0 ? 86_400_000L : period == 1 ? 7 * 86_400_000L : 30 * 86_400_000L;
-        int buckets = period == 0 ? 24 : period == 1 ? 7 : 30;
-        long start = now - span;
-        Map<String, Zone> zones = new LinkedHashMap<>();
-        for (PublicReadings.Reading reading : all) {
-            long time = Quality.utc(reading.date);
-            if (time < start || time > now) continue;
-            Zone zone = zones.get(reading.zone);
-            if (zone == null) { zone = new Zone(reading.zone); zones.put(reading.zone, zone); }
-            zone.rows.add(reading);
-            zone.points.add(reading.latitude + "/" + reading.longitude);
-            zone.sum += reading.value;
-        }
-        List<Zone> ordered = new ArrayList<>(zones.values());
-        ordered.sort((a, b) -> a.enough() != b.enough() ? (a.enough() ? -1 : 1) : Integer.compare(b.rows.size(), a.rows.size()));
-        if (ordered.isEmpty()) {
-            LinearLayout empty = panel(results, 18);
-            text(empty, "Sin zonas que comparar", 19, true, INK, 0);
-            text(empty, "No hay mediciones publicadas en este periodo. Prueba con un periodo más largo.", 14, false, MUTED, 8);
-            return;
-        }
-
+        int[] colors = {Quality.MEDIUM, GREEN};
         LinearLayout chartCard = panel(results, 18);
         LinearLayout legend = ui.row();
-        int[] colors = {Quality.MEDIUM, GREEN};
         List<Double[]> series = new ArrayList<>();
         List<Integer> lineColors = new ArrayList<>();
-        int shown = 0;
-        for (Zone zone : ordered) {
-            if (!zone.enough() || shown >= 2) continue;
-            Double[] line = new Double[buckets];
-            double[] sum = new double[buckets];
-            int[] count = new int[buckets];
-            for (PublicReadings.Reading reading : zone.rows) {
-                int index = (int) Math.min(buckets - 1, (Quality.utc(reading.date) - start) * buckets / span);
-                if (index < 0) continue;
-                sum[index] += reading.value;
-                count[index]++;
-            }
-            for (int i = 0; i < buckets; i++) if (count[i] > 0) line[i] = sum[i] / count[i];
-            series.add(line);
-            lineColors.add(colors[shown]);
-            View dot = legendItem(zone.name, colors[shown]);
+        ZoneComparison.Zone[] pair = {a, b};
+        for (int i = 0; i < 2; i++) {
+            View dot = legendItem(pair[i].shortName(), colors[i]);
             ((TextView) ((LinearLayout) dot).getChildAt(1)).setTextColor(INK);
-            ((TextView) ((LinearLayout) dot).getChildAt(1)).setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            ((TextView) ((LinearLayout) dot).getChildAt(1)).setTypeface(ui.font(true));
             legend.addView(dot);
-            shown++;
+            if (pair[i].enough) { series.add(pair[i].series); lineColors.add(colors[i]); }
         }
         chartCard.addView(legend, new LinearLayout.LayoutParams(-1, -2));
         String[] labels = new String[4];
         for (int i = 0; i < 4; i++) {
-            long time = start + span * i / 3;
+            long time = data.start + data.bucketMillis * (long) Math.round((data.buckets - 1) * i / 3.0);
             labels[i] = period == 0 ? new SimpleDateFormat("HH:mm", ES).format(new Date(time))
                 : period == 1 ? capitalize(new SimpleDateFormat("EEE", ES).format(new Date(time)).replace(".", ""))
                 : new SimpleDateFormat("d MMM", ES).format(new Date(time)).replace(".", "");
@@ -665,44 +1020,90 @@ public final class DesignScreens {
         } else {
             SensorWidgets.CompareChart chart = new SensorWidgets.CompareChart(activity);
             chart.set(series, lineColors, labels);
+            chart.setContentDescription("Evolución de la media de ozono de " + a.shortName() + " y " + b.shortName());
             LinearLayout.LayoutParams chartParams = new LinearLayout.LayoutParams(-1, ui.dp(180));
             chartParams.topMargin = ui.dp(16);
             chartCard.addView(chart, chartParams);
         }
 
-        LinearLayout list = panel(results, 18);
-        text(list, "Zonas comparadas", 19, true, INK, 0);
-        if (ordered.isEmpty()) text(list, "No hay mediciones publicadas en este periodo.", 13, false, MUTED, 10);
-        for (int i = 0; i < ordered.size(); i++) {
-            Zone zone = ordered.get(i);
-            boolean enough = zone.enough();
-            LinearLayout row = ui.row();
-            row.setPadding(0, ui.dp(12), 0, ui.dp(12));
-            LinearLayout texts = ui.column();
-            texts.addView(ui.text(zone.name, 15, true, enough ? INK : 0xff9aa5a1));
-            texts.addView(ui.text(zone.points.size() + (zone.points.size() == 1 ? " punto de medida" : " puntos de medida"),
-                13, false, enough ? MUTED : 0xff9aa5a1));
-            row.addView(texts, new LinearLayout.LayoutParams(0, -2, 1));
-            TextView number = ui.text(enough ? Quality.number(zone.average()) : "—", 17, true, enough ? INK : 0xff9aa5a1);
-            number.setPadding(ui.dp(8), 0, ui.dp(12), 0);
-            row.addView(number);
-            row.addView(chip(enough ? "Datos suficientes" : "Sin datos suficientes",
-                enough ? PANEL_SOFT : CHIP, enough ? GREEN : MUTED));
-            list.addView(row, new LinearLayout.LayoutParams(-1, -2));
-            if (i < ordered.size() - 1) list.addView(divider(), new LinearLayout.LayoutParams(-1, ui.dp(1)));
+        // Lado a lado: media, mínimo y máximo de cada zona.
+        LinearLayout sideBySide = ui.row();
+        sideBySide.setGravity(Gravity.TOP);
+        for (int i = 0; i < 2; i++) {
+            ZoneComparison.Zone zone = pair[i];
+            LinearLayout card = ui.column();
+            ui.surface(card, 24);
+            card.setPadding(ui.dp(14), ui.dp(14), ui.dp(14), ui.dp(14));
+            LinearLayout head = ui.row();
+            View swatch = new View(activity);
+            swatch.setBackground(ui.shape(colors[i], 6, 0));
+            LinearLayout.LayoutParams swatchParams = new LinearLayout.LayoutParams(ui.dp(10), ui.dp(10));
+            swatchParams.rightMargin = ui.dp(8); swatchParams.topMargin = ui.dp(5);
+            head.setGravity(Gravity.TOP);
+            head.addView(swatch, swatchParams);
+            head.addView(ui.text(zone.label, 14, true, INK), new LinearLayout.LayoutParams(0, -2, 1));
+            card.addView(head);
+            String[][] values = {{"Media", ZoneComparison.format(zone.average)}, {"Mínimo", ZoneComparison.format(zone.min)}, {"Máximo", ZoneComparison.format(zone.max)}};
+            for (String[] value : values) {
+                LinearLayout line = ui.row();
+                line.setPadding(0, ui.dp(10), 0, 0);
+                line.addView(ui.text(value[0], 13, false, MUTED), new LinearLayout.LayoutParams(0, -2, 1));
+                line.addView(ui.text(zone.enough ? value[1] + " " + zone.unit : "—", 16, true, zone.enough ? INK : 0xff9aa5a1));
+                card.addView(line);
+            }
+            text(card, zone.count + (zone.count == 1 ? " lectura · " : " lecturas · ") + zone.points + (zone.points == 1 ? " punto" : " puntos"), 12, false, MUTED, 10);
+            if (!zone.enough) {
+                TextView few = chip("Sin datos suficientes", CHIP, MUTED);
+                LinearLayout.LayoutParams fewParams = new LinearLayout.LayoutParams(-2, -2);
+                fewParams.topMargin = ui.dp(8);
+                card.addView(few, fewParams);
+            }
+            card.setContentDescription(zone.label + ". " + (zone.enough ? "Media " + ZoneComparison.format(zone.average) + ", mínimo "
+                + ZoneComparison.format(zone.min) + ", máximo " + ZoneComparison.format(zone.max) + " " + zone.unit : "Sin datos suficientes") + ".");
+            LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(0, -2, 1);
+            if (i == 0) cardParams.rightMargin = ui.dp(6); else cardParams.leftMargin = ui.dp(6);
+            sideBySide.addView(card, cardParams);
         }
-        footer(results, "Solo se comparan zonas con datos suficientes (al menos 3 puntos de medida).");
+        LinearLayout.LayoutParams sideParams = new LinearLayout.LayoutParams(-1, -2);
+        sideParams.topMargin = ui.dp(12);
+        results.addView(sideBySide, sideParams);
+        String difference = ZoneComparison.difference(a, b);
+        if (difference != null) text(results, difference, 15, true, INK, 14);
+        footer(results, "Solo se comparan zonas con datos suficientes (al menos " + data.minimum + " lecturas en " + data.minimum + " puntos distintos).");
     }
 
+    // ----------------------------------------------------------------
+    //
+    // - value: Text
+    //     -->
+    //         capitalize() --x
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     private static String capitalize(String value) {
         return value.isEmpty() ? value : value.substring(0, 1).toUpperCase(ES) + value.substring(1);
     }
 
-    // ================================================================= Cuenta
+    // ================================================================
+    // BLOQUE · Cuenta
+    // Este bloque: datos de la cuenta, acceso con huella, ajustes y cierre de sesión.
+    // ================================================================
 
+    // ----------------------------------------------------------------
+    //
+    // # effects: modifica la interfaz
+    // + body: Vista, user: User, sensor: OrbAssignment, sharing: B, prefs: AppPrefs
+    //     -->
+    //         account() -->
+    //
+    // ----------------------------------------------------------------
     public void account(LinearLayout body, AeriqAuthManager.User user, OrbAssignment sensor, boolean sharing, AppPrefs prefs) {
-        LinearLayout profile = panel(body, 18);
-        LinearLayout identity = ui.row();
+        LinearLayout profile = panel(body, 24);
+        profile.setBackground(ui.shape(SOFT, 36, 0));
+        profile.setElevation(0);
+        LinearLayout identity = ui.column();
+        identity.setGravity(Gravity.CENTER_HORIZONTAL);
         TextView avatar = ui.text(initial(user.name) + initial(user.last), 22, true, GREEN);
         avatar.setGravity(Gravity.CENTER);
         GradientDrawable circle = new GradientDrawable();
@@ -710,10 +1111,14 @@ public final class DesignScreens {
         circle.setColor(0xffcfe5de);
         circle.setStroke(ui.dp(4), 0xffe6f1ed);
         avatar.setBackground(circle);
-        identity.addView(avatar, new LinearLayout.LayoutParams(ui.dp(64), ui.dp(64)));
+        identity.addView(avatar, new LinearLayout.LayoutParams(ui.dp(76), ui.dp(76)));
         LinearLayout details = ui.column();
-        details.setPadding(ui.dp(16), 0, 0, 0);
-        details.addView(ui.text(user.fullName().isEmpty() ? user.email : user.fullName(), 19, true, INK));
+        details.setGravity(Gravity.CENTER_HORIZONTAL);
+        details.setPadding(0, ui.dp(14), 0, 0);
+        TextView profileName = ui.text(user.fullName().isEmpty() ? user.email : user.fullName(), 24, true, INK);
+        profileName.setGravity(Gravity.CENTER);
+        ui.heading(profileName);
+        details.addView(profileName);
         TextView email = ui.text(user.email, 13, false, MUTED);
         email.setPadding(0, ui.dp(2), 0, ui.dp(6));
         details.addView(email);
@@ -721,7 +1126,7 @@ public final class DesignScreens {
         String scope = !user.campaign.isEmpty() ? user.campaign : user.organization;
         details.addView(chip(user.roleName + (scope.isEmpty() ? "" : " · " + scope), CHIP, MUTED),
             new LinearLayout.LayoutParams(-2, -2));
-        identity.addView(details, new LinearLayout.LayoutParams(0, -2, 1));
+        identity.addView(details, new LinearLayout.LayoutParams(-1, -2));
         profile.addView(identity, new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout data = panel(body, 16);
@@ -730,13 +1135,36 @@ public final class DesignScreens {
         if (user.collects()) {
             data.addView(divider(), new LinearLayout.LayoutParams(-1, ui.dp(1)));
             menuRow(data, R.drawable.figma_nav_chip, GREEN, PANEL_SOFT, "Mi sensor",
-                INK, sensor == null ? "Sin Orb conectado" : activity.sensorName(sensor) + " · Conectado", chevron(),
+                INK, sensor == null ? "Sin sensor conectado" : activity.sensorName(sensor) + (activity.receivingSensor() ? " · Recibiendo" : " · Asignado a tu cuenta"), chevron(),
                 () -> activity.go(Screen.SENSOR));
         } else if (user.manages()) {
             data.addView(divider(), new LinearLayout.LayoutParams(-1, ui.dp(1)));
-            menuRow(data, R.drawable.ic_sliders, GREEN, PANEL_SOFT, "Panel", INK, "La gestión se hace en la web", chevron(),
+            menuRow(data, R.drawable.ic_sliders, GREEN, PANEL_SOFT, "Panel", INK, "Asignar sensor, mensajería y panel web", chevron(),
                 () -> activity.go(Screen.PANEL));
         }
+
+        // Mensajería (avisos HU36): bandeja de mensajes con tu admin o tu equipo.
+        if (activity.noticesAvailable()) {
+            data.addView(divider(), new LinearLayout.LayoutParams(-1, ui.dp(1)));
+            int unread = activity.noticesUnread();
+            View trailing = chevron();
+            if (unread > 0) trailing = chip(String.valueOf(unread), RED, WHITE);
+            LinearLayout row = menuRow(data, R.drawable.ic_help, GREEN, PANEL_SOFT, "Mensajería", INK,
+                unread > 0 ? (unread == 1 ? "1 mensaje nuevo" : unread + " mensajes nuevos") : "Mensajes con tu admin o tu equipo",
+                trailing, () -> activity.go(Screen.NOTICES));
+            row.setContentDescription("Mensajería" + (unread > 0 ? ", " + unread + (unread == 1 ? " nuevo" : " nuevos") : ""));
+        }
+
+        // T71: aviso al pasar por una zona con ozono alto mientras se mide. Se puede apagar aquí; sin permiso de
+        // notificaciones no se muestra, pero la medición sigue igual.
+        LinearLayout alertsPanel = panel(body, 16);
+        Switch ozoneAlerts = ui.toggle(activity.prefs().ozoneAlerts());
+        ozoneAlerts.setOnCheckedChangeListener((button, checked) -> {
+            activity.prefs().setOzoneAlerts(checked);
+            activity.message(checked ? "Te avisaremos al pasar por una zona con ozono alto." : "Avisos de ozono alto desactivados.", MainActivity.TONE_OK);
+        });
+        menuRow(alertsPanel, R.drawable.ic_air, GREEN, PANEL_SOFT, "Avisos de ozono alto", INK,
+            "Mientras mides, según los umbrales de tu campaña", ozoneAlerts, null);
 
         LinearLayout security = panel(body, 16);
         menuRow(security, R.drawable.ic_lock, GREEN, PANEL_SOFT, "Cambiar contraseña", INK, null, chevron(),
@@ -749,7 +1177,7 @@ public final class DesignScreens {
             if (updatingFingerprintSwitch[0]) return;
             if (!checked) {
                 activity.disableBiometricAccess(user.id);
-                activity.message("Acceso biométrico desactivado para esta cuenta.");
+                activity.message("Acceso biométrico desactivado para esta cuenta.", MainActivity.TONE_OK);
                 return;
             }
             button.setEnabled(false);
@@ -760,20 +1188,44 @@ public final class DesignScreens {
                     button.setChecked(false);
                     updatingFingerprintSwitch[0] = false;
                 } else {
-                    activity.message("Acceso biométrico vinculado a esta cuenta.");
+                    activity.message("Acceso biométrico vinculado a esta cuenta.", MainActivity.TONE_OK);
                 }
             });
         });
-        menuRow(security, R.drawable.ic_fingerprint, GREEN, PANEL_SOFT, "Acceso con huella", INK, null, fingerprint, null);
+        menuRow(security, R.drawable.ic_fingerprint, GREEN, PANEL_SOFT, "Acceso con huella o cara", INK, null, fingerprint, null);
 
         LinearLayout help = panel(body, 16);
         menuRow(help, R.drawable.ic_help, GREEN, PANEL_SOFT, "Ayuda y contacto", INK, null, chevron(),
             () -> activity.go(Screen.SERVICES));
 
-        LinearLayout logout = panel(body, 16);
-        menuRow(logout, R.drawable.ic_logout, RED, 0xfffde8e7, "Cerrar sesión", RED, null, null, activity::logout);
+        menuRow(help, R.drawable.ic_shield, GREEN, PANEL_SOFT, "Privacidad y datos", INK, null, chevron(), () -> activity.go(Screen.PRIVACY));
+
+        LinearLayout logout = ui.row();
+        logout.setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(8));
+        logout.setMinimumHeight(ui.dp(48));
+        ImageView exitIcon = ui.image(R.drawable.ic_logout, 20, 20);
+        exitIcon.setColorFilter(RED);
+        LinearLayout.LayoutParams exitParams = new LinearLayout.LayoutParams(ui.dp(20), ui.dp(20));
+        exitParams.rightMargin = ui.dp(12);
+        logout.addView(exitIcon, exitParams);
+        logout.addView(ui.text("Cerrar sesión", 14, true, RED));
+        logout.setBackground(new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x18c8433d), null, ui.shape(WHITE, 24, 0)));
+        logout.setFocusable(true);
+        logout.setContentDescription("Cerrar sesión");
+        logout.setOnClickListener(view -> activity.logout());
+        ui.add(body, logout);
     }
 
+    // ----------------------------------------------------------------
+    //
+    // - name: Text
+    //     -->
+    //         initial() <--
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     private String initial(String name) {
         return name == null || name.isEmpty() ? "" : name.substring(0, 1).toUpperCase(ES);
     }

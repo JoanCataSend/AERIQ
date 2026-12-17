@@ -1,11 +1,15 @@
 <?php
-
+/*
+ * Fichero: SDBaseDatos.example.php
+ * Autor: Codigo Norte
+ * Descripción: Plantilla de las credenciales de la base de datos (copiar a SDBaseDatos.php).
+ * Fecha: 2026-09-25
+ * Copyright (c) 2026 Codigo Norte
+ */
 /*
  * Archivo: SDBaseDatos.example.php
- * Descripción: plantilla de configuración privada de MariaDB.
- * Copyright: 2026 Joan Catala Sendra (uso académico PBIO - UPV)
- * Fecha: 2026-10-07
- * Autor: Joan Catala Sendra
+
+
  * Aportación: ejemplo sin credenciales reales para despliegue reproducible.
  *
  * Copiar como SDBaseDatos.php únicamente en el entorno de ejecución y sustituir

@@ -1,5 +1,7 @@
 # Herramientas AERIQ
 
+Los scripts automatizan tareas de desarrollo y mantenimiento: revisan referencias y sintaxis, preparan paquetes para Plesk, ayudan a migrar datos y permiten inicializar una organización desde la línea de comandos. Las pruebas y vistas previas locales también se ejecutan desde aquí.
+
 Python 3.9+ y biblioteca estándar, salvo la prueba DOM opcional. Se resuelve la raíz desde cada script.
 
 | Script | Función |
@@ -34,4 +36,20 @@ node scripts/tests/ui-contract.test.js
 node scripts/tests/map-interpolation.test.js
 ```
 
-`preview-aeriq.js` sirve la interfaz con respuestas ficticias para una revisión manual local en `127.0.0.1:8766`. No ejecuta PHP ni acredita pruebas de permisos; se detiene con Ctrl+C.
+`preview-aeriq.js` sirve la interfaz con respuestas ficticias para una revisión manual local en `127.0.0.1:8766`, con una cuenta ficticia de administrador. Con `--invitado` responde sin sesión, como un ciudadano sin cuenta, en `127.0.0.1:8767`. No ejecuta PHP ni acredita pruebas de permisos; se detiene con Ctrl+C.
+
+---
+
+## Autoría y copyright
+
+Proyecto académico realizado para la asignatura **Proyecto de Biometría y Medio Ambiente** del **Grado en Tecnologías Interactivas de la Universitat Politècnica de València (UPV)**.
+
+Desarrollado por:
+
+- **Joan Catalá**
+- **Matilde Calleja**
+- **Lucía Díaz**
+- **Enrique Buerbaum**
+- **Sergio García**
+
+© 2026 Joan Catalá, Matilde Calleja, Lucía Díaz, Enrique Buerbaum y Sergio García. Año de realización: 2026.

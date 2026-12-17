@@ -1,8 +1,8 @@
 # Asignar un sensor desde Android
 
-> **Estado actual (19-11-2026):** la app ya no se asigna Orb. `sensor-link.php` responde 403 («Tu admin de campaña es quien te asigna el Orb…») y el Orb lo asigna el administrador de campaña desde el panel web. En Android, un Orb detectado que no está asignado a la cuenta muestra ese aviso y un botón para actualizar las asignaciones. El resto de este documento describe el comportamiento anterior y se conserva como referencia.
+> **Estado actual (19-11-2026):** la app ya no se asigna sensor. `sensor-link.php` responde 403 («Tu admin de campaña es quien te asigna el sensor…») y el sensor lo asigna el administrador de campaña desde el panel web. En Android, un sensor detectado que no está asignado a la cuenta muestra ese aviso y un botón para actualizar las asignaciones. El resto de este documento describe el comportamiento anterior y se conserva como referencia.
 
-En **Cuenta → Buscar y asignar sensor**, activar búsqueda y encender Orb.
+En **Cuenta → Buscar y asignar sensor**, activar búsqueda y encender sensor.
 Se muestran todos los emisores con tramas válidas del proyecto, incluidos los que
 informan de errores físicos. Cada tarjeta muestra señal, MAC y diagnóstico.
 Pulsar **Asignar a mi cuenta**, escribir nombre y confirmar. Un sensor que ya
@@ -36,7 +36,7 @@ coincidir con el despliegue real.
 `POST sensor-link.php`, HTTPS, `X-AERIQ-Token` de sesión y JSON:
 
 ```json
-{"address":"AA:BB:CC:DD:EE:01","name":"Mi Orb"}
+{"address":"AA:BB:CC:DD:EE:01","name":"Mi sensor"}
 ```
 
 Devuelve `ok`, `message` y `assignments`, con el mismo formato que `GET field.php`.

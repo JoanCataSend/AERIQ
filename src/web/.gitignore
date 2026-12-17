@@ -6,3 +6,7 @@
 /server/MailConfig.php
 /server/FirebaseConfig.php
 /server/.firebase-certs-*.json
+/server/AsistenteConfig.php
+/server/.calles-cache.json
+/server/EstacionesConfig.php
+/server/.estaciones-cache/

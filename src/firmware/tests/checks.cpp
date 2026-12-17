@@ -1,3 +1,11 @@
+/*
+ * Fichero: checks.cpp
+ * Autor: Codigo Norte
+ * Descripción: Pruebas lógicas del firmware compiladas a WebAssembly (protocolo, tiempos y batería).
+ * Fecha: 2026-09-25
+ * Copyright (c) 2026 Codigo Norte
+ */
+
 #include "../NodoO3/Calibracion.h"
 #include "../NodoO3/Protocolo.h"
 
@@ -24,6 +32,13 @@ extern "C" int run_tests() {
   CHECK(!transcurrido(0x0f, 0xfffffff0, 32));
   CHECK(!transcurrido(1199, 0, 1200));
   CHECK(transcurrido(1200, 0, 1200));
+  // Temperatura y bateria: en el primer ciclo y luego cada 30 s, tambien al dar la vuelta millis().
+  CHECK(tocaExtras(500, 0, false));
+  CHECK(!tocaExtras(29999, 0, true));
+  CHECK(tocaExtras(30000, 0, true));
+  CHECK(!tocaExtras(0x00001000, 0xffffa000, true));
+  CHECK(tocaExtras(0x00006000, 0xffffa000, true));
+  CHECK(OZONO_MS + PAUSA_MS + TEMPERATURA_MS + BATERIA_MS < EXTRAS_PERIODO_MS);
 
   // T=20 C at Vplus=3.3 V. 3.694596 mV below Vref corresponds to 100 ppb.
   const float ref = 1.65f, term20 = 38.f * 3.3f / 87.f;
@@ -109,5 +124,21 @@ extern "C" int run_tests() {
   uint8_t bat[25];
   anuncio(TIPO_BATERIA, 9, 57, bat);
   CHECK(bat[20] == 16 && bat[21] == 9 && bat[22] == 0 && bat[23] == 57);
+
+  // Bateria estimada: 100 h de autonomia, carga completa en 2 h, 0 % solo al agotarse.
+  CHECK(porcentajeEstimado(0) == 100 && porcentajeEstimado(3600) == 99);
+  CHECK(porcentajeEstimado(3599) == 100);                  // redondeo hacia arriba
+  CHECK(porcentajeEstimado(50UL * 3600UL) == 50);
+  CHECK(porcentajeEstimado(AUTONOMIA_S - 1) == 1 && porcentajeEstimado(AUTONOMIA_S) == 0);
+  CHECK(porcentajeEstimado(AUTONOMIA_S + 5) == 0);
+  CHECK(gastoBateria(0, false, 1) == 1 && gastoBateria(AUTONOMIA_S - 1, false, 5) == AUTONOMIA_S);
+  CHECK(gastoBateria(AUTONOMIA_S, false, 1) == AUTONOMIA_S && gastoBateria(AUTONOMIA_S + 9, false, 0) == AUTONOMIA_S);
+  CHECK(gastoBateria(AUTONOMIA_S, true, 1) == AUTONOMIA_S - 50);       // 1 s con USB = 50 s de autonomia
+  CHECK(gastoBateria(AUTONOMIA_S, true, CARGA_COMPLETA_S / 2) == AUTONOMIA_S / 2);
+  CHECK(gastoBateria(AUTONOMIA_S, true, CARGA_COMPLETA_S) == 0 && gastoBateria(30, true, 1) == 0);
+  CHECK(gastoBateria(10, true, 0xffffffffUL) == 0 && gastoBateria(10, false, 0xffffffffUL) == AUTONOMIA_S);
+  CHECK(valorBateria(72, true) == 0x0148 && valorBateria(72, false) == 72 && valorBateria(150, false) == 100);
+  anuncio(TIPO_BATERIA, 9, valorBateria(72, true), bat);
+  CHECK(bat[22] == 1 && bat[23] == 72);
   return 0;
 }

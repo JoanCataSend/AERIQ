@@ -1,0 +1,207 @@
+<!--
+ * Fichero: index.html
+ * Autor: Codigo Norte
+ * Descripción: Portada: qué es AERIQ, el sensor, los kits y cómo funciona.
+ * Fecha: 2026-09-25
+ * Copyright (c) 2026 Codigo Norte
+-->
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<meta name="description" content="AERIQ mide en cualquier lugar con el sensor AERIQ, que cabe en un llavero. Kits para organizaciones y estudios de Código Norte.">
+<title>AERIQ · Mide en cualquier lugar</title>
+<link rel="icon" href="assets/aeriq_mark.png">
+<link rel="stylesheet" href="aeriq.css">
+<link rel="preload" href="assets/aeriq_sensor_3d.glb?v=malla-corregida" as="fetch" crossorigin="anonymous">
+<link rel="modulepreload" href="model-viewer-3.5.0.min.js">
+<script type="module" src="model-viewer-3.5.0.min.js"></script>
+<script src="auth-client.js"></script>
+</head>
+<body data-page="index">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+</svg>
+
+<header class="site-header">
+  <div class="container header-inner">
+    <a href="index.html" class="brand" aria-label="AERIQ, inicio"><img src="assets/aeriq_logo.png" alt="AERIQ" width="926" height="288"></a>
+    <nav class="main-nav" id="primary-navigation" aria-label="Principal"><a href="mapa.html">Mapa</a><a href="sensor.html">El sensor</a><a href="nosotros.html">Nosotros</a><a class="nav-cta" href="solicitar.html">Contáctanos</a></nav>
+    <div class="header-actions">
+      <a href="login.html" class="link-login" id="account-link">Iniciar sesión</a>
+      <a href="solicitar.html" class="btn btn-primary btn-sm">Contáctanos</a>
+    </div>
+    <button class="mobile-toggle" type="button" data-menu-toggle aria-controls="primary-navigation" aria-expanded="false" aria-label="Abrir menú"><svg aria-hidden="true"><use href="#i-menu"/></svg></button>
+  </div>
+</header>
+
+<main>
+<section class="hero-section">
+  <div class="container hero-center">
+    <h1>Mide en cualquier lugar.</h1>
+    <p class="tagline">El sensor cabe en un llavero y mide allí donde lo lleves: en la calle, en una fábrica o en un colegio. Cada lectura se guarda con su hora y su lugar.</p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="mapa.html">Ver el mapa</a>
+      <a class="chev-link" href="#por-dentro">Conocer el sensor<svg aria-hidden="true"><use href="#i-chev"/></svg></a>
+    </div>
+    <div class="hero-devices">
+      <div class="laptop">
+        <a class="laptop-screen desktop-mock" href="mapa.html" aria-label="Abrir el mapa de ozono de AERIQ">
+          <img class="hero-shot" src="assets/mapa-web-real.webp" alt="El mapa de ozono de AERIQ en el ordenador, con las zonas medidas en Bellreguard en verde y rojo" width="1920" height="1223" fetchpriority="high" decoding="async">
+        </a>
+        <div class="laptop-base" aria-hidden="true"></div>
+      </div>
+      <div class="phone-mock">
+        <div class="phone-screen">
+          <img class="hero-shot" src="assets/mapa-movil-real.webp" alt="El mismo mapa de ozono abierto en el móvil" width="780" height="1656" decoding="async">
+        </div>
+      </div>
+    </div>
+    <p class="hero-note">Consultar el mapa es gratis y no necesita cuenta. La imagen es el mapa real, con mediciones tomadas en Bellreguard.</p>
+  </div>
+</section>
+
+<section id="por-dentro" class="xv" aria-labelledby="por-dentro-title" data-xv>
+<div class="xv-pin">
+<header class="container xv-intro"><h2 id="por-dentro-title">Cinco piezas. Un llavero.</h2>
+<p class="xv-hint" aria-hidden="true">Desliza para abrirlo · Pasa el cursor o toca una pieza</p></header>
+<div class="container xv-body" data-xv-body>
+<div class="xv-stage" data-xv-stage data-closed-aspect="0.7354">
+<div class="xv-scene" data-xv-scene>
+<button type="button" class="xv-layer" data-xv-layer="tapa" data-w="0.4859" data-anchor=".86 .3" data-closed="0.5141 0.3641 0.9719" aria-pressed="false" aria-label="01 · Tapa superior" style="--w:0.4859"><span class="xv-sprite"><img class="xv-img" src="assets/explode/sensor-tapa-montada-1400.webp" srcset="assets/explode/sensor-tapa-montada-800.webp 800w, assets/explode/sensor-tapa-montada-1400.webp 1400w, assets/explode/sensor-tapa-montada-2000.webp 2000w" sizes="(max-width: 780px) 90vw, 720px" width="4044" height="2228" decoding="async" alt="Tapa superior del sensor con el logotipo translúcido"><img class="xv-img xv-lid-free" src="assets/explode/sensor-tapa-1400.webp" srcset="assets/explode/sensor-tapa-800.webp 800w, assets/explode/sensor-tapa-1400.webp 1400w, assets/explode/sensor-tapa-2000.webp 2000w" sizes="(max-width: 780px) 90vw, 720px" width="4044" height="2228" decoding="async" alt="" aria-hidden="true"><img class="xv-img xv-lid-on" src="assets/explode/sensor-tapa-encendida-1400.webp" srcset="assets/explode/sensor-tapa-encendida-800.webp 800w, assets/explode/sensor-tapa-encendida-1400.webp 1400w, assets/explode/sensor-tapa-encendida-2000.webp 2000w" sizes="(max-width: 780px) 90vw, 720px" width="4044" height="2228" decoding="async" alt="" aria-hidden="true"></span></button>
+<button type="button" class="xv-layer" data-xv-layer="sparkfun" data-w="0.31" data-anchor=".86 .42" data-closed=".42 .36 .36" aria-pressed="false" aria-label="02 · SparkFun Pro nRF52840 Mini" style="--w:0.31"><span class="xv-sprite"><img class="xv-img" src="assets/explode/pieza-sparkfun-400.webp" srcset="assets/explode/pieza-sparkfun-400.webp 400w, assets/explode/pieza-sparkfun-720.webp 720w" sizes="(max-width: 780px) 60vw, 420px" width="720" height="377" loading="lazy" decoding="async" alt="Placa SparkFun Pro nRF52840 Mini con Bluetooth"></span></button>
+<button type="button" class="xv-layer" data-xv-layer="bateria" data-w="0.29" data-anchor=".9 .46" data-closed=".62 .4 .32" aria-pressed="false" aria-label="03 · Batería LiPo 3,7 V · 500 mAh" style="--w:0.29"><span class="xv-sprite"><img class="xv-img" src="assets/explode/pieza-bateria-400.webp" srcset="assets/explode/pieza-bateria-400.webp 400w, assets/explode/pieza-bateria-720.webp 720w" sizes="(max-width: 780px) 60vw, 420px" width="720" height="399" loading="lazy" decoding="async" alt="Batería LiPo de 3,7 V y 500 mAh"></span></button>
+<button type="button" class="xv-layer" data-xv-layer="sensor" data-w="0.3" data-anchor=".86 .55" data-closed=".5 .5 .3" aria-pressed="false" aria-label="04 · Sensor de ozono SPEC ULPSM-O3" style="--w:0.3"><span class="xv-sprite"><img class="xv-img" src="assets/explode/pieza-sensor-o3-400.webp" srcset="assets/explode/pieza-sensor-o3-400.webp 400w, assets/explode/pieza-sensor-o3-720.webp 720w" sizes="(max-width: 780px) 60vw, 420px" width="720" height="461" loading="lazy" decoding="async" alt="Sensor de ozono SPEC Sensors ULPSM-O3"></span></button>
+<button type="button" class="xv-layer" data-xv-layer="carcasa" data-w="0.5" data-anchor=".93 .5" data-closed="0.5 0.5147 1" aria-pressed="false" aria-label="05 · Carcasa inferior" style="--w:0.5"><span class="xv-sprite"><img class="xv-img" src="assets/explode/sensor-carcasa-1400.webp" srcset="assets/explode/sensor-carcasa-800.webp 800w, assets/explode/sensor-carcasa-1400.webp 1400w, assets/explode/sensor-carcasa-2000.webp 2000w" sizes="(max-width: 780px) 90vw, 720px" width="4161" height="2970" decoding="async" alt="Carcasa inferior del sensor abierta, con los soportes interiores"></span></button>
+</div>
+</div>
+<svg class="xv-lines" data-xv-lines aria-hidden="true" focusable="false"></svg>
+<ol class="xv-callouts" data-xv-callouts>
+<li class="xv-callout" data-xv-callout="tapa"><span class="xv-num" aria-hidden="true">01</span><h3>Tapa superior</h3></li>
+<li class="xv-callout" data-xv-callout="sparkfun"><span class="xv-num" aria-hidden="true">02</span><h3>SparkFun Pro nRF52840 Mini</h3></li>
+<li class="xv-callout" data-xv-callout="bateria"><span class="xv-num" aria-hidden="true">03</span><h3>Batería LiPo 3,7&nbsp;V · 500&nbsp;mAh</h3></li>
+<li class="xv-callout" data-xv-callout="sensor"><span class="xv-num" aria-hidden="true">04</span><h3>Sensor de ozono SPEC ULPSM-O3</h3></li>
+<li class="xv-callout" data-xv-callout="carcasa"><span class="xv-num" aria-hidden="true">05</span><h3>Carcasa inferior</h3></li>
+</ol>
+<div class="xv-legend" data-xv-legend>
+<p class="xv-legend-text"><span class="xv-num" data-xv-legend-num>01</span><strong data-xv-legend-name>Tapa superior</strong></p>
+<div class="xv-dots" role="group" aria-label="Piezas del sensor"><button type="button" class="xv-dot" data-xv-dot="0" aria-label="Ver la pieza 01"></button><button type="button" class="xv-dot" data-xv-dot="1" aria-label="Ver la pieza 02"></button><button type="button" class="xv-dot" data-xv-dot="2" aria-label="Ver la pieza 03"></button><button type="button" class="xv-dot" data-xv-dot="3" aria-label="Ver la pieza 04"></button><button type="button" class="xv-dot" data-xv-dot="4" aria-label="Ver la pieza 05"></button></div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="feature-section" aria-labelledby="specs-title">
+  <div class="container">
+    <h2 id="specs-title" class="display-2 center">Todo lo necesario para medir, en un llavero.</h2>
+    <div class="bento">
+      <article class="tile tile-3d">
+        <div class="tile-copy"><h3>Gíralo.</h3><p>Arrástralo en cualquier dirección para verlo por todos los lados.</p></div>
+        <div class="feature-media-3d">
+          <div class="sensor-3d-shell">
+                        <model-viewer class="sensor-model-viewer" loading="eager" reveal="auto" src="assets/aeriq_sensor_3d.glb?v=malla-corregida" alt="Modelo 3D del sensor que se puede girar en cualquier dirección" camera-controls disable-zoom disable-pan camera-orbit="12deg 86deg 160%" min-camera-orbit="-Infinity 0deg 160%" max-camera-orbit="Infinity 180deg 160%" interaction-prompt="none" touch-action="none" environment-image="assets/estudio-aeriq.hdr" tone-mapping="neutral" exposure="1.15" shadow-intensity="0"></model-viewer>
+            <span class="mv-loading" role="status">Cargando modelo 3D…</span>
+          </div>
+        </div>
+      </article>
+      <article class="tile tile-facts">
+        <h3>Lo que lleva dentro.</h3>
+        <dl class="facts">
+          <div><dt>Mide</dt><dd>Ozono a nivel del suelo (O<sub>3</sub>) en ppb y temperatura en °C, con un sensor electroquímico SPEC ULPSM-O3.</dd></div>
+          <div><dt>Envía</dt><dd>Cada lectura a la app Android por Bluetooth Low Energy, sin cables.</dd></div>
+          <div><dt>Batería</dt><dd>LiPo de 3,7 V y 500 mAh. Se recarga por USB-C.</dd></div>
+          <div><dt>Por qué ozono</dt><dd>Se forma cuando la luz del sol hace reaccionar los óxidos de nitrógeno con compuestos orgánicos volátiles.</dd></div>
+        </dl>
+      </article>
+      <article class="tile tile-photo">
+        <div class="tile-3d-small sensor-3d-shell">
+          <model-viewer class="sensor-model-viewer" loading="lazy" reveal="auto" src="assets/aeriq_sensor_3d.glb?v=malla-corregida" alt="El sensor AERIQ visto de lado" camera-orbit="-30deg 86deg 125%" interaction-prompt="none" environment-image="assets/estudio-aeriq.hdr" tone-mapping="neutral" exposure="1.15" shadow-intensity="1" shadow-softness="1"></model-viewer>
+          <span class="mv-loading" role="status">Cargando modelo 3D…</span>
+        </div>
+        <div class="tile-copy"><h3>Se cuelga de las llaves.</h3><p>O de la mochila.</p></div>
+      </article>
+    </div>
+    <p class="center" style="margin-top:32px"><a class="chev-link" href="sensor.html">Ver el sensor en detalle<svg aria-hidden="true"><use href="#i-chev"/></svg></a></p>
+  </div>
+</section>
+
+<section class="section dark" aria-labelledby="datos-title">
+  <div class="container">
+    <div class="center narrow">
+      <h2 id="datos-title" class="display-2">Datos claros.</h2>
+      <p class="sub">Un color, un valor, una hora y un origen. Y si no hay datos suficientes, el mapa lo dice.</p>
+    </div>
+    <div class="scale" aria-label="Escala de colores del mapa">
+      <div class="scale-strip" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div class="scale-labels"><span>Bajo</span><span>Moderado</span><span>Alto</span></div>
+    </div>
+    <ul class="rules-grid">
+      <li><h3>Ozono y temperatura.</h3><p>Cada lectura guarda el ozono en ppb y la temperatura en °C, con la hora y el lugar donde se tomó.</p></li>
+      <li><h3>Sin cobertura, sin color.</h3><p>Una zona solo se colorea si hay lecturas suficientes cerca, en un radio de 20 a 50 metros.</p></li>
+      <li><h3>Umbrales de cada campaña.</h3><p>Cada campaña fija dónde empiezan el naranja y el rojo. No son los umbrales oficiales.</p></li>
+      <li><h3>Un prototipo honesto.</h3><p>Las mediciones del sensor deben validarse y no sustituyen a la red oficial de vigilancia.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section id="planes" class="section" aria-labelledby="planes-title">
+  <div class="container">
+    <div class="center narrow">
+      <h2 id="planes-title" class="display-2">Vendemos kits. Cada uno trae su cuenta.</h2>
+      <p class="sub">Un kit son sensores y las cuentas de la app para tu equipo. Tu organización mide donde lo necesita y gana información útil sobre su entorno; sus datos son privados hasta que decide publicarlos.</p>
+      <p class="plans-free">La app se descarga gratis y el mapa público no pide cuenta. La cuenta del kit es la que permite medir con un sensor, gestionar el equipo y ver los informes.</p>
+      <p class="plans-more"><a class="chev-link" href="#como-funciona">Cómo funciona un kit<svg aria-hidden="true"><use href="#i-chev"/></svg></a></p>
+    </div>
+    <div class="plans plans-kits">
+      <a class="tile plan plan-link" href="solicitar.html?interes=kits">
+        <h3>Kits para municipios y empresas</h3>
+        <p>Una red propia de sensores para medir en parques, calles, instalaciones y zonas de actividad.</p>
+        <p class="plan-includes">Un sensor y una cuenta de la app para cada persona del equipo, gestión de campañas, datos privados e informes en CSV.</p>
+      <span class="plan-go">Solicitar<svg aria-hidden="true"><use href="#i-chev"/></svg></span>
+      </a>
+      <a class="tile plan plan-link" href="solicitar.html?interes=estudio">
+        <h3>Estudios ambientales por encargo</h3>
+        <p>Si solo necesitas un estudio puntual, Código Norte pone los sensores y organiza la campaña.</p>
+        <p class="plan-includes">Te entrega un informe final según superficie y duración. Sin comprar el kit.</p>
+      <span class="plan-go">Solicitar<svg aria-hidden="true"><use href="#i-chev"/></svg></span>
+      </a>
+    </div>
+  </div>
+</section>
+
+<section id="como-funciona" class="section section-alt" aria-labelledby="como-title">
+  <div class="container">
+    <h2 id="como-title" class="display-2 center">Cómo funciona.</h2>
+    <div class="three-col">
+      <div><h3>1. Nos cuentas qué quieres medir.</h3><p>La zona, el objetivo y cuánto tiempo. Recibes un número de referencia en cuanto envías la solicitud.</p></div>
+      <div><h3>2. Te proponemos un kit.</h3><p>Cuántos sensores y cuentas necesitas según la zona y tus objetivos. Si prefieres no comprar sensores, te planteamos un estudio.</p></div>
+      <div><h3>3. Presupuesto sin compromiso.</h3><p>Nada se compra ni se cobra hasta que lo aceptas.</p></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="footer">
+  <div class="container">
+    <div class="footer-top">
+      <a href="index.html" class="footer-brand"><img src="assets/codigo-norte-logo.svg?v=2" alt="Código Norte" width="220" height="41"><span>Medir para comprender.</span></a>
+      <nav aria-label="Pie de página"><a href="mapa.html">Mapa</a><a href="sensor.html">El sensor</a><a href="nosotros.html">Nosotros</a><a href="solicitar.html">Solicitar presupuesto</a></nav>
+    </div>
+    <div class="footer-bottom"><span>© 2026 AERIQ · Código Norte</span></div>
+  </div>
+</footer>
+<div class="toast" role="status" aria-live="polite" id="toast"></div>
+<script src="anime-4.5.0.umd.min.js" defer></script>
+<script src="sensor-explode.js" defer></script>
+<script src="app.js" defer></script>
+</body>
+</html>
+
+
+
+
+

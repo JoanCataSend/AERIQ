@@ -1,3 +1,11 @@
+/*
+ * Fichero: Calibracion.h
+ * Autor: Codigo Norte
+ * Descripción: Conversión de la tensión del sensor de ozono a ppb con la calibración guardada.
+ * Fecha: 2026-09-25
+ * Copyright (c) 2026 Codigo Norte
+ */
+
 #pragma once
 #include <stdint.h>
 #include <math.h>
@@ -42,27 +50,102 @@ class Calibracion {
   float factor = 1.f;            // ajuste de span por comparacion con estacion oficial
   float pendiente = PENDIENTE;   // V/ppm
 
+  // ----------------------------------------------------------------
+  //
+  // - t: R, fuera: B
+  //     -->
+  //         limitarTemperatura() --x
+  //     <--
+  // R
+  //
+  // ----------------------------------------------------------------
   static float limitarTemperatura(float t, bool &fuera) {
     if (t < -20.f) { fuera = true; return -20.f; }
     if (t > 50.f) { fuera = true; return 50.f; }
     return t;
   }
   // Deriva tipica del cero del O3 (ficha ULPSM-O3): 0 hasta 30 C, 0.0066 ppm/C despues.
+  // ----------------------------------------------------------------
+  //
+  // - tc: R
+  //     -->
+  //         ceroTermico() --x
+  //     <--
+  // R
+  //
+  // ----------------------------------------------------------------
   static float ceroTermico(float tc) { return tc <= 30.f ? 0.f : .0066f * (tc - 30.f); }
 
  public:
+  // ----------------------------------------------------------------
+  //
+  // +
+  //         reiniciarFiltro() -->
+  //
+  // ----------------------------------------------------------------
   void reiniciarFiltro() { cantidad = posicion = 0; }
+  // ----------------------------------------------------------------
+  //
+  // +
+  //         cero() <--
+  //     <--
+  // R
+  //
+  // ----------------------------------------------------------------
   float cero() const { return offset; }
+  // ----------------------------------------------------------------
+  //
+  // +
+  //         span() <--
+  //     <--
+  // R
+  //
+  // ----------------------------------------------------------------
   float span() const { return factor; }
+  // ----------------------------------------------------------------
+  //
+  // +
+  //         sensibilidad() <--
+  //     <--
+  // R
+  //
+  // ----------------------------------------------------------------
   float sensibilidad() const { return pendiente / (GANANCIA_TIA * 1.e-6f); }
+  // ----------------------------------------------------------------
+  //
+  // + voltios: R
+  //     -->
+  //         fijarCero() -->
+  //     <--
+  // B
+  //
+  // ----------------------------------------------------------------
   bool fijarCero(float voltios) {
     if (!isfinite(voltios) || fabsf(voltios) > OFFSET_MAX_V) return false;
     offset = voltios; reiniciarFiltro(); return true;
   }
+  // ----------------------------------------------------------------
+  //
+  // + valor: R
+  //     -->
+  //         fijarSpan() -->
+  //     <--
+  // B
+  //
+  // ----------------------------------------------------------------
   bool fijarSpan(float valor) {
     if (!isfinite(valor) || valor < .3f || valor > 3.f) return false;
     factor = valor; reiniciarFiltro(); return true;
   }
+  // ----------------------------------------------------------------
+  //
+  // + nAppm: R
+  //     -->
+  //         fijarSensibilidad() -->
+  //     <--
+  // B
+  //
+  // ----------------------------------------------------------------
   bool fijarSensibilidad(float nAppm) {
     if (!isfinite(nAppm) || fabsf(nAppm) < 5.f || fabsf(nAppm) > 300.f) return false;
     pendiente = nAppm * GANANCIA_TIA * 1.e-6f; reiniciarFiltro(); return true;
@@ -70,6 +153,15 @@ class Calibracion {
 
   // Tension de cero de una muestra tomada en aire sin ozono (filtro de carbon activo):
   // VGAS - VREF menos la deriva termica esperada. false si la referencia no es valida.
+  // ----------------------------------------------------------------
+  //
+  // + gas: R, ref: R, term: R, voltios: R
+  //     -->
+  //         muestraCero() <--
+  //     <--
+  // B
+  //
+  // ----------------------------------------------------------------
   bool muestraCero(float gas, float ref, float term, float &voltios) const {
     const float alimentacion = 2.f * ref;
     if (!isfinite(gas) || !isfinite(alimentacion) || alimentacion < VPLUS_MIN || alimentacion > VPLUS_MAX)
@@ -80,6 +172,15 @@ class Calibracion {
     return isfinite(voltios);
   }
 
+  // ----------------------------------------------------------------
+  //
+  // + gas: R, ref: R, term: R, saturado: B
+  //     -->
+  //         convertir() -->
+  //     <--
+  // Text
+  //
+  // ----------------------------------------------------------------
   Medida convertir(float gas, float ref, float term, bool saturado) {
     Medida m;
     if (saturado) m.estado |= ADC_SATURADO;

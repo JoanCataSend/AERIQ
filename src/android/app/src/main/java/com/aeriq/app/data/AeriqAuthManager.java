@@ -1,5 +1,11 @@
 package com.aeriq.app.data;
-
+/*
+ * Fichero: AeriqAuthManager.java
+ * Autor: Codigo Norte
+ * Descripción: Cliente de cuentas de la app: inicio de sesión, perfil, recuperación y cierre de sesión contra mobile-auth.php.
+ * Fecha: 2026-09-25
+ * Copyright (c) 2026 Codigo Norte
+ */
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
@@ -15,19 +21,24 @@ import java.util.function.Consumer;
 
 public final class AeriqAuthManager implements AutoCloseable {
     public static final class User {
-        /** Permiso que concede recibir asignaciones, vincular Orb y enviar lecturas. */
         public static final String PERMISSION_COLLECT = "mediciones.registrar";
-        /** Admin de campaña: crea operadores, registra y asigna Orb, ajusta y publica su campaña (panel web). */
         public static final String PERMISSION_TEAM = "equipo.gestionar";
-        /** Admin principal: crea campañas y sus admins y atiende solicitudes (panel web). */
         public static final String PERMISSION_CAMPAIGNS = "campanas.gestionar";
+        public static final String PERMISSION_REPORTS = "informes.ver";
         public final long id;
         public final String name, last, email, phone, role, roleName, organization, campaign;
-        /** Permisos que el servidor calcula a partir del rol (tabla rol_permisos). */
         public final Set<String> permissions;
         public final boolean mustChangePassword;
         private final boolean permissionsFromServer;
-
+        // ----------------------------------------------------------------
+        //
+        // + data: Datos
+        //     -->
+        //         User() -->
+        //     <--
+        // 0 | JSONException
+        //
+        // ----------------------------------------------------------------
         User(JSONObject data) throws JSONException {
             id = data.getLong("id");
             name = data.optString("name");
@@ -46,21 +57,59 @@ public final class AeriqAuthManager implements AutoCloseable {
             mustChangePassword = data.optBoolean("mustChangePassword");
         }
 
+        // ----------------------------------------------------------------
+        //
+        // +
+        //         fullName() --x
+        //     <--
+        // Text
+        //
+        // ----------------------------------------------------------------
         public String fullName() { return (name + " " + last).trim(); }
 
-        /** Mide con un Orb: Mi sensor, historial y envío de lecturas (operador). */
+        // ----------------------------------------------------------------
+        //
+        // +
+        //         collects() <--
+        //     <--
+        // B
+        //
+        // ----------------------------------------------------------------
         public boolean collects() { return can(PERMISSION_COLLECT); }
 
-        /** Gestiona desde el panel web (admin de campaña o admin principal). En la app ve la pestaña Panel. */
+        // ----------------------------------------------------------------
+        //
+        // +
+        //         manages() <--
+        //     <--
+        // B
+        //
+        // ----------------------------------------------------------------
         public boolean manages() { return can(PERMISSION_TEAM) || can(PERMISSION_CAMPAIGNS); }
 
-        /** La app no decide por el nombre del rol: pregunta si la cuenta tiene el permiso. */
+        // ----------------------------------------------------------------
+        //
+        // + permission: Text
+        //     -->
+        //         can() <--
+        //     <--
+        // B
+        //
+        // ----------------------------------------------------------------
         public boolean can(String permission) { return can(permissionsFromServer, permissions, role, permission); }
 
-        /** Un servidor anterior al esquema v2 solo envía el rol; entonces se usa la regla antigua. */
+        // ----------------------------------------------------------------
+        //
+        // + from_server: B, granted: Set[ Text ], role: Text, permission: Text
+        //     -->
+        //         can() --x
+        //     <--
+        // B
+        //
+        // ----------------------------------------------------------------
         static boolean can(boolean fromServer, Set<String> granted, String role, String permission) {
             if (fromServer) return granted.contains(permission);
-            return PERMISSION_COLLECT.equals(permission) && ("trabajador".equals(role) || "admin".equals(role));
+            return false; // Incomplete identity contracts must not grant capabilities.
         }
     }
 
@@ -68,6 +117,13 @@ public final class AeriqAuthManager implements AutoCloseable {
         public final boolean success;
         public final String message;
 
+        // ----------------------------------------------------------------
+        //
+        // + success: B, message: Text
+        //     -->
+        //         Result() -->
+        //
+        // ----------------------------------------------------------------
         public Result(boolean success, String message) {
             this.success = success;
             this.message = message;
@@ -82,13 +138,60 @@ public final class AeriqAuthManager implements AutoCloseable {
     public boolean busy;
     public String pendingEmail = "";
 
+    // ----------------------------------------------------------------
+    //
+    // + context: Contexto
+    //     -->
+    //         AeriqAuthManager() -->
+    //
+    // ----------------------------------------------------------------
     public AeriqAuthManager(Context context) { store = new AeriqTokenStore(context.getApplicationContext()); }
 
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         sessionToken() <--
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     public String sessionToken() { return store.read(); }
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         savedUserId() <--
+    //     <--
+    // N
+    //
+    // ----------------------------------------------------------------
     public long savedUserId() { return store.ownerUserId(); }
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         getLastEmail() <--
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
     public String getLastEmail() { return store.getLastEmail(); }
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         hasSavedToken() <--
+    //     <--
+    // B
+    //
+    // ----------------------------------------------------------------
     public boolean hasSavedToken() { return store.read() != null; }
 
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         restore() <--
+    //     <--
+    // Result
+    //
+    // ----------------------------------------------------------------
     public void restore(Consumer<Result> done) {
         String token = store.read();
         if (token == null) {
@@ -98,6 +201,15 @@ public final class AeriqAuthManager implements AutoCloseable {
         execute("session", null, true, done);
     }
 
+    // ----------------------------------------------------------------
+    //
+    // + action: Text, fields: [ Datos ]
+    //     -->
+    //         submit() -->
+    //     <--
+    // Result
+    //
+    // ----------------------------------------------------------------
     public void submit(String action, Consumer<Result> done, Object... fields) {
         boolean authorized = "profile".equals(action) || "change-password".equals(action);
         for (int i = 0; i < fields.length; i += 2) {
@@ -109,6 +221,16 @@ public final class AeriqAuthManager implements AutoCloseable {
         execute(action, JsonHttp.object(fields), authorized, done);
     }
 
+    // ----------------------------------------------------------------
+    //
+    // # effects: accede a la red, usa otros hilos o temporizadores, escribe archivos
+    // - action: Text, body: Datos, authorized: B
+    //     -->
+    //         execute() -->
+    //     <--
+    // Result
+    //
+    // ----------------------------------------------------------------
     private void execute(String action, JSONObject body, boolean authorized, Consumer<Result> done) {
         if (busy || closed) return;
         busy = true;
@@ -150,6 +272,84 @@ public final class AeriqAuthManager implements AutoCloseable {
         });
     }
 
+    // ----------------------------------------------------------------
+    //
+    // # effects: accede a la red, usa otros hilos o temporizadores
+    // + password: Text
+    //     -->
+    //         issueBiometric() -->
+    //     <--
+    // Text
+    //
+    // ----------------------------------------------------------------
+    public void issueBiometric(String password, Consumer<String> done) {
+        final String session = store.read(); final long owner = savedUserId();
+        worker.execute(() -> {
+            String result;
+            try {
+                JsonHttp.Response r = JsonHttp.request(ApiRoutes.AUTH + "?action=biometric-enroll", JsonHttp.object("password", password), session);
+                result = r.ok() ? r.json.optString("credentialToken") : "ERROR:" + r.message();
+            } catch (Exception e) { result = "ERROR:No se pudo conectar. Inténtalo de nuevo."; }
+            String value = result;
+            main.post(() -> { if (!closed && owner == savedUserId()) done.accept(value); });
+        });
+    }
+    // ----------------------------------------------------------------
+    //
+    // # effects: accede a la red, usa otros hilos o temporizadores
+    // + hash: Text
+    //     -->
+    //         revokeBiometric() -->
+    //     <--
+    // B
+    //
+    // ----------------------------------------------------------------
+    public void revokeBiometric(String hash, Consumer<Boolean> done) {
+        final String session = store.read();
+        worker.execute(() -> {
+            boolean ok = false;
+            try { ok = JsonHttp.request(ApiRoutes.AUTH + "?action=biometric-revoke", JsonHttp.object("credentialHash", hash), session).ok(); }
+            catch (Exception ignored) { }
+            boolean result = ok; main.post(() -> { if (!closed) done.accept(result); });
+        });
+    }
+    // ----------------------------------------------------------------
+    //
+    // # effects: accede a la red, usa otros hilos o temporizadores, escribe archivos
+    // + credential: Text, owner: Z
+    //     -->
+    //         unlockBiometric() -->
+    //     <--
+    // Result | IllegalStateException
+    //
+    // ----------------------------------------------------------------
+    public void unlockBiometric(String credential, long owner, Consumer<Result> done) {
+        if (busy || closed) return;
+        busy = true;
+        worker.execute(() -> {
+            Result result; User restored = null;
+            try {
+                JsonHttp.Response r = JsonHttp.request(ApiRoutes.AUTH + "?action=biometric-login", new JSONObject(), credential);
+                if (!r.ok()) result = new Result(false, r.message());
+                else {
+                    restored = new User(r.json.getJSONObject("user"));
+                    if (restored.id != owner) throw new IllegalStateException("La cuenta vinculada no coincide.");
+                    store.write(r.json.getString("token"), owner);
+                    result = new Result(true, "Sesión iniciada");
+                }
+            } catch (Exception e) { restored = null; result = new Result(false, "No se pudo validar el acceso biométrico. Usa tu correo o reinténtalo con conexión."); }
+            Result outcome = result; User account = restored;
+            main.post(() -> { busy = false; if (account != null) { user = account; store.saveLastEmail(account.email); } done.accept(outcome); });
+        });
+    }
+
+    // ----------------------------------------------------------------
+    //
+    // # effects: accede a la red, usa otros hilos o temporizadores
+    // +
+    //         logout() -->
+    //
+    // ----------------------------------------------------------------
     public void logout() {
         if (busy || closed) return;
         String token = store.read();
@@ -162,13 +362,24 @@ public final class AeriqAuthManager implements AutoCloseable {
         });
     }
 
-    /** Clears a locally unusable session without sending a remote logout request. */
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         clearLocalSession() -->
+    //
+    // ----------------------------------------------------------------
     public void clearLocalSession() {
         store.clear();
         user = null;
         pendingEmail = store.getLastEmail();
     }
 
+    // ----------------------------------------------------------------
+    //
+    // +
+    //         close() -->
+    //
+    // ----------------------------------------------------------------
     @Override public void close() {
         closed = true;
         worker.shutdown();

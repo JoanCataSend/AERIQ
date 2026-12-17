@@ -1,3 +1,11 @@
+/*
+ * Fichero: Bateria.h
+ * Autor: Codigo Norte
+ * Descripción: Lectura del medidor de batería MAX17048 y su porcentaje.
+ * Fecha: 2026-09-25
+ * Copyright (c) 2026 Codigo Norte
+ */
+
 #pragma once
 #include <Arduino.h>
 #include <Wire.h>
@@ -17,6 +25,15 @@ class Bateria {
   uint16_t milivoltiosActual = 0;
 
   // Una lectura I2C de 2 bytes: llamada sincronica acotada (< 1 ms a 100 kHz).
+  // ----------------------------------------------------------------
+  //
+  // - registro: N
+  //     -->
+  //         leer() -->
+  //     <--
+  // (exito: B, valor: N)
+  //
+  // ----------------------------------------------------------------
   bool leer(uint8_t registro, uint16_t &valor) {
     Wire.beginTransmission(DIRECCION);
     Wire.write(registro);
@@ -28,11 +45,28 @@ class Bateria {
   }
 
  public:
+  // ----------------------------------------------------------------
+  //
+  // +
+  //         begin() -->
+  //
+  // Inicializa el bus I2C del medidor a 100 kHz.
+  //
+  // ----------------------------------------------------------------
   void begin() {
     Wire.begin();
     Wire.setClock(100000);
   }
   // Lee al arrancar y despues cada 30 s. Se llama en cada vuelta de loop().
+  // ----------------------------------------------------------------
+  //
+  // + ahora: N
+  //     -->
+  //         actualizar() -->
+  //
+  // Actualiza el porcentaje y la tensión cuando vence el intervalo de lectura; marca la batería como desconocida si falla el medidor.
+  //
+  // ----------------------------------------------------------------
   void actualizar(uint32_t ahora) {
     if (!pendiente && !transcurrido(ahora, ultima, PERIODO_MS)) return;
     pendiente = false;
@@ -46,8 +80,38 @@ class Bateria {
     porcentajeActual = porcentajeMax17048(soc);
     milivoltiosActual = milivoltiosMax17048(vcell);
   }
+  // ----------------------------------------------------------------
+  //
+  // +
+  //         conocida() <--
+  //     <--
+  // B
+  //
+  // Indica si se obtuvo una lectura válida del medidor de batería.
+  //
+  // ----------------------------------------------------------------
   bool conocida() const { return porcentajeActual >= 0; }
+  // ----------------------------------------------------------------
+  //
+  // +
+  //         porcentaje() <--
+  //     <--
+  // Z
+  //
+  // Devuelve el porcentaje de carga medido, o -1 si no está disponible.
+  //
+  // ----------------------------------------------------------------
   int16_t porcentaje() const { return porcentajeActual; }
+  // ----------------------------------------------------------------
+  //
+  // +
+  //         milivoltios() <--
+  //     <--
+  // N
+  //
+  // Devuelve la tensión medida en milivoltios, o 0 si no hay lectura válida.
+  //
+  // ----------------------------------------------------------------
   uint16_t milivoltios() const { return conocida() ? milivoltiosActual : 0; }
 };
 }

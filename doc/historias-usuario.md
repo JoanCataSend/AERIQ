@@ -7,7 +7,7 @@ La [especificación completa](especificacion-sprint.md) contiene los criterios d
 | HU01 | Alta web de trabajadores, organización/rol, invitación por correo y activación; no hay elevación por registro público. |
 | HU02 | Login/recuperación originales, cambio inicial obligatorio, caducidad temporal y sesiones. |
 | HU03 | Diseño/controles de mapa conservados, con lectura autorizada y valor/unidad/fecha/posición/origen. |
-| HU04 | Portada y Orb 3D originales; AERIQ como producto, Código Norte como desarrolladora, tres servicios y límites de medición. |
+| HU04 | Portada y sensor 3D originales; AERIQ como producto, Código Norte como desarrolladora, tres servicios y límites de medición. |
 | HU05 | BLE original, permisos y parser; asignación histórica, unidad, fecha UTC, GPS opcional y envío autenticado idempotente. |
 | HU06 | No se inventa batería; **LED/firmware pendientes de hardware y código no aportados**. |
 | HU09 | Informes por campaña/zona/fechas, estadísticas, series y superaciones. |

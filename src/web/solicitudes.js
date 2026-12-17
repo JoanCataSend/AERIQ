@@ -1,3 +1,11 @@
+/*
+ * Fichero: solicitudes.js
+ * Autor: Codigo Norte
+ * Descripción: Formulario de solicitud de presupuesto y su validación.
+ * Fecha: 2026-09-25
+ * Copyright (c) 2026 Codigo Norte
+ */
+
 'use strict';
 // Formulario comercial (solicitar.html). Los catálogos (servicios, tipos de organización,
 // objetivos, provincias y duraciones) llegan de public.php?action=services: la base de datos
@@ -33,13 +41,52 @@
   let studyServices=new Set(),catalogs=null;
 
   const store={
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee o escribe el almacenamiento del navegador
+    // get() --> None
+    //
+    // ----------------------------------------------------------------
     get(){try{return JSON.parse(sessionStorage.getItem(DRAFT_KEY)||'null');}catch{return null;}},
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee o escribe el almacenamiento del navegador
+    // value: R --> set()
+    //
+    // ----------------------------------------------------------------
     set(value){try{sessionStorage.setItem(DRAFT_KEY,JSON.stringify(value));}catch{/* Sin almacenamiento: no se guarda el borrador. */}},
+    // ----------------------------------------------------------------
+    //
+    // # effects: lee o escribe el almacenamiento del navegador
+    // clear()
+    //
+    // ----------------------------------------------------------------
     clear(){try{sessionStorage.removeItem(DRAFT_KEY);}catch{/* Nada que borrar. */}}
   };
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // tag: Text, props: [ Datos ], children: Datos --> el() --> Elemento
+  //
+  // ----------------------------------------------------------------
   const el=(tag,props={},children=[])=>{const node=Object.assign(document.createElement(tag),props);node.append(...children);return node;};
+  // ----------------------------------------------------------------
+  //
+  // thisMonth() --> Text
+  //
+  // ----------------------------------------------------------------
   const thisMonth=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;};
+  // ----------------------------------------------------------------
+  //
+  // chosenInterest() --> Datos
+  //
+  // ----------------------------------------------------------------
   const chosenInterest=()=>form.querySelector('[name=interest]:checked')?.value||'';
+  // ----------------------------------------------------------------
+  //
+  // isStudy() --> B
+  //
+  // ----------------------------------------------------------------
   const isStudy=()=>studyServices.has(chosenInterest());
 
   // ------------------------------------------------------------ Preselección desde la URL
@@ -52,10 +99,22 @@
   if(!wantedInterest&&['administracion','empresa'].includes(legacy)){wantedInterest='kits';wantedOrg=wantedOrg||legacy;}
 
   // ------------------------------------------------------------ Catálogos
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // select: Elemento, items: [ Fila ], value: R, label: Text --> fillSelect()
+  //
+  // ----------------------------------------------------------------
   function fillSelect(select,items,value,label){
     const placeholder=select.options[0];
     select.replaceChildren(placeholder,...items.map(item=>new Option(label(item),value(item))));
   }
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // data: [ Fila ] --> renderCatalogs()
+  //
+  // ----------------------------------------------------------------
   function renderCatalogs(data){
     catalogs=data;
     studyServices=new Set(data.services.filter(s=>s.mide_superficie).map(s=>s.codigo));
@@ -75,6 +134,13 @@
   }
 
   // ------------------------------------------------------------ Validación
+  // ----------------------------------------------------------------
+  //
+  // name: Text --> check() --> Text
+  //
+  // Registra un fallo con su mensaje cuando la condición evaluada es falsa.
+  //
+  // ----------------------------------------------------------------
   function check(name){
     if(name==='interest')return chosenInterest()?'':MESSAGES.interest;
     if(name==='objectives')return form.querySelector('[name=objectives]:checked')?'':MESSAGES.objectives;
@@ -92,6 +158,12 @@
     if(field.required&&value==='')return MESSAGES[name];
     return '';
   }
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // name: Text, message: Text --> show()
+  //
+  // ----------------------------------------------------------------
   function show(name,message){
     const error=document.getElementById(`${name}-error`);
     if(error)error.textContent=message;
@@ -99,11 +171,27 @@
     if(!target)return;
     if(message)target.setAttribute('aria-invalid','true');else target.removeAttribute('aria-invalid');
   }
+  // ----------------------------------------------------------------
+  //
+  // name: Text --> validate() --> Datos
+  //
+  // ----------------------------------------------------------------
   function validate(name){const message=check(name);show(name,message);return message;}
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // name: Text --> focusField()
+  //
+  // ----------------------------------------------------------------
   function focusField(name){
     const target=GROUPS.has(name)?form.querySelector(`[name=${name}]`):form.elements.namedItem(name);
     target?.focus();
   }
+  // ----------------------------------------------------------------
+  //
+  // target: Elemento --> fieldName() --> Datos
+  //
+  // ----------------------------------------------------------------
   function fieldName(target){return target?.name&&FIELDS.includes(target.name)?target.name:'';}
 
   form.addEventListener('focusout',e=>{
@@ -131,6 +219,12 @@
   const phone=form.elements.phone,phoneHelp=$('#phone-help'),phoneHelpText=phoneHelp.textContent;
   let phoneTimer;
   phoneHelp.setAttribute('aria-live','polite');
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // phoneWarning()
+  //
+  // ----------------------------------------------------------------
   function phoneWarning(){
     phoneHelp.textContent='Solo se admiten números.';phoneHelp.classList.add('is-warning');
     clearTimeout(phoneTimer);
@@ -157,6 +251,12 @@
   });
 
   // ------------------------------------------------------------ Correo: aviso de errores de tecleo
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // suggestEmail()
+  //
+  // ----------------------------------------------------------------
   function suggestEmail(){
     const hint=$('#email-hint'),value=form.elements.email.value.trim().toLowerCase();
     const [user,domain]=value.split('@');const fix=domain&&EMAIL_TYPOS[domain];
@@ -168,12 +268,24 @@
   }
 
   // ------------------------------------------------------------ Campos de estudio y contador
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // syncStudy()
+  //
+  // ----------------------------------------------------------------
   function syncStudy(){
     const study=isStudy(),box=form.querySelector('[data-study]');
     box.hidden=!study;
     for(const field of box.querySelectorAll('input,select'))field.disabled=!study;
     if(!study)for(const name of ['surface','duration','startMonth']){show(name,'');touched.delete(name);}
   }
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // updateCount()
+  //
+  // ----------------------------------------------------------------
   function updateCount(){
     const needs=form.elements.needs,count=$('#needs-count'),max=Number(needs.maxLength)||6000;
     count.textContent=`${needs.value.length} / ${max}`;
@@ -182,6 +294,11 @@
 
   // ------------------------------------------------------------ Borrador (sessionStorage)
   let draftTimer;
+  // ----------------------------------------------------------------
+  //
+  // snapshot() --> Datos
+  //
+  // ----------------------------------------------------------------
   function snapshot(){
     const data={};
     for(const name of ['orgType','entity','contact','email','phone','municipality','province','zone','surface','duration','startMonth','needs'])data[name]=form.elements.namedItem(name).value;
@@ -189,9 +306,32 @@
     data.objectives=[...form.querySelectorAll('[name=objectives]:checked')].map(i=>i.value);
     return data;
   }
+  // ----------------------------------------------------------------
+  //
+  // saveDraft()
+  //
+  // ----------------------------------------------------------------
   function saveDraft(){clearTimeout(draftTimer);draftTimer=setTimeout(()=>store.set(snapshot()),300);}
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // code: Text --> setInterest()
+  //
+  // ----------------------------------------------------------------
   function setInterest(code){const radio=[...form.querySelectorAll('[name=interest]')].find(r=>r.value===code);if(radio)radio.checked=true;}
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // select: Elemento, value: R --> setSelect()
+  //
+  // ----------------------------------------------------------------
   function setSelect(select,value){if(value&&[...select.options].some(o=>o.value===value))select.value=value;}
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // restore()
+  //
+  // ----------------------------------------------------------------
   function restore(){
     const draft=store.get();
     if(draft&&typeof draft==='object'){
@@ -206,7 +346,17 @@
   }
 
   // ------------------------------------------------------------ Envío
+  // ----------------------------------------------------------------
+  //
+  // collect() --> Datos
+  //
+  // ----------------------------------------------------------------
   function collect(){
+    // ----------------------------------------------------------------
+    //
+    // name: Text --> value() --> Text
+    //
+    // ----------------------------------------------------------------
     const value=name=>form.elements.namedItem(name).value.trim();
     const data={interest:chosenInterest(),orgType:value('orgType'),entity:value('entity'),contact:value('contact'),
       email:value('email'),phone:value('phone'),municipality:value('municipality'),province:value('province'),zone:value('zone'),
@@ -215,20 +365,38 @@
     if(isStudy())Object.assign(data,{surface:value('surface'),duration:value('duration'),startMonth:value('startMonth')});
     return data;
   }
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // count: N --> showSummary()
+  //
+  // ----------------------------------------------------------------
   function showSummary(count){
     summary.textContent=count===1?'Revisa el campo marcado antes de enviar.':`Revisa los ${count} campos marcados antes de enviar.`;
     summary.hidden=false;
   }
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // busy: B --> setBusy()
+  //
+  // ----------------------------------------------------------------
   function setBusy(busy){
     submit.disabled=busy;submit.setAttribute('aria-busy',String(busy));
     submit.textContent=busy?'Enviando…':'Enviar solicitud';
   }
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // result: Datos, data: [ Fila ] --> showSuccess()
+  //
+  // ----------------------------------------------------------------
   function showSuccess(result,data){
     const service=catalogs?.services.find(s=>s.codigo===data.interest)?.nombre||data.interest;
     const org=catalogs?.orgTypes.find(o=>o.codigo===data.orgType)?.nombre||'';
     const goals=(catalogs?.objectives||[]).filter(o=>data.objectives.includes(o.codigo)).map(o=>o.nombre).join(', ');
     $('#success-title').textContent=result.id?`Solicitud n.º ${result.id} recibida`:'Solicitud recibida';
-    $('#success-text').textContent=`Gracias, ${data.contact}. Código Norte la revisará y te escribirá a ${data.email}. Guarda el número de referencia por si necesitas consultarla.`;
+    $('#success-text').textContent=`Gracias, ${data.contact}. Hemos recibido tu solicitud. Código Norte revisará las necesidades del estudio y te enviará el presupuesto definitivo a ${data.email}; enviar la solicitud no te compromete a nada. `+(result.mailed===false?'No hemos podido enviarte el correo de confirmación: guarda el número de referencia.':'Guarda el número de referencia por si necesitas consultarla.');
     const rows=[['Me interesa',service],['Organización',`${data.entity}${org?` · ${org}`:''}`],['Ubicación',`${data.municipality} (${data.province})`],['Objetivos',goals]];
     if(data.duration)rows.push(['Duración del estudio',data.duration]);
     $('#success-summary').replaceChildren(...rows.flatMap(([term,detail])=>[el('dt',{textContent:term}),el('dd',{textContent:detail})]));
@@ -238,23 +406,23 @@
   form.addEventListener('submit',async e=>{
     e.preventDefault();
     if(submit.disabled)return;
-    feedback.textContent='';
+    aeriqStatus(feedback,'');
     const invalid=FIELDS.filter(name=>{touched.add(name);return validate(name);});
     if(invalid.length){showSummary(invalid.length);focusField(invalid[0]);return;}
     summary.hidden=true;setBusy(true);
     const data=collect();
     try{
-      const result=await Aeriq.submit(data);
+      const result=await Aeriq.enviar_solicitud(data);
       clearTimeout(draftTimer);store.clear();showSuccess(result,data);
     }catch(error){
       if(error.field&&FIELDS.includes(error.field)){show(error.field,error.message);showSummary(1);focusField(error.field);}
-      else feedback.textContent=error.message||'No se ha podido enviar la solicitud. Inténtalo de nuevo.';
+      else aeriqStatus(feedback,error.message||'No se ha podido enviar la solicitud. Inténtalo de nuevo.','error');
     }finally{setBusy(false);}
   });
 
   // ------------------------------------------------------------ Arranque
   updateCount();
-  Aeriq.services().then(data=>{
+  Aeriq.consultar_servicios().then(data=>{
     if(!data?.services?.length)throw new Error('Sin servicios');
     renderCatalogs(data);restore();syncStudy();updateCount();
   }).catch(()=>{

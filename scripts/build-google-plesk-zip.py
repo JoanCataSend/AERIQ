@@ -1,8 +1,13 @@
+# Fichero: build-google-plesk-zip.py
+# Autor: Codigo Norte
+# Descripción: Empaqueta la web con el acceso con Google listo para subir a Plesk.
+# Fecha: 2026-09-25
+# Copyright (c) 2026 Codigo Norte
+
 """Genera .dist/airiq-google-plesk.zip para extraer sobre httpdocs/."""
 
 from pathlib import Path
 import zipfile
-
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "src" / "web"
@@ -23,10 +28,23 @@ FILES = [
     "server/FirebaseConfig.example.php",
     "server/AuthCore.php",
     "server/AeriqCore.php",
+    "business_logic/DomainError.php",
+    "communication/HttpErrorMapper.php",
+    "communication/MailTransport.php",
+    "database/SqlGateway.php",
+    "database/AuthRepository.php",
+    "database/AeriqQueryCatalog.php",
+    "database/AeriqRepository.php",
     "server/.htaccess",
 ]
 
-
+# ----------------------------------------------------------------
+#
+# main() --> Text
+#
+# Coordina la ejecución del programa y devuelve su código de salida.
+#
+# ----------------------------------------------------------------
 def main() -> None:
     missing = [path for path in FILES if not (WEB / path).is_file()]
     if missing:
@@ -47,7 +65,6 @@ def main() -> None:
     print(f"Archivos web: {len(FILES)} + INSTRUCCIONES-PLESK.txt")
     print("Base de datos: src/database/1-instalar.sql ya incluye identidades_externas (no hace falta SQL aparte).")
     print("Extraer sobre httpdocs/. No incluye FirebaseConfig.php ni credenciales privadas.")
-
 
 if __name__ == "__main__":
     main()

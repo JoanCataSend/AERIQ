@@ -1,5 +1,11 @@
 package com.aeriq.app.ui;
-
+/*
+ * Fichero: MeasurementGraph.java
+ * Autor: Codigo Norte
+ * Descripción: Gráfica de las lecturas del día dibujada a mano en un View.
+ * Fecha: 2026-09-25
+ * Copyright (c) 2026 Codigo Norte
+ */
 import android.content.Context;
 import android.graphics.*;
 import android.view.View;
@@ -11,10 +17,24 @@ public final class MeasurementGraph extends View {
     private final Path path = new Path();
     private final boolean bars;
 
+    // ----------------------------------------------------------------
+    //
+    // + context: Contexto, values: [ R ]
+    //     -->
+    //         MeasurementGraph() -->
+    //
+    // ----------------------------------------------------------------
     public MeasurementGraph(Context context, List<Double> values) {
         this(context, values, false);
     }
 
+    // ----------------------------------------------------------------
+    //
+    // + context: Contexto, values: [ R ], bars: B
+    //     -->
+    //         MeasurementGraph() -->
+    //
+    // ----------------------------------------------------------------
     public MeasurementGraph(Context context, List<Double> values, boolean bars) {
         super(context);
         this.values = new ArrayList<>(values);
@@ -22,6 +42,13 @@ public final class MeasurementGraph extends View {
         setContentDescription("Gráfica de " + values.size() + " mediciones");
     }
 
+    // ----------------------------------------------------------------
+    //
+    // + canvas: Lienzo
+    //     -->
+    //         onDraw() -->
+    //
+    // ----------------------------------------------------------------
     @Override protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
         float width = getWidth(), height = getHeight();

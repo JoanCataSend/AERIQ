@@ -1,3 +1,9 @@
+# Fichero: audit-repository.py
+# Autor: Codigo Norte
+# Descripción: Auditoría del repositorio: estructura, enlaces de la documentación, secretos, sintaxis JS/PHP y huellas de los recursos originales.
+# Fecha: 2026-09-25
+# Copyright (c) 2026 Codigo Norte
+
 """Audita estructura, enlaces y sintaxis disponible sin contactar con servicios."""
 
 import json
@@ -9,24 +15,42 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "src" / "web"
 failures = []
 skipped = []
 
-
+# ----------------------------------------------------------------
+#
+# condition: B, message: Text --> check()
+#
+# ----------------------------------------------------------------
 def check(condition, message):
     if not condition:
         failures.append(message)
 
-
 class References(HTMLParser):
+
+    # ----------------------------------------------------------------
+    #
+    # +
+    #         __init__() -->
+    #
+    # ----------------------------------------------------------------
     def __init__(self):
         super().__init__()
         self.refs = []
         self.scripts = []
 
+    # ----------------------------------------------------------------
+    #
+    # + tag: Text, attrs: [ (Text, Text) ]
+    #     -->
+    #         handle_starttag() -->
+    #
+    # Recoge los atributos href y src, y registra las etiquetas script con origen.
+    #
+    # ----------------------------------------------------------------
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
         for key in ("src", "href"):
@@ -35,7 +59,13 @@ class References(HTMLParser):
         if tag == "script" and attrs.get("src"):
             self.scripts.append(attrs["src"])
 
-
+# ----------------------------------------------------------------
+#
+# source: Text, reference: Text --> check_reference() --> Text
+#
+# Comprueba que la referencia local resuelve a un archivo existente.
+#
+# ----------------------------------------------------------------
 def check_reference(source, reference):
     link = urlsplit(reference)
     if link.scheme or link.netloc or not link.path or link.path.startswith("/"):
@@ -43,7 +73,13 @@ def check_reference(source, reference):
     target = (source.parent / unquote(link.path)).resolve()
     check(target.exists(), f"Referencia inexistente: {source.relative_to(ROOT)} -> {reference}")
 
-
+# ----------------------------------------------------------------
+#
+# binary: Text, paths: [ Text ], flag: Text --> run_syntax()
+#
+# Ejecuta el comprobador de sintaxis disponible para el lenguaje de los archivos.
+#
+# ----------------------------------------------------------------
 def run_syntax(binary, paths, flag):
     executable = shutil.which(binary)
     if binary == "php" and not executable and Path("C:/xampp/php/php.exe").is_file():
@@ -58,12 +94,17 @@ def run_syntax(binary, paths, flag):
         )
         check(result.returncode == 0, f"Sintaxis: {path.relative_to(ROOT)}\n{result.stderr or result.stdout}")
 
-
+# ----------------------------------------------------------------
+#
+# main() --> N
+#
+# Audita la estructura, las referencias y la sintaxis del repositorio; devuelve un código de salida según el resultado.
+#
+# ----------------------------------------------------------------
 def main():
     required = [
         "README.md", "src/README.md", "src/android/README.md",
-        "src/web/README.md", "src/web/server/README.md", "src/web/assets/README.md",
-        "src/android/design_assets/README.md", "src/database/README.md",
+        "src/web/README.md", "src/database/README.md",
         "doc/README.md", "doc/arquitectura.md", "doc/web.md", "doc/android.md",
         "doc/api.md", "doc/base-de-datos.md", "doc/despliegue.md", "doc/pruebas.md",
         "doc/estado.md", "doc/contribucion.md", "doc/historico/README.md",
@@ -100,7 +141,7 @@ def main():
             check_reference(doc, ref)
 
     pages = sorted(WEB.glob("*.html"))
-    check(len(pages) == 9, f"Se esperaban 9 páginas; encontradas {len(pages)}")
+    check(len(pages) == 12, f"Se esperaban 12 páginas (con nosotros, solicitud y asistente); encontradas {len(pages)}")
     for page in pages:
         parser = References()
         parser.feed(page.read_text(encoding="utf-8-sig"))
@@ -143,7 +184,6 @@ def main():
         return 1
     print(f"Auditoría correcta: {len(documents)} documentos, {len(pages)} páginas y comprobaciones disponibles.")
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

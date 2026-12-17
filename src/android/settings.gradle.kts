@@ -1,3 +1,8 @@
+// Fichero: settings.gradle.kts
+// Autor: Codigo Norte
+// Descripción: Módulos y repositorios del proyecto Android.
+// Fecha: 2026-09-25
+// Copyright (c) 2026 Codigo Norte
 pluginManagement {
     repositories {
         google {

@@ -10,7 +10,7 @@ Entrega de 40 frames editables dentro del archivo Proyecto. Se han conservado la
 
 ## Alcance visual
 
-Es una reconstrucción semántica basada en HTML/CSS/JS y Compose, no una captura exacta de cada pantalla en ejecución. Los textos, formularios, tarjetas y gráficos se representan con capas editables. Las imágenes del Orb, los iconos y los mockups de la portada proceden de los recursos locales. No se modifica el código de ejecución de la web o Android en esta entrega.
+Es una reconstrucción semántica basada en HTML/CSS/JS y Compose, no una captura exacta de cada pantalla en ejecución. Los textos, formularios, tarjetas y gráficos se representan con capas editables. Las imágenes del sensor, los iconos y los mockups de la portada proceden de los recursos locales. No se modifica el código de ejecución de la web o Android en esta entrega.
 
 Los mapas se representan con cartografía vectorial esquemática y datos ilustrativos; no son teselas geográficas reales ni consultan Plesk. El visor GLB se representa mediante una imagen de producto, sin giro 3D en el prototipo. No se han añadido suscripciones Premium ni pagos que ya se retiraron del producto.
 
@@ -21,11 +21,11 @@ Se revisaron capturas de portada, producto, cuenta, informes, solicitudes, mapa 
 | Frame | Enlace |
 |---|---|
 | WEB 01 · Inicio · index.html | [Abrir](https://www.figma.com/design/pLq0la9g1ew4pFn6OUqUBQ/Proyecto?node-id=226-2) |
-| WEB 02 · Sensor Orb · sensor.html | [Abrir](https://www.figma.com/design/pLq0la9g1ew4pFn6OUqUBQ/Proyecto?node-id=226-120) |
+| WEB 02 · Sensor sensor · sensor.html | [Abrir](https://www.figma.com/design/pLq0la9g1ew4pFn6OUqUBQ/Proyecto?node-id=226-120) |
 | WEB 03 · Mi cuenta · perfil.html | [Abrir](https://www.figma.com/design/pLq0la9g1ew4pFn6OUqUBQ/Proyecto?node-id=226-235) |
 | WEB 04 · Iniciar sesión · login.html | [Abrir](https://www.figma.com/design/pLq0la9g1ew4pFn6OUqUBQ/Proyecto?node-id=226-370) |
 | WEB 05 · Registro · registro.html | [Abrir](https://www.figma.com/design/pLq0la9g1ew4pFn6OUqUBQ/Proyecto?node-id=226-450) |
-| WEB 06 · Flota de Orb · sensores.html | [Abrir](https://www.figma.com/design/pLq0la9g1ew4pFn6OUqUBQ/Proyecto?node-id=226-542) |
+| WEB 06 · Flota de sensor · sensores.html | [Abrir](https://www.figma.com/design/pLq0la9g1ew4pFn6OUqUBQ/Proyecto?node-id=226-542) |
 | WEB 07 · Verificar correo · verificar.html | [Abrir](https://www.figma.com/design/pLq0la9g1ew4pFn6OUqUBQ/Proyecto?node-id=229-389) |
 | WEB 08 · Recuperar contraseña · recuperar.html | [Abrir](https://www.figma.com/design/pLq0la9g1ew4pFn6OUqUBQ/Proyecto?node-id=229-464) |
 | WEB 09 · Contraseña temporal · cambiar-clave.html | [Abrir](https://www.figma.com/design/pLq0la9g1ew4pFn6OUqUBQ/Proyecto?node-id=229-563) |
@@ -37,10 +37,10 @@ Se revisaron capturas de portada, producto, cuenta, informes, solicitudes, mapa 
 | WEB 15 · Organización / Resumen · portal.html | [Abrir](https://www.figma.com/design/pLq0la9g1ew4pFn6OUqUBQ/Proyecto?node-id=229-1180) |
 | WEB 16 · Organización / Trabajadores · portal.html | [Abrir](https://www.figma.com/design/pLq0la9g1ew4pFn6OUqUBQ/Proyecto?node-id=229-1269) |
 | WEB 17 · Organización / Campañas · portal.html | [Abrir](https://www.figma.com/design/pLq0la9g1ew4pFn6OUqUBQ/Proyecto?node-id=229-1394) |
-| WEB 18 · Organización / Dispositivos Orb · portal.html | [Abrir](https://www.figma.com/design/pLq0la9g1ew4pFn6OUqUBQ/Proyecto?node-id=229-1530) |
+| WEB 18 · Organización / Dispositivos sensor · portal.html | [Abrir](https://www.figma.com/design/pLq0la9g1ew4pFn6OUqUBQ/Proyecto?node-id=229-1530) |
 | WEB 19 · Organización / Informes y CSV · portal.html | [Abrir](https://www.figma.com/design/pLq0la9g1ew4pFn6OUqUBQ/Proyecto?node-id=229-1627) |
 | WEB 20 · Organización / Solicitudes · portal.html | [Abrir](https://www.figma.com/design/pLq0la9g1ew4pFn6OUqUBQ/Proyecto?node-id=229-1743) |
-| WEB 21 · Editar Orb · sensores.html / diálogo | [Abrir](https://www.figma.com/design/pLq0la9g1ew4pFn6OUqUBQ/Proyecto?node-id=229-1851) |
+| WEB 21 · Editar sensor · sensores.html / diálogo | [Abrir](https://www.figma.com/design/pLq0la9g1ew4pFn6OUqUBQ/Proyecto?node-id=229-1851) |
 | WEB 22 · Mapa público · mapa.html | [Abrir](https://www.figma.com/design/pLq0la9g1ew4pFn6OUqUBQ/Proyecto?node-id=230-1402) |
 | WEB 23 · Mapa de mi organización · mapa.html | [Abrir](https://www.figma.com/design/pLq0la9g1ew4pFn6OUqUBQ/Proyecto?node-id=230-1601) |
 

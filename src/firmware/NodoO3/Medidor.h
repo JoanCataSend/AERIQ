@@ -1,3 +1,11 @@
+/*
+ * Fichero: Medidor.h
+ * Autor: Codigo Norte
+ * Descripción: Muestreo y promediado de las lecturas de ozono y temperatura.
+ * Fecha: 2026-09-25
+ * Copyright (c) 2026 Codigo Norte
+ */
+
 #pragma once
 #include <Arduino.h>
 #include "Calibracion.h"
@@ -13,11 +21,34 @@ class Medidor {
   bool activo = false, descartar = true, saturado = false, ultimoSaturado = false;
   Calibracion calibracion;
  public:
+  // ----------------------------------------------------------------
+  //
+  // + canalAdc: N
+  //     -->
+  //         voltaje() <--
+  //     <--
+  // R
+  //
+  // ----------------------------------------------------------------
   float voltaje(uint8_t canalAdc) const {
     return canalAdc < 3 ? ultimoCiclo[canalAdc] : 0.f;
   }
+  // ----------------------------------------------------------------
+  //
+  // +
+  //         saturadoUltimoCiclo() <--
+  //     <--
+  // B
+  //
+  // ----------------------------------------------------------------
   bool saturadoUltimoCiclo() const { return ultimoSaturado; }
   Calibracion &calibrado() { return calibracion; }
+  // ----------------------------------------------------------------
+  //
+  // +
+  //         begin() -->
+  //
+  // ----------------------------------------------------------------
   void begin() {
     for (uint8_t pin : pines) pinMode(pin, INPUT);
     analogReference(AR_DEFAULT); // 0.6 V interna x ganancia inversa 6 = 3.6 V
@@ -26,10 +57,27 @@ class Medidor {
     analogOversampling(16);
     analogCalibrateOffset();
   }
+  // ----------------------------------------------------------------
+  //
+  // +
+  //         iniciar() -->
+  //
+  // ----------------------------------------------------------------
   void iniciar() {
     canal = muestras = 0; suma = 0;
     activo = descartar = true; saturado = false;
   }
+  // ----------------------------------------------------------------
+  //
+  // + resultado: Text
+  //     -->
+  //         actualizar() -->
+  //     <--
+  // B
+  //
+  // Actualiza las medidas de batería cuando corresponde y conserva el último estado válido.
+  //
+  // ----------------------------------------------------------------
   bool actualizar(Medida &resultado) {
     if (!activo) return false;
     if (descartar) {

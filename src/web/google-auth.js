@@ -1,3 +1,11 @@
+/*
+ * Fichero: google-auth.js
+ * Autor: Codigo Norte
+ * Descripción: Acceso con Google en la web (Firebase) y envío del token al servidor.
+ * Fecha: 2026-09-25
+ * Copyright (c) 2026 Codigo Norte
+ */
+
 /* AERIQ · acceso con Google mediante Firebase Authentication (SDK web oficial). */
 'use strict';
 
@@ -5,17 +13,30 @@ const googleButton = document.getElementById('google-signin');
 let firebaseConfigPromise = null;
 let firebaseSdkPromise = null;
 
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// message: Text --> googleToast() --> Datos
+//
+// ----------------------------------------------------------------
 function googleToast(message) {
-  if (typeof toast === 'function') return toast(message);
+  if (typeof toast === 'function') return toast(message, 'error');
   const notice = document.getElementById('toast');
   if (notice) {
     notice.textContent = message;
+    notice.dataset.tone = 'error';
     notice.classList.add('show');
     clearTimeout(googleToast.timer);
     googleToast.timer = setTimeout(() => notice.classList.remove('show'), 4200);
   }
 }
 
+// ----------------------------------------------------------------
+//
+// # effects: accede a la red
+// user: Usuario --> googleDestination() --> Text
+//
+// ----------------------------------------------------------------
 function googleDestination(user) {
   if (typeof window.authDestination === 'function') return window.authDestination(user);
   if (!user) return 'login.html';
@@ -23,6 +44,11 @@ function googleDestination(user) {
   return AeriqAuth.home(user);
 }
 
+// ----------------------------------------------------------------
+//
+// error: Datos --> googleErrorMessage() --> Text | B
+//
+// ----------------------------------------------------------------
 function googleErrorMessage(error) {
   const code = String(error?.code || '');
   if (code === 'auth/unauthorized-domain') {
@@ -46,6 +72,12 @@ function googleErrorMessage(error) {
   return error instanceof Error ? error.message : 'No se ha podido iniciar sesión con Google.';
 }
 
+// ----------------------------------------------------------------
+//
+// # effects: accede a la red
+// loadFirebaseConfig() --> Datos | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 async function loadFirebaseConfig() {
   if (!firebaseConfigPromise) {
     firebaseConfigPromise = fetch('auth.php?action=firebase-config', {
@@ -67,6 +99,11 @@ async function loadFirebaseConfig() {
   return firebaseConfigPromise;
 }
 
+// ----------------------------------------------------------------
+//
+// loadFirebaseSdk() --> Datos
+//
+// ----------------------------------------------------------------
 async function loadFirebaseSdk() {
   if (!firebaseSdkPromise) {
     firebaseSdkPromise = Promise.all([
@@ -80,6 +117,12 @@ async function loadFirebaseSdk() {
   return firebaseSdkPromise;
 }
 
+// ----------------------------------------------------------------
+//
+// # effects: accede a la red
+// signInWithGoogle() --> Datos | Error{ msg: Text }
+//
+// ----------------------------------------------------------------
 async function signInWithGoogle() {
   const config = await loadFirebaseConfig();
   if (!config.configured) {

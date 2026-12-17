@@ -1,4 +1,11 @@
 <?php
+/*
+ * Fichero: auth.php
+ * Autor: Codigo Norte
+ * Descripción: Endpoint de cuentas web: sesión, inicio de sesión, Google, perfil y recuperación (cookie + CSRF).
+ * Fecha: 2026-09-25
+ * Copyright (c) 2026 Codigo Norte
+ */
 declare(strict_types=1);
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -15,6 +22,8 @@ session_start();
 $_SESSION['csrf'] ??= bin2hex(random_bytes(24));
 require_once __DIR__.'/server/AuthCore.php';
 require_once __DIR__.'/server/FirebaseAuth.php';
+require_once __DIR__.'/server/AeriqCore.php';
+require_once __DIR__.'/communication/HttpErrorMapper.php';
 try {
     $action=(string)($_GET['action']??'session');
     $method=$_SERVER['REQUEST_METHOD']??'GET';
@@ -73,9 +82,22 @@ try {
     }
     if ($action==='forgot') {
         $email=auth_email($d['email']??'');auth_rate('forgot',$email,4,3600);
-        auth_mail_config_ok();$u=auth_find($email);
-        if ($u && ($u['verificado_en'] || $u['debe_cambiar_clave']) && ($u['activo'] || $u['debe_cambiar_clave'])) auth_generate_code((int)$u['id'],'recuperar',$email);
-        auth_responder(200,['ok'=>true,'message'=>'Si la cuenta puede recuperarse, recibirás un código para restablecerla.']);
+        aeriq_mailer_ready();$u=auth_find($email);
+        if (!$u) auth_responder(404,['error'=>'No hay ninguna cuenta de AERIQ con ese correo. Revísalo o pide el acceso a tu organización.','field'=>'email']);
+        if (!$u['verificado_en'] && !$u['debe_cambiar_clave']) auth_responder(404,['error'=>'No hay ninguna cuenta de AERIQ con ese correo. Revísalo o pide el acceso a tu organización.','field'=>'email']);
+        if (!$u['activo'] && !$u['debe_cambiar_clave']) auth_responder(403,['error'=>'Esta cuenta está desactivada. Contacta con tu organización.','field'=>'email']);
+        auth_generate_code((int)$u['id'],'recuperar',$email);
+        auth_responder(200,['ok'=>true,'message'=>'Te hemos enviado un correo con un enlace y un código para elegir una contraseña nueva. Caducan en 10 minutos.']);
+    }
+    if ($action==='check-reset') {
+        // Al abrir el enlace del correo: ¿sigue sirviendo? No gasta el código.
+        $email=auth_email($d['email']??'');auth_rate('reset-check',$email,12);$code=trim((string)($d['code']??''));
+        $u=auth_find($email);
+        $state=$u?auth_check_code((int)$u['id'],'recuperar',$code):'caducado';
+        auth_responder(200,['ok'=>true,'valid'=>$state==='valido','state'=>$state,
+            'message'=>$state==='valido'?'Enlace válido.':($state==='caducado'
+                ?'Este enlace ha caducado o ya se ha usado. Pide uno nuevo: llega al momento y sirve 10 minutos.'
+                :'El enlace no es correcto. Pide uno nuevo desde esta página.')]);
     }
     if ($action==='reset-password') {
         $email=auth_email($d['email']??'');auth_rate('reset',$email,12);$code=trim((string)($d['code']??''));$pass=auth_password($d['password']??'');
@@ -91,7 +113,7 @@ try {
     }
     auth_responder(404,['error'=>'Acción no disponible']);
 } catch (AeriqError $e) {
-    auth_responder($e->status,['error'=>$e->getMessage()]);
+    auth_responder(aeriq_http_status($e),['error'=>$e->getMessage()]+($e->field!==null?['field'=>$e->field]:[]));
 } catch (mysqli_sql_exception $e) {
     error_log('AERIQ base de datos: '.$e->getMessage());
     auth_responder($e->getCode()===1062?409:500,['error'=>$e->getCode()===1062?'La cuenta ya existe o hay un conflicto de datos':'Error de base de datos. Comprueba la migración y la configuración.']);

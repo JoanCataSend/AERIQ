@@ -1,9 +1,18 @@
+/*
+ * Fichero: NodoO3.ino
+ * Autor: Codigo Norte
+ * Descripción: Programa del sensor: máquina de estados que mide y emite los anuncios BLE (sin delay()).
+ * Fecha: 2026-09-25
+ * Copyright (c) 2026 Codigo Norte
+ */
+
 #include <bluefruit.h>
 #include <stdio.h>
 #include "Medidor.h"
 #include "Protocolo.h"
 #include "Consola.h"
 #include "Bateria.h"
+#include "BateriaEstimada.h"
 #include "Leds.h"
 
 // Placa: Adafruit nRF52 BSP, SparkFun Pro nRF52840 Mini.
@@ -11,16 +20,50 @@ aeriq::Medidor medidor;
 aeriq::Consola consola;
 aeriq::Medida medida;
 aeriq::Bateria bateria;
+aeriq::BateriaEstimada estimada; // % por tiempo de uso cuando no hay MAX17048
 aeriq::Leds leds;
 uint64_t dispositivo;
 uint8_t secuencia = 0;
 uint32_t inicioEstado = 0;
-enum class Fase { LEER, OZONO, PAUSA, TEMPERATURA, REPOSO, ERROR };
+// Ciclo (tiempos en Protocolo.h): LEER -> OZONO y otra vez LEER. Cada 30 s, tras el ozono:
+// PAUSA -> TEMPERATURA -> BATERIA. Un ciclo invalido anuncia el ESTADO y reposa (con la bateria si toca).
+enum class Fase { LEER, OZONO, PAUSA, TEMPERATURA, BATERIA, ERROR, REPOSO };
 Fase fase = Fase::LEER;
 bool radioError = false;
 bool medidaDisponible = false;
-bool bateriaEnAnuncio = false; // Anuncio de bateria activo durante el reposo.
+bool bateriaEnAnuncio = false; // Anuncio de bateria activo durante el reposo tras un error.
+uint32_t ultimosExtras = 0;    // Ultima vez que se anunciaron temperatura y bateria.
+bool extrasAlgunaVez = false;
 
+// Bateria que se muestra en los LED y se anuncia: la del MAX17048 si esta conectado; si no, la
+// estimada por tiempo de uso (100 h de autonomia medida), marcada con el bit BATERIA_ESTIMADA.
+// ----------------------------------------------------------------
+//
+// porcentajeBateria() --> Z
+//
+// Porcentaje de bateria medido o, sin medidor, estimado.
+//
+// ----------------------------------------------------------------
+int16_t porcentajeBateria() { return bateria.conocida() ? bateria.porcentaje() : estimada.porcentaje(); }
+// ----------------------------------------------------------------
+//
+// valorAnuncioBateria() --> N
+//
+// Valor del anuncio de bateria (tipo 16): el % y, si es estimado, el bit BATERIA_ESTIMADA.
+//
+// ----------------------------------------------------------------
+uint16_t valorAnuncioBateria() {
+  return bateria.conocida() ? aeriq::valorBateria(static_cast<uint8_t>(bateria.porcentaje()), false)
+                            : aeriq::valorBateria(estimada.porcentaje(), true);
+}
+
+// ----------------------------------------------------------------
+//
+// diagnosticar()
+//
+// Emite el estado y las medidas de diagnóstico disponibles..
+//
+// ----------------------------------------------------------------
 void diagnosticar() {
   static uint32_t ultimo = 0;
   const uint32_t ahora = millis();
@@ -28,7 +71,8 @@ void diagnosticar() {
   char linea[300], textoBateria[32];
   if (bateria.conocida()) snprintf(textoBateria, sizeof(textoBateria), "BAT=%d%%(%umV)",
     static_cast<int>(bateria.porcentaje()), static_cast<unsigned>(bateria.milivoltios()));
-  else snprintf(textoBateria, sizeof(textoBateria), "BAT=SIN_MEDIDOR");
+  else snprintf(textoBateria, sizeof(textoBateria), "BAT=%u%%(estimada%s)",
+    static_cast<unsigned>(estimada.porcentaje()), estimada.cargando() ? ",USB" : "");
   const float vg = medidor.voltaje(0), vr = medidor.voltaje(1), vt = medidor.voltaje(2);
   // Pista de cableado: si VREF no esta cerca de V+/2 pero otro canal si, los cables estan cruzados.
   const bool refMal = medidaDisponible && (vr < 1.3f || vr > 1.7f);
@@ -53,6 +97,13 @@ void diagnosticar() {
   }
 }
 
+// ----------------------------------------------------------------
+//
+// tipo: N, valor: N --> publicar() --> B
+//
+// Codifica y publica la medida en el canal configurado.
+//
+// ----------------------------------------------------------------
 bool publicar(uint8_t tipo, uint16_t valor) {
   Bluefruit.Advertising.stop();
   Bluefruit.Advertising.clearData();
@@ -67,11 +118,20 @@ bool publicar(uint8_t tipo, uint16_t valor) {
   return Bluefruit.Advertising.start(0);
 }
 
+// ----------------------------------------------------------------
+//
+// setup()
+//
+// Inicializa el hardware y los servicios del firmware..
+//
+// ----------------------------------------------------------------
 void setup() {
   Serial.begin(115200);
   // LED y medidor de bateria funcionan aunque falle la radio.
   leds.begin(millis());
   bateria.begin();
+  estimada.begin(millis());
+  consola.usarBateria(estimada);
   // DEVICEID es el identificador de fabrica, no una direccion BLE ni una clave.
   dispositivo = (static_cast<uint64_t>(NRF_FICR->DEVICEID[1]) << 32)
     | NRF_FICR->DEVICEID[0];
@@ -85,12 +145,20 @@ void setup() {
   medidor.iniciar();
 }
 
+// ----------------------------------------------------------------
+//
+// loop()
+//
+// Ejecuta un ciclo de la máquina de estados y atiende las tareas pendientes..
+//
+// ----------------------------------------------------------------
 void loop() {
   consola.atender(medidor.calibrado());
   diagnosticar();
   const uint32_t ahora = millis();
   bateria.actualizar(ahora);
-  leds.actualizar(ahora, bateria.porcentaje());
+  estimada.actualizar(ahora, radioError || fase != Fase::LEER);
+  leds.actualizar(ahora, porcentajeBateria());
   if (radioError) return;
   switch (fase) {
     case Fase::LEER:
@@ -107,37 +175,63 @@ void loop() {
       }
       break;
     case Fase::OZONO:
-      if (aeriq::transcurrido(ahora, inicioEstado, 1200)) {
-        Bluefruit.Advertising.stop(); fase = Fase::PAUSA; inicioEstado = ahora;
+      if (aeriq::transcurrido(ahora, inicioEstado, aeriq::OZONO_MS)) {
+        Bluefruit.Advertising.stop();
+        // El ozono va en cada ciclo; temperatura y bateria solo cada 30 s.
+        if (aeriq::tocaExtras(ahora, ultimosExtras, extrasAlgunaVez)) {
+          ultimosExtras = ahora; extrasAlgunaVez = true;
+          fase = Fase::PAUSA; inicioEstado = ahora;
+        } else siguienteCiclo();
       }
       break;
     case Fase::PAUSA:
-      if (aeriq::transcurrido(ahora, inicioEstado, 300)) {
+      if (aeriq::transcurrido(ahora, inicioEstado, aeriq::PAUSA_MS)) {
+        // La temperatura se mide en cada ciclo (compensa el ozono); aqui solo se publica la del ultimo.
         radioError = !publicar(aeriq::TIPO_TEMPERATURA,
                               static_cast<uint16_t>(medida.temperatura));
         fase = Fase::TEMPERATURA; inicioEstado = millis();
       }
       break;
     case Fase::TEMPERATURA:
+      if (aeriq::transcurrido(ahora, inicioEstado, aeriq::TEMPERATURA_MS)) {
+        Bluefruit.Advertising.stop();
+        // Con medidor, su %; sin medidor, el estimado por tiempo de uso (con el bit BATERIA_ESTIMADA).
+        radioError = !publicar(aeriq::TIPO_BATERIA, valorAnuncioBateria());
+        fase = Fase::BATERIA; inicioEstado = millis();
+      }
+      break;
+    case Fase::BATERIA:
+      if (aeriq::transcurrido(ahora, inicioEstado, aeriq::BATERIA_MS)) {
+        Bluefruit.Advertising.stop(); siguienteCiclo();
+      }
+      break;
     case Fase::ERROR:
-      if (aeriq::transcurrido(ahora, inicioEstado, 1200)) {
+      if (aeriq::transcurrido(ahora, inicioEstado, aeriq::OZONO_MS)) {
         Bluefruit.Advertising.stop(); fase = Fase::REPOSO; inicioEstado = ahora;
-        // El reposo se aprovecha para anunciar la bateria; el ciclo dura lo mismo.
-        // Sin medidor no se anuncia nada: la bateria no se inventa.
-        if (bateria.conocida()) {
-          radioError = !publicar(aeriq::TIPO_BATERIA, static_cast<uint16_t>(bateria.porcentaje()));
+        // Tras un ciclo invalido se reposa; si toca, se aprovecha para anunciar la bateria.
+        if (aeriq::tocaExtras(ahora, ultimosExtras, extrasAlgunaVez)) {
+          ultimosExtras = ahora; extrasAlgunaVez = true;
+          radioError = !publicar(aeriq::TIPO_BATERIA, valorAnuncioBateria());
           bateriaEnAnuncio = !radioError;
         }
       }
       break;
     case Fase::REPOSO:
       // La publicidad se detiene antes de la siguiente adquisicion del ADC.
-      if (bateriaEnAnuncio && aeriq::transcurrido(ahora, inicioEstado, 1200)) {
+      if (bateriaEnAnuncio && aeriq::transcurrido(ahora, inicioEstado, aeriq::BATERIA_MS)) {
         Bluefruit.Advertising.stop(); bateriaEnAnuncio = false;
       }
-      if (aeriq::transcurrido(ahora, inicioEstado, 1500)) {
-        medidor.iniciar(); fase = Fase::LEER;
-      }
+      if (aeriq::transcurrido(ahora, inicioEstado, aeriq::REPOSO_ERROR_MS)) siguienteCiclo();
       break;
   }
+}
+
+// Vuelve a medir. La publicidad ya esta parada: el ADC adquiere siempre con la radio en silencio.
+// ----------------------------------------------------------------
+//
+// siguienteCiclo()
+//
+// ----------------------------------------------------------------
+void siguienteCiclo() {
+  medidor.iniciar(); fase = Fase::LEER;
 }

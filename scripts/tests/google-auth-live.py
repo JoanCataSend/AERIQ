@@ -1,4 +1,10 @@
 #!/usr/bin/env python3
+# Fichero: google-auth-live.py
+# Autor: Codigo Norte
+# Descripción: Prueba contra el despliegue real: un token de Google inválido debe rechazarse.
+# Fecha: 2026-09-25
+# Copyright (c) 2026 Codigo Norte
+
 """Comprueba el despliegue web de Google/Firebase sin usar una cuenta real.
 
 Uso:
@@ -20,14 +26,17 @@ import urllib.request
 from dataclasses import dataclass
 from typing import Optional
 
-
 @dataclass
 class Response:
     status: int
     content_type: str
     body: str
 
-
+# ----------------------------------------------------------------
+#
+# url: Text, opener: Text, data: Text --> request() --> Text
+#
+# ----------------------------------------------------------------
 def request(url: str, opener: urllib.request.OpenerDirector, data: Optional[dict] = None) -> Response:
     payload = None
     headers = {"Accept": "application/json", "User-Agent": "AERIQ-Google-Test/1.0"}
@@ -44,7 +53,13 @@ def request(url: str, opener: urllib.request.OpenerDirector, data: Optional[dict
     except urllib.error.HTTPError as error:
         return Response(error.code, error.headers.get("content-type", ""), error.read().decode("utf-8", "replace"))
 
-
+# ----------------------------------------------------------------
+#
+# main() --> Z
+#
+# Coordina la ejecución del programa y devuelve su código de salida.
+#
+# ----------------------------------------------------------------
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", default="https://jcatsen.upv.edu.es/AERIQ/")
@@ -56,6 +71,13 @@ def main() -> int:
     passed = 0
     failed = 0
 
+    # ----------------------------------------------------------------
+    #
+    # condition: B, label: Text, detail: Text --> check() --> Text
+    #
+    # Registra un fallo con su mensaje cuando la condición evaluada es falsa.
+    #
+    # ----------------------------------------------------------------
     def check(condition: bool, label: str, detail: str = "") -> None:
         nonlocal passed, failed
         if condition:
@@ -111,7 +133,6 @@ def main() -> int:
         print("Si el servidor aún ejecuta la versión anterior, despliega .dist/airiq-google-plesk.zip y vuelve a ejecutar.")
         return 1
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())
