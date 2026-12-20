@@ -779,12 +779,24 @@ public final class DesignScreens {
             capture.addView(unrestricted, unrestrictedParams);
         }
 
+        if (sensor != null && sensor.address != null && !sensor.address.isEmpty()) {
+            LinearLayout find = wideButton(R.drawable.ic_volume, "Encontrar el sensor", WHITE, GREEN, 0);
+            TextView findLabel = null;
+            for (int i = 0; i < find.getChildCount(); i++)
+                if (find.getChildAt(i) instanceof TextView) findLabel = (TextView) find.getChildAt(i);
+            TextView label = findLabel;
+            find.setContentDescription("Encontrar el sensor: lo hace pitar 6 segundos");
+            find.setOnClickListener(view -> activity.beepSensor(sensor.address, label));
+            LinearLayout.LayoutParams findParams = new LinearLayout.LayoutParams(-1, ui.dp(54));
+            findParams.bottomMargin = ui.dp(12);
+            body.addView(find, findParams);
+        }
         LinearLayout reconnect = wideButton(R.drawable.ic_refresh, "Reconectar sensor", INK, WHITE, 0xffd5dcd9);
         reconnect.setOnClickListener(view -> activity.reconnectSensor());
         LinearLayout.LayoutParams reconnectParams = new LinearLayout.LayoutParams(-1, ui.dp(54));
         reconnectParams.bottomMargin = ui.dp(12);
         body.addView(reconnect, reconnectParams);
-        footer(body, "Si el sensor no aparece, acércalo al móvil, comprueba que el Bluetooth está activado y pulsa Reconectar.");
+        footer(body, "Si no sabes dónde está el sensor, pulsa Encontrar el sensor y pitará 6 segundos. Si no aparece, acércalo al móvil, comprueba que el Bluetooth está activado y pulsa Reconectar.");
 
         activity.updateLive(() -> {
             long age = System.currentTimeMillis() - ble.lastAdvertisementAt;

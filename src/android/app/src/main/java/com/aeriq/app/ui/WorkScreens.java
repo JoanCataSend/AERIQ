@@ -680,6 +680,35 @@ public final class WorkScreens {
 
     // ----------------------------------------------------------------
     //
+    // # effects: usa el Bluetooth, modifica la interfaz
+    // - address: Text
+    //     -->
+    //         beepLink() -->
+    //     <--
+    // TextView
+    //
+    // Enlace «Encontrar» de la tarjeta: hace pitar ese sensor 6 s.
+    //
+    // ----------------------------------------------------------------
+    private TextView beepLink(String address) {
+        TextView beep = ui.text("Encontrar", 14, true, GREEN);
+        android.graphics.drawable.Drawable icon = activity.getDrawable(R.drawable.ic_volume);
+        if (icon != null) {
+            icon = icon.mutate();
+            icon.setTint(GREEN);
+            icon.setBounds(0, 0, ui.dp(18), ui.dp(18));
+            beep.setCompoundDrawables(icon, null, null, null);
+            beep.setCompoundDrawablePadding(ui.dp(6));
+        }
+        beep.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        beep.setMinHeight(ui.dp(40));
+        beep.setContentDescription("Encontrar: hace pitar este sensor");
+        beep.setOnClickListener(view -> activity.beepSensor(address, beep));
+        return beep;
+    }
+
+    // ----------------------------------------------------------------
+    //
     // # effects: modifica la interfaz
     // - parent: Vista, ble: AeriqBleController, device: FoundDevice, assigned: OrbAssignment, highlighted: B
     //     -->
@@ -706,6 +735,7 @@ public final class WorkScreens {
         texts.addView(ui.text(id + " · " + signal(device.rssi), 14, false, MUTED));
         if (device.diagnostic >= 0 && (device.diagnostic & 1) == 0)
             texts.addView(ui.text("Revisa la lectura (estado 0x" + Integer.toHexString(device.diagnostic) + ")", 12, true, RED));
+        texts.addView(beepLink(device.address));
         card.addView(texts, new LinearLayout.LayoutParams(0, -2, 1));
         Runnable action = () -> {
             if (selected) { activity.go(Screen.SENSOR); return; }
@@ -902,6 +932,7 @@ public final class WorkScreens {
         texts.addView(ui.text(holder != null ? "Lo lleva " + holder.name
             : registered != null ? "Registrado, sin operador" : "Se registrará en tu campaña al asignarlo", 13, false,
             holder != null ? MUTED : GREEN));
+        texts.addView(beepLink(device.address));
         card.addView(texts, new LinearLayout.LayoutParams(0, -2, 1));
         TextView action = ui.text(holder != null ? "Cambiar" : "Asignar", 15, true, GREEN);
         action.setPadding(ui.dp(12), 0, 0, 0);

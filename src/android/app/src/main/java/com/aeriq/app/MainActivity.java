@@ -48,6 +48,7 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
     private BiometricAccessStore biometricAccess;
     private AeriqFieldClient field;
     private AeriqBleController ble;
+    private SensorFinder finder; // «Encontrar el sensor»: conexión breve para que pite.
     private ForegroundCaptureLocation location;
     private PublicMapScreen mapScreen;
     private LinearLayout root, body, header, navigation;
@@ -1576,6 +1577,47 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         ble.stopScan();
         toggleScan();
         message("Buscando de nuevo tu sensor…", TONE_INFO);
+    }
+
+    // ----------------------------------------------------------------
+    //
+    // # effects: usa el Bluetooth, modifica la interfaz
+    // + address: Text, label: TextView | null
+    //     -->
+    //         beepSensor() -->
+    //
+    // «Encontrar»: pide al sensor que pite 6 s. label (opcional) muestra el progreso.
+    //
+    // ----------------------------------------------------------------
+    public void beepSensor(String address, TextView label) {
+        if (address == null || address.isEmpty()) return;
+        if (!ble.hasScanPermissions()) {
+            message("Para encontrar el sensor, permite los dispositivos cercanos.", TONE_WARN);
+            toggleScan();
+            return;
+        }
+        if (finder == null) finder = new SensorFinder(this);
+        CharSequence original = label == null ? null : label.getText();
+        if (label != null) { label.setText("Conectando…"); label.setEnabled(false); }
+        finder.beep(address, result -> {
+            if (isFinishing() || isDestroyed()) return;
+            Runnable restore = () -> { if (label != null) { label.setText(original); label.setEnabled(true); } };
+            switch (result) {
+                case SOUNDING:
+                    message("El sensor está pitando: síguelo por el sonido.", TONE_OK);
+                    if (label != null) { label.setText("Sonando…"); label.postDelayed(restore, SensorFinder.BEEP_MS); }
+                    return;
+                case NOT_SUPPORTED:
+                    message("Este sensor no puede pitar: necesita el firmware nuevo.", TONE_WARN); break;
+                case BLUETOOTH_OFF:
+                    message("Activa el Bluetooth para encontrar el sensor.", TONE_WARN); break;
+                case BUSY:
+                    message("Ya se está conectando con un sensor. Espera un momento.", TONE_INFO); break;
+                default:
+                    message("No se pudo conectar con el sensor. Acércalo al móvil y vuelve a probar.", TONE_WARN);
+            }
+            restore.run();
+        });
     }
 
     // ================================================================

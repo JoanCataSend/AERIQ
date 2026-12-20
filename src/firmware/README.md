@@ -70,6 +70,13 @@ Al encenderse suena «pip pip» una vez (encendido y altavoz bien) y después ca
 `PITAR` lo hace sonar 6 s («pip pip» cada segundo) y `PARAR` lo calla. `tone()` usa el PWM por hardware
 y no bloquea el bucle.
 
+**«Encontrar» desde la app.** Mientras nadie está conectado, los anuncios son conectables. La app se
+conecta un momento al servicio GATT `e3b44c20-3f02-4d76-9cb2-bdcb3105b001`, escribe 1 byte en la
+característica `…b002` (`1` = pitar 6 s, `0` = callar) y se desconecta. Si la app no se va, el sensor
+corta a los 4 s. Con el móvil conectado no se mide (el ADC adquiere con la radio en silencio) y la
+medida se repite al desconectarse. Si el servicio no se puede crear, el sensor anuncia como antes
+(no conectable) y sigue midiendo. El monitor serie muestra `ENCONTRAR=listo|conectado|no`.
+
 ## Pines y fórmulas reales
 
 VGAS → **P0.05**, VREF → **P0.28**, VTEMP → **P0.29**, masa común.
