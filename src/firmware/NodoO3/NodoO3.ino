@@ -14,6 +14,7 @@
 #include "Bateria.h"
 #include "BateriaEstimada.h"
 #include "Pitido.h"
+#include "Leds.h"
 
 // Placa: Adafruit nRF52 BSP, SparkFun Pro nRF52840 Mini.
 aeriq::Medidor medidor;
@@ -21,7 +22,8 @@ aeriq::Consola consola;
 aeriq::Medida medida;
 aeriq::Bateria bateria;
 aeriq::BateriaEstimada estimada; // % por tiempo de uso cuando no hay MAX17048
-aeriq::Pitido pitido;       // Altavoz en el pin 30 (ver Pitido.h; los LED se quitaron)
+aeriq::Pitido pitido;       // Altavoz en el pin 30 (ver Pitido.h)
+aeriq::Leds leds;           // Rojo (31) / verde (3): si un movil recibe los anuncios (ver Leds.h)
 // «Encontrar»: la app se conecta un momento y escribe la orden (ver Protocolo.h).
 BLEService servicioBuscar(aeriq::UUID_BUSCAR_SERVICIO);
 BLECharacteristic ordenBuscar(aeriq::UUID_BUSCAR_ORDEN);
@@ -29,6 +31,10 @@ volatile int16_t ordenPendiente = -1; // La escribe el callback BLE; la ejecuta 
 bool buscarDisponible = false;        // Servicio creado: se anuncia como conectable.
 bool estabaConectado = false;
 bool anuncioConectable = false;      // El ultimo anuncio salio conectable (diagnostico).
+uint8_t anuncioHdl = BLE_GAP_ADV_SET_HANDLE_NOT_SET; // Conjunto de anuncio de la SoftDevice.
+bool avisoPeticiones = false;        // La radio avisa de las peticiones de los moviles.
+volatile uint32_t ultimaPeticionMs = 0; // Ultima vez que un movil pidio datos (lo escribe la radio).
+volatile bool algunaPeticion = false;
 uint32_t conectadoDesde = 0;
 uint64_t dispositivo;
 uint8_t secuencia = 0;
@@ -87,7 +93,7 @@ void diagnosticar() {
   const char *pista = !refMal ? "" : (vt > 1.3f && vt < 1.7f) ? " PISTA=cables_cruzados?"
     : (vg > 1.3f && vg < 1.7f && (vr < .2f || vr > 3.f)) ? " PISTA=VREF_suelto?" : " PISTA=VREF_mal";
   const int longitud = snprintf(linea, sizeof(linea),
-    "AERIQ id=%08lX%08lX ciclo=%u %s VGAS=%ldmV VREF=%ldmV VTEMP=%ldmV DIF=%lduV O3=%uppb T=%dC O3raw=%ldppb O3filtro=%ldppb estado=0x%04X %s BLE=%s ENCONTRAR=%s%s%s\r\n",
+    "AERIQ id=%08lX%08lX ciclo=%u %s VGAS=%ldmV VREF=%ldmV VTEMP=%ldmV DIF=%lduV O3=%uppb T=%dC O3raw=%ldppb O3filtro=%ldppb estado=0x%04X %s BLE=%s ENCONTRAR=%s LED=%s%s%s\r\n",
     static_cast<unsigned long>(dispositivo >> 32),
     static_cast<unsigned long>(dispositivo), static_cast<unsigned>(secuencia),
     !medidaDisponible ? "SIN_MEDIDA" : ((medida.estado & aeriq::VALIDA) ? "VALIDA" : "INVALIDA"),
@@ -99,6 +105,7 @@ void diagnosticar() {
     radioError ? "ERROR" : "OK",
     !buscarDisponible ? "no(servicio)" : Bluefruit.connected() > 0 ? "conectado"
       : anuncioConectable ? "listo" : "no(anuncio)",
+    !avisoPeticiones ? "sin_aviso" : leds.recibiendo() ? "verde" : "rojo",
     consola.midiendoCero() ? " MIDIENDO_CERO" : "", pista);
   // No esperar a que el host USB abra el puerto ni a que se vacie el buffer.
   if (longitud > 0 && longitud < static_cast<int>(sizeof(linea)) &&
@@ -116,7 +123,7 @@ void diagnosticar() {
 //
 // ----------------------------------------------------------------
 bool publicar(uint8_t tipo, uint16_t valor) {
-  Bluefruit.Advertising.stop();
+  pararAnuncio();
   Bluefruit.Advertising.clearData();
   Bluefruit.ScanResponse.clearData();
   uint8_t paquete[25], estado[28];
@@ -128,14 +135,74 @@ bool publicar(uint8_t tipo, uint16_t valor) {
   if (!datos) return false;
   // Conectable solo si nadie esta conectado (para «Encontrar»). Si no se puede, se anuncia como
   // antes, no conectable: la medida nunca se deja de anunciar por culpa de «Encontrar».
-  if (buscarDisponible && Bluefruit.connected() == 0) {
-    Bluefruit.Advertising.setType(BLE_GAP_ADV_TYPE_CONNECTABLE_SCANNABLE_UNDIRECTED);
-    if (Bluefruit.Advertising.start(0)) { anuncioConectable = true; return true; }
-    Bluefruit.Advertising.stop();
+  if (buscarDisponible && Bluefruit.connected() == 0 && iniciarAnuncio(true)) {
+    anuncioConectable = true; return true;
   }
   anuncioConectable = false;
-  Bluefruit.Advertising.setType(BLE_GAP_ADV_TYPE_NONCONNECTABLE_SCANNABLE_UNDIRECTED);
-  return Bluefruit.Advertising.start(0);
+  return iniciarAnuncio(false);
+}
+
+// ----------------------------------------------------------------
+//
+// conectable: B --> iniciarAnuncio() --> B
+//
+// Arranca el anuncio con los datos ya cargados en Bluefruit.Advertising / ScanResponse.
+// Se hace con la SoftDevice directamente (y no con Bluefruit.Advertising.start) para activar
+// scan_req_notification: asi la radio avisa cuando un movil pide los datos del anuncio y el LED
+// sabe si alguien esta recibiendo. Si eso falla, se anuncia igual sin el aviso.
+//
+// ----------------------------------------------------------------
+bool iniciarAnuncio(bool conectable) {
+  static ble_gap_adv_data_t datos; // La SoftDevice lo usa mientras anuncia: debe vivir siempre.
+  datos.adv_data.p_data = Bluefruit.Advertising.getData();
+  datos.adv_data.len = Bluefruit.Advertising.count();
+  datos.scan_rsp_data.p_data = Bluefruit.ScanResponse.getData();
+  datos.scan_rsp_data.len = Bluefruit.ScanResponse.count();
+  ble_gap_adv_params_t parametros;
+  memset(&parametros, 0, sizeof(parametros));
+  parametros.properties.type = conectable ? BLE_GAP_ADV_TYPE_CONNECTABLE_SCANNABLE_UNDIRECTED
+                                          : BLE_GAP_ADV_TYPE_NONCONNECTABLE_SCANNABLE_UNDIRECTED;
+  parametros.interval = 160; // Unidades 0.625 ms: 100 ms.
+  parametros.duration = 0;   // Sin limite: lo para la maquina de estados.
+  parametros.filter_policy = BLE_GAP_ADV_FP_ANY;
+  parametros.primary_phy = BLE_GAP_PHY_AUTO;
+  parametros.secondary_phy = BLE_GAP_PHY_AUTO;
+  for (uint8_t aviso = 1; ; --aviso) {
+    parametros.scan_req_notification = aviso;
+    if (sd_ble_gap_adv_set_configure(&anuncioHdl, &datos, &parametros) == NRF_SUCCESS) {
+      sd_ble_gap_tx_power_set(BLE_GAP_TX_POWER_ROLE_ADV, anuncioHdl, Bluefruit.getTxPower());
+      if (sd_ble_gap_adv_start(anuncioHdl, CONN_CFG_PERIPHERAL) == NRF_SUCCESS) {
+        avisoPeticiones = aviso;
+        return true;
+      }
+    }
+    if (aviso == 0) return false;
+  }
+}
+
+// ----------------------------------------------------------------
+//
+// pararAnuncio()
+//
+// Para el anuncio (si ya habia parado, p. ej. al conectarse un movil, no pasa nada).
+//
+// ----------------------------------------------------------------
+void pararAnuncio() {
+  if (anuncioHdl != BLE_GAP_ADV_SET_HANDLE_NOT_SET) sd_ble_gap_adv_stop(anuncioHdl);
+}
+
+// ----------------------------------------------------------------
+//
+// evento: ble_evt_t --> alEventoBle()
+//
+// Callback de la radio: cada peticion de datos de un movil (scan request) cuenta como recepcion.
+//
+// ----------------------------------------------------------------
+void alEventoBle(ble_evt_t *evento) {
+  if (evento->header.evt_id == BLE_GAP_EVT_SCAN_REQ_REPORT) {
+    ultimaPeticionMs = millis();
+    algunaPeticion = true;
+  }
 }
 
 // ----------------------------------------------------------------
@@ -184,6 +251,7 @@ void setup() {
   Serial.begin(115200);
   // Altavoz y medidor de bateria funcionan aunque falle la radio.
   pitido.begin();
+  leds.begin(); // Rojo hasta que un movil reciba.
   pitido.pitarAlEmpezar(aeriq::PITIDO_ARRANQUE_MS); // «pip pip» al entrar en loop(): encendido y altavoz bien
   bateria.begin();
   estimada.begin(millis());
@@ -196,9 +264,9 @@ void setup() {
   Bluefruit.setName("AERIQ");
   Bluefruit.setTxPower(4);
   Bluefruit.autoConnLed(false); // Sin LED: el azul de la placa no parpadea al anunciar.
-  Bluefruit.Advertising.setType(BLE_GAP_ADV_TYPE_NONCONNECTABLE_SCANNABLE_UNDIRECTED);
-  Bluefruit.Advertising.setInterval(160, 160); // Unidades 0.625 ms: 100 ms.
-  Bluefruit.Advertising.restartOnDisconnect(false); // Los anuncios los arranca la maquina de estados.
+  // Los anuncios los arrancan publicar() / iniciarAnuncio(); Bluefruit no los reinicia solo.
+  Bluefruit.Advertising.restartOnDisconnect(false);
+  Bluefruit.setEventCallback(alEventoBle); // Peticiones de los moviles -> LED de recepcion.
   // Servicio «Encontrar». Si falla, el sensor sigue igual que antes (anuncios no conectables).
   if (servicioBuscar.begin() == ERROR_NONE) {
     ordenBuscar.setProperties(CHR_PROPS_WRITE | CHR_PROPS_WRITE_WO_RESP);
@@ -226,6 +294,7 @@ void loop() {
   bateria.actualizar(ahora);
   estimada.actualizar(ahora, radioError || fase != Fase::LEER);
   pitido.actualizar(ahora);
+  leds.actualizar(ahora, ultimaPeticionMs, algunaPeticion);
   if (radioError) return;
   atenderBuscar(ahora);
   switch (fase) {
@@ -246,7 +315,7 @@ void loop() {
       break;
     case Fase::OZONO:
       if (aeriq::transcurrido(ahora, inicioEstado, aeriq::OZONO_MS)) {
-        Bluefruit.Advertising.stop();
+        pararAnuncio();
         // El ozono va en cada ciclo; temperatura y bateria solo cada 30 s.
         if (aeriq::tocaExtras(ahora, ultimosExtras, extrasAlgunaVez)) {
           ultimosExtras = ahora; extrasAlgunaVez = true;
@@ -264,7 +333,7 @@ void loop() {
       break;
     case Fase::TEMPERATURA:
       if (aeriq::transcurrido(ahora, inicioEstado, aeriq::TEMPERATURA_MS)) {
-        Bluefruit.Advertising.stop();
+        pararAnuncio();
         // Con medidor, su %; sin medidor, el estimado por tiempo de uso (con el bit BATERIA_ESTIMADA).
         radioError = !publicar(aeriq::TIPO_BATERIA, valorAnuncioBateria());
         fase = Fase::BATERIA; inicioEstado = millis();
@@ -272,12 +341,12 @@ void loop() {
       break;
     case Fase::BATERIA:
       if (aeriq::transcurrido(ahora, inicioEstado, aeriq::BATERIA_MS)) {
-        Bluefruit.Advertising.stop(); siguienteCiclo();
+        pararAnuncio(); siguienteCiclo();
       }
       break;
     case Fase::ERROR:
       if (aeriq::transcurrido(ahora, inicioEstado, aeriq::OZONO_MS)) {
-        Bluefruit.Advertising.stop(); fase = Fase::REPOSO; inicioEstado = ahora;
+        pararAnuncio(); fase = Fase::REPOSO; inicioEstado = ahora;
         // Tras un ciclo invalido se reposa; si toca, se aprovecha para anunciar la bateria.
         if (aeriq::tocaExtras(ahora, ultimosExtras, extrasAlgunaVez)) {
           ultimosExtras = ahora; extrasAlgunaVez = true;
@@ -289,7 +358,7 @@ void loop() {
     case Fase::REPOSO:
       // La publicidad se detiene antes de la siguiente adquisicion del ADC.
       if (bateriaEnAnuncio && aeriq::transcurrido(ahora, inicioEstado, aeriq::BATERIA_MS)) {
-        Bluefruit.Advertising.stop(); bateriaEnAnuncio = false;
+        pararAnuncio(); bateriaEnAnuncio = false;
       }
       if (aeriq::transcurrido(ahora, inicioEstado, aeriq::REPOSO_ERROR_MS)) siguienteCiclo();
       break;

@@ -34,6 +34,7 @@ Flujo: sensor → BLE → Android → API → BBDD → web. Sólo se modifica el
 | `Consola.h` | Comandos serie de calibración y guardado en flash |
 | `Bateria.h` | Lectura del medidor de batería MAX17048 por I2C (Qwiic) |
 | `BateriaEstimada.h` | % de batería estimado por tiempo de uso cuando no hay medidor, guardado en flash |
+| `Leds.h` | LED de recepción: verde si un móvil recibe los anuncios, rojo si no (`SIN_RECEPCION_MS`) |
 | `Pitido.h` | Altavoz en el pin 30: «pip pip» al encender y pitido para encontrar el sensor |
 | `tests/` | Casos de conversión, filtrado, bytes, rollover, batería y LED |
 
@@ -58,7 +59,7 @@ Calcula el porcentaje real de la LiPo; un divisor de tensión solo daría una es
 
 **LED:** pin → resistencia → pata larga del LED → pata corta → GND. Nunca sin resistencia.
 
-Ya no hay LED (diciembre de 2026): el altavoz va en el pin 30.
+Los LED de nivel de batería se quitaron (diciembre de 2026); ahora hay un LED de recepción (ver abajo).
 El monitor serie añade `BAT=57%(3912mV)` con medidor o `BAT=72%(estimada)` sin él
 (`BAT=72%(estimada,USB)` mientras carga).
 
@@ -76,6 +77,16 @@ característica `…b002` (`1` = pitar 6 s, `0` = callar) y se desconecta. Si la
 corta a los 4 s. Con el móvil conectado no se mide (el ADC adquiere con la radio en silencio) y la
 medida se repite al desconectarse. Si el servicio no se puede crear, el sensor anuncia como antes
 (no conectable) y sigue midiendo. El monitor serie muestra `ENCONTRAR=listo|conectado|no`.
+
+## LED de recepción
+
+Rojo en el pin 31, verde en el pin 3, con **una sola resistencia** de 100 Ω compartida (solo se
+enciende uno a la vez): pin 31 → LED rojo (pata larga); pin 3 → LED verde (pata larga); las dos patas cortas juntas →
+100 Ω → GND. Verde si en los últimos `SIN_RECEPCION_MS` (10 s, en `Leds.h`) algún móvil ha pedido
+los datos de un anuncio; rojo si no. Los anuncios se arrancan con la SoftDevice directamente
+(`iniciarAnuncio()`) para activar `scan_req_notification`, que Bluefruit no expone. Cuenta cualquier
+móvil u ordenador que esté buscando Bluetooth cerca, no solo la app. El monitor serie muestra
+`LED=verde|rojo|sin_aviso` (`sin_aviso`: la radio no aceptó el aviso y el LED se queda en rojo).
 
 ## Pines y fórmulas reales
 
