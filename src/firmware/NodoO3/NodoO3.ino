@@ -13,7 +13,7 @@
 #include "Consola.h"
 #include "Bateria.h"
 #include "BateriaEstimada.h"
-#include "Leds.h"
+#include "Pitido.h"
 
 // Placa: Adafruit nRF52 BSP, SparkFun Pro nRF52840 Mini.
 aeriq::Medidor medidor;
@@ -21,7 +21,7 @@ aeriq::Consola consola;
 aeriq::Medida medida;
 aeriq::Bateria bateria;
 aeriq::BateriaEstimada estimada; // % por tiempo de uso cuando no hay MAX17048
-aeriq::Leds leds;
+aeriq::Pitido pitido;       // Altavoz en el pin 30 (ver Pitido.h; los LED se quitaron)
 uint64_t dispositivo;
 uint8_t secuencia = 0;
 uint32_t inicioEstado = 0;
@@ -35,7 +35,7 @@ bool bateriaEnAnuncio = false; // Anuncio de bateria activo durante el reposo tr
 uint32_t ultimosExtras = 0;    // Ultima vez que se anunciaron temperatura y bateria.
 bool extrasAlgunaVez = false;
 
-// Bateria que se muestra en los LED y se anuncia: la del MAX17048 si esta conectado; si no, la
+// Bateria que se anuncia: la del MAX17048 si esta conectado; si no, la
 // estimada por tiempo de uso (100 h de autonomia medida), marcada con el bit BATERIA_ESTIMADA.
 // ----------------------------------------------------------------
 //
@@ -127,11 +127,13 @@ bool publicar(uint8_t tipo, uint16_t valor) {
 // ----------------------------------------------------------------
 void setup() {
   Serial.begin(115200);
-  // LED y medidor de bateria funcionan aunque falle la radio.
-  leds.begin(millis());
+  // Altavoz y medidor de bateria funcionan aunque falle la radio.
+  pitido.begin();
+  pitido.pitarAlEmpezar(aeriq::PITIDO_ARRANQUE_MS); // «pip pip» al entrar en loop(): encendido y altavoz bien
   bateria.begin();
   estimada.begin(millis());
   consola.usarBateria(estimada);
+  consola.usarPitido(pitido);
   // DEVICEID es el identificador de fabrica, no una direccion BLE ni una clave.
   dispositivo = (static_cast<uint64_t>(NRF_FICR->DEVICEID[1]) << 32)
     | NRF_FICR->DEVICEID[0];
@@ -158,7 +160,7 @@ void loop() {
   const uint32_t ahora = millis();
   bateria.actualizar(ahora);
   estimada.actualizar(ahora, radioError || fase != Fase::LEER);
-  leds.actualizar(ahora, porcentajeBateria());
+  pitido.actualizar(ahora);
   if (radioError) return;
   switch (fase) {
     case Fase::LEER:

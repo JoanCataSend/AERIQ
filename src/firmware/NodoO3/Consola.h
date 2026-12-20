@@ -20,6 +20,8 @@
 //   BORRAR           vuelve a los valores de fabrica (cero 0, span 1, -74.04 nA/ppm)
 //   BAT              bateria estimada por tiempo de uso (sin medidor MAX17048)
 //   BAT100           marca la bateria estimada como llena (100 %), p. ej. tras cargarla del todo
+//   PITAR            hace sonar el altavoz 6 s (prueba de «Encontrar»)
+//   PARAR            calla el altavoz
 #include <Arduino.h>
 #include <Adafruit_LittleFS.h>
 #include <InternalFileSystem.h>
@@ -30,6 +32,7 @@
 #include <ctype.h>
 #include "Calibracion.h"
 #include "BateriaEstimada.h"
+#include "Pitido.h"
 
 namespace aeriq {
 class Consola {
@@ -50,6 +53,7 @@ class Consola {
   uint16_t ciclos = 0, descartados = 0;
   double suma = 0, sumaCuadrados = 0;
   BateriaEstimada *estimada = nullptr;
+  Pitido *pitido = nullptr;
 
   // ----------------------------------------------------------------
   //
@@ -148,7 +152,7 @@ class Consola {
     const char *valor = strchr(linea, '=');
     const float numero = valor ? static_cast<float>(atof(valor + 1)) : 0.f;
     if (!strcmp(linea, "AYUDA") || !strcmp(linea, "?")) {
-      imprimir("Comandos: CAL | CERO | CERO=<mV> | SPAN=<factor> | SENS=<nA/ppm> | CANCELAR | BORRAR | BAT | BAT100");
+      imprimir("Comandos: CAL | CERO | CERO=<mV> | SPAN=<factor> | SENS=<nA/ppm> | CANCELAR | BORRAR | BAT | BAT100 | PITAR | PARAR");
       imprimir("CERO: sensor encendido >24 h, dentro de una bolsa/bote con carbon activo 30-60 min, luego CERO.");
     } else if (!strcmp(linea, "CAL")) {
       mostrar(c);
@@ -177,6 +181,10 @@ class Consola {
     } else if (!strcmp(linea, "BAT100")) {
       if (estimada && estimada->llena()) { imprimir("Bateria marcada como llena."); mostrarBateria(); }
       else imprimir("ERROR: no se pudo guardar en la flash.");
+    } else if (!strcmp(linea, "PITAR")) {
+      if (pitido) { pitido->pitar(millis(), PITIDO_BUSCAR_MS); imprimir("Pitando 6 s."); }
+    } else if (!strcmp(linea, "PARAR")) {
+      if (pitido) { pitido->parar(); imprimir("Altavoz callado."); }
     } else if (largo) {
       imprimir("Comando desconocido. Escribe AYUDA.");
     }
@@ -203,6 +211,17 @@ class Consola {
   //
   // ----------------------------------------------------------------
   void usarBateria(BateriaEstimada &b) { estimada = &b; }
+
+  // ----------------------------------------------------------------
+  //
+  // + p: Pitido
+  //     -->
+  //         usarPitido() -->
+  //
+  // Enlaza el altavoz para los comandos PITAR y PARAR.
+  //
+  // ----------------------------------------------------------------
+  void usarPitido(Pitido &p) { pitido = &p; }
 
   // ----------------------------------------------------------------
   //

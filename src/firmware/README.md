@@ -34,10 +34,10 @@ Flujo: sensor → BLE → Android → API → BBDD → web. Sólo se modifica el
 | `Consola.h` | Comandos serie de calibración y guardado en flash |
 | `Bateria.h` | Lectura del medidor de batería MAX17048 por I2C (Qwiic) |
 | `BateriaEstimada.h` | % de batería estimado por tiempo de uso cuando no hay medidor, guardado en flash |
-| `Leds.h` | Tres LED de nivel de batería con destello |
+| `Pitido.h` | Altavoz en el pin 30: «pip pip» al encender y pitido para encontrar el sensor |
 | `tests/` | Casos de conversión, filtrado, bytes, rollover, batería y LED |
 
-## Batería y LED
+## Batería
 
 **Medidor:** módulo **MAX17048** (Adafruit o SparkFun con Qwiic/STEMMA QT, o módulo genérico).
 Calcula el porcentaje real de la LiPo; un divisor de tensión solo daría una estimación a partir del voltaje.
@@ -58,15 +58,17 @@ Calcula el porcentaje real de la LiPo; un divisor de tensión solo daría una es
 
 **LED:** pin → resistencia → pata larga del LED → pata corta → GND. Nunca sin resistencia.
 
-| LED | Pin | Resistencia orientativa (3,3 V) | Nivel |
-| --- | --- | --- | --- |
-| Verde | 3 | 220 Ω | > 60 % |
-| Azul | 4 | 220 Ω | 20–60 % |
-| Rojo | 2 | 1 kΩ | < 20 % |
+Ya no hay LED (diciembre de 2026): el altavoz va en el pin 30.
+El monitor serie añade `BAT=57%(3912mV)` con medidor o `BAT=72%(estimada)` sin él
+(`BAT=72%(estimada,USB)` mientras carga).
 
-Destello de 80 ms cada 5 s con el color del nivel (≈1–2 mA solo durante el destello).
-Los pines se cambian en `Leds.h`. El monitor serie añade `BAT=57%(3912mV)` con medidor o `BAT=72%(estimada)`
-sin él (`BAT=72%(estimada,USB)` mientras carga). Los LED muestran el porcentaje medido o, sin medidor, el estimado.
+## Altavoz
+
+Pin 30 → resistencia de 100 Ω → zumbador (+); zumbador (−) → GND. **No en el pin 2**: con el zumbador
+magnético conectado al encender, la placa no arranca el programa y desaparece el USB.
+Al encenderse suena «pip pip» una vez (encendido y altavoz bien) y después calla. Por el monitor serie,
+`PITAR` lo hace sonar 6 s («pip pip» cada segundo) y `PARAR` lo calla. `tone()` usa el PWM por hardware
+y no bloquea el bucle.
 
 ## Pines y fórmulas reales
 
