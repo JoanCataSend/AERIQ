@@ -19,6 +19,7 @@ node scripts/tests/ui-contract.test.js             # prueba DOM con jsdom y API 
 node scripts/tests/map-interpolation.test.js       # mapa en jsdom: zonas estimadas, sin datos y radio (doc/interpolacion.md)
 python scripts/tests/integration-aeriq.py --php C:/xampp/php/php.exe --mysql-bin C:/xampp/mysql/bin   # PHP+MariaDB aislados (desfasada: roles antiguos)
 python -X utf8 scripts/tests/integration-sprint3.py   # Sprint 3 con 1-instalar + 2-simulacion: mapa temperatura, radio, comparar zonas, actividad
+python -X utf8 scripts/tests/integration-sprint4.py   # Sprint 4: ampliar campaña, rangos, importar operadores, correos de invitación (una vez), solicitud de kit
 php scripts/tests/actividad-unit.php; php scripts/tests/comparacion-unit.php; php scripts/tests/estaciones-unit.php
 python -X utf8 scripts/tests/integration-asistente.py  # asistente con IA falsa; --servir deja la web con datos simulados y Ollama real
 php scripts/tests/google-auth-unit.php

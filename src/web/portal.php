@@ -10,6 +10,8 @@ declare(strict_types=1);
 require_once __DIR__.'/server/AeriqHttp.php';
 try {
     $u=aeriq_web_user();$action=(string)($_GET['action']??'dashboard');$method=$_SERVER['REQUEST_METHOD']??'GET';
+    // T77: al abrir el panel se avisa por correo de las invitaciones que han caducado (no hay tareas programadas).
+    if ($action==='dashboard') aeriq_notify_expired_invitations();
     if ($action==='map' && $method==='GET') auth_responder(200,aeriq_consultar_mapa(aeriq_portal_access($u,$action,$method,$_GET),'organizacion',(string)($_GET['mode']??'real'),aeriq_map_hours($_GET['hours']??24),aeriq_map_magnitude($_GET['magnitude']??'ozono')));
     if ($action==='requests' && $method==='GET') {
         $access=aeriq_portal_access($u,$action,$method);auth_responder(200,aeriq_consultar_panel($access,'solicitudes'));
@@ -56,6 +58,8 @@ try {
         if ($action==='worker-invite') auth_responder(200,aeriq_worker_invite($a,$d));
         if ($action==='worker-delete') auth_responder(200,aeriq_worker_delete($a,$d));
         if ($action==='campaign-settings') auth_responder(200,aeriq_campaign_settings($a,$d));
+        if ($action==='campaign-extend') auth_responder(200,aeriq_campaign_extend($a,$d));
+        if ($action==='worker-import') {auth_rate('worker-import',(string)$u['id'],40,3600);auth_responder(200,aeriq_worker_import($a,$d));}
     }
     throw new AeriqError('Operación o método no disponible.','method_not_allowed');
 } catch (Throwable $e) { aeriq_failure($e); }

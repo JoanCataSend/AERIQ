@@ -64,7 +64,7 @@ erDiagram
 | | `resultados_solicitud` | Resultados o informes que puede pedir el cliente (informe técnico, CSV, mapa, evolución…) |
 | | `estados_solicitud` | Estados de una solicitud comercial, su orden y si cierran el proceso |
 | Cuentas | `organizaciones` | Entidades cliente y Código Norte. El nombre es único |
-| | `usuarios` | Identidad, organización, `rol_id`, contraseña (hash), activación e invitación |
+| | `usuarios` | Identidad, organización, `rol_id`, contraseña (hash), activación e invitación (`invitacion_avisada_en`: cuándo se avisó al admin de que caducó, T77, ver [registro y cuentas](registro-y-cuentas.md)) |
 | | `identidades_externas` | Vínculo de una cuenta con un proveedor externo (Firebase/Google) por su UID |
 | Campañas y flota | `zonas` | Zonas de medición reutilizables por organización |
 | | `campanas` | Zona, fechas, publicación y radio de interpolación |

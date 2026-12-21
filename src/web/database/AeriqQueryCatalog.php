@@ -86,6 +86,17 @@ final class AeriqQueryCatalog {
     public const Q_AERIQ_MY_CAMPAIGN_6 = 'SELECT d.id,d.nombre,d.simulado,a.iniciada_en';
     public const Q_AERIQ_MY_CAMPAIGN_7 = ' FROM asignaciones a JOIN dispositivos d ON d.id=a.dispositivo_id WHERE a.trabajador_id=? AND a.finalizada_en IS NULL LIMIT 1';
     public const Q_AERIQ_MY_CAMPAIGN_8 = 'SELECT m.capturada_en,t.nombre AS magnitud,m.valor,t.unidad FROM mediciones m JOIN asignaciones a ON a.id=m.asignacion_id JOIN magnitudes t ON t.id=m.magnitud_id WHERE a.trabajador_id=? AND a.campana_id=? AND m.valida=1 ORDER BY m.capturada_en DESC LIMIT 20';
+    // T79: el admin de campaña amplía la fecha de fin de su campaña.
+    public const Q_AERIQ_CAMPAIGN_EXTEND_1 = 'SELECT inicio,fin FROM campanas WHERE id=? AND organizacion_id=?';
+    public const Q_AERIQ_CAMPAIGN_EXTEND_2 = 'UPDATE campanas SET fin=? WHERE id=? AND organizacion_id=?';
+    // T77: avisos por correo de invitaciones caducadas y cuentas activadas (server/Invitaciones.php).
+    public const Q_AERIQ_INVITATION_SELECT = "SELECT u.id,u.organizacion_id,u.campana_id,u.nombre,u.apellidos,u.email,u.debe_cambiar_clave,r.codigo AS rol,c.nombre AS campana FROM usuarios u JOIN roles r ON r.id=u.rol_id LEFT JOIN campanas c ON c.id=u.campana_id";
+    public const Q_AERIQ_INVITATION_USER = self::Q_AERIQ_INVITATION_SELECT.' WHERE u.id=?';
+    public const Q_AERIQ_INVITATION_EXPIRED = self::Q_AERIQ_INVITATION_SELECT.' WHERE u.debe_cambiar_clave=1 AND u.invitacion_expira_en<UTC_TIMESTAMP() AND u.invitacion_expira_en>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 7 DAY) AND u.invitacion_avisada_en IS NULL ORDER BY u.id LIMIT 20';
+    public const Q_AERIQ_INVITATION_MARK = 'UPDATE usuarios SET invitacion_avisada_en=UTC_TIMESTAMP() WHERE id=? AND invitacion_avisada_en IS NULL';
+    public const Q_AERIQ_INVITATION_RESET = 'UPDATE usuarios SET invitacion_avisada_en=NULL WHERE id=?';
+    public const Q_AERIQ_INVITATION_MANAGERS_1 = "SELECT u.email FROM usuarios u JOIN roles r ON r.id=u.rol_id WHERE u.organizacion_id=? AND u.campana_id=? AND r.codigo='admin_campana' AND u.activo=1";
+    public const Q_AERIQ_INVITATION_MANAGERS_2 = "SELECT DISTINCT u.email FROM usuarios u JOIN rol_permisos rp ON rp.rol_id=u.rol_id JOIN permisos p ON p.id=rp.permiso_id WHERE u.organizacion_id=? AND p.codigo='campanas.gestionar' AND u.activo=1 AND u.id<>?";
     public const Q_AERIQ_CAMPAIGN_SETTINGS_1 = 'UPDATE campanas SET publicar=?,radio_m=? WHERE id=? AND organizacion_id=?';
     public const Q_AERIQ_CAMPAIGN_SETTINGS_2 = 'INSERT INTO campana_umbrales(campana_id,magnitud_id,umbral_medio,umbral_alto) VALUES(?,14,?,?) ON DUPLICATE KEY UPDATE umbral_medio=VALUES(umbral_medio),umbral_alto=VALUES(umbral_alto)';
     public const Q_AERIQ_ZONE_1 = 'INSERT IGNORE INTO zonas(organizacion_id,nombre) VALUES(?,?)';

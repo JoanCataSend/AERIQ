@@ -95,15 +95,19 @@ async function page(name,search=''){
   // Todas sus imágenes (y la del llavero) existen en disco: un renombrado de rutas sin mover archivos ya las rompió.
   const localImgs=[...p.document.querySelectorAll('#por-dentro img, img[src*="llavero"]')].flatMap(img=>[img.getAttribute('src'),...(img.getAttribute('srcset')||'').split(',').map(s=>s.trim().split(/\s+/)[0])]).filter(Boolean);
   assert(localImgs.length>=15);for(const src of localImgs)assert(fs.existsSync(path.join(root,src)),'falta '+src);
-  const explode=p.document.querySelector('#por-dentro');assert(explode);assert(explode.previousElementSibling.classList.contains('hero-section'));assert(explode.nextElementSibling.classList.contains('feature-section'));
-  assert.equal(explode.querySelectorAll('.xv-callouts li h3').length,5);assert.equal(explode.querySelectorAll('.xv-callouts p').length,0); // solo nombres
+  const explode=p.document.querySelector('#por-dentro');assert(explode);assert(explode.previousElementSibling.classList.contains('hero-section'));// T78: después va la sección de compra, «Cómo funciona» y «El dispositivo».
+  assert.equal(explode.nextElementSibling.id,'comprar');assert.equal(explode.nextElementSibling.nextElementSibling.id,'como-funciona');assert(explode.nextElementSibling.nextElementSibling.nextElementSibling.classList.contains('feature-section'));
+  assert(/Si quieres comprar, contacta con nosotros/.test(p.document.querySelector('#comprar').textContent));
+  for(const a of p.document.querySelectorAll('.page-index a'))assert(p.document.querySelector(a.getAttribute('href')),'índice sin destino '+a.getAttribute('href'));
+  assert.equal(p.document.querySelector('.scroll-down').getAttribute('href'),'#por-dentro');assert(p.document.querySelector('[data-xv-loading]'));
+  assert.equal(explode.querySelectorAll('.xv-callouts li h3').length,5);assert.equal(explode.querySelectorAll('.xv-callouts p.xv-desc').length,5); // T78: nombre y qué hace cada pieza
   assert(!explode.querySelector('[data-xv-closed],[data-xv-front]')); // el cerrado lo componen tapa y carcasa (renders del GLB)
   assert([...explode.querySelectorAll('[data-xv-layer]')].every(b=>b.dataset.closed?.trim().split(/\s+/).length===3)&&Number(explode.querySelector('[data-xv-stage]').dataset.closedAspect)>0);
   const layers=[...explode.querySelectorAll('button[data-xv-layer]')];assert.deepEqual(layers.map(b=>b.dataset.xvLayer),['tapa','sparkfun','bateria','sensor','carcasa']);
   assert(layers.every(b=>/^0[1-5] · /.test(b.getAttribute('aria-label'))));
   assert([...explode.querySelectorAll('img')].every(img=>img.hasAttribute('alt')));
   assert(explode.classList.contains('xv-ready')&&explode.classList.contains('is-static')&&!explode.classList.contains('is-pinned'));
-  assert(!/Plan personal|Premium|3,99/.test(p.document.body.textContent));assert.equal(p.document.querySelectorAll('#planes .plan').length,2);assert.equal(p.document.querySelectorAll('#planes a[href*="solicitar"]').length,2);assert(p.document.querySelector('#planes a.plan[href="solicitar.html?interes=kits"]')&&p.document.querySelector('#planes a.plan[href="solicitar.html?interes=estudio"]'));assert(!p.document.querySelector('#contacto'));assert.deepEqual(p.errors,[]);p.close();
+  assert(!/Plan personal|Premium|3,99/.test(p.document.body.textContent));assert.equal(p.document.querySelectorAll('#comprar .plan').length,2);assert.equal(p.document.querySelectorAll('#comprar a.plan[href*="solicitar"]').length,2);assert(p.document.querySelector('#comprar a.plan[href="solicitar.html?interes=kits"]')&&p.document.querySelector('#comprar a.plan[href="solicitar.html?interes=estudio"]'));assert(p.document.querySelector('#planes'),'el ancla antigua #planes sigue funcionando');assert(!p.document.querySelector('#contacto'));assert.deepEqual(p.errors,[]);p.close();
   p=await page('sensor.html');assert(p.document.querySelector('model-viewer[camera-controls]'));assert(!p.document.querySelector('[data-qty-plus]'));assert.equal(p.document.querySelector('.purchase-actions a[href="solicitar.html?interes=kits"]').textContent,'Solicitar presupuesto');assert.deepEqual(p.errors,[]);p.close();
   p=await page('perfil.html');assert(p.document.querySelector('.main-nav a[href="portal.html"]'));assert(!p.document.querySelector('[data-logout]'));assert(!p.document.querySelector('#logout'),'Cerrar sesión solo en la burbuja');assert.deepEqual(p.errors,[]);p.close();
   p=await page('portal.html');assert(!p.document.querySelector('.workspace-nav #logout'),'el panel no tiene su propio Cerrar sesión');assert.deepEqual(p.errors,[]);p.close();
@@ -234,9 +238,11 @@ async function page(name,search=''){
   p.document.querySelector('[data-workspace-view="campaigns"]').click();assert(!p.document.querySelector('[data-view="campaign"]').hidden);
   // Equipo del admin de campaña: sus operadores con su sensor y acciones (editar, reenviar invitación).
   p.document.querySelector('[data-workspace-view="workers"]').click();const team=p.document.querySelector('#workers-list');
-  assert.equal(p.document.querySelector('#workers-title').textContent,'Operadores de tu campaña');assert([...team.querySelectorAll('th')].some(th=>th.textContent==='Sensor'));
-  const buttons=[...team.querySelectorAll('.row-actions button')].map(b=>b.textContent);assert.deepEqual(buttons,['Editar','Reenviar invitación']);
-  team.querySelectorAll('.row-actions button')[1].click();await wait();assert.deepEqual(p.calls.find(c=>c.action==='worker-invite').body,{id:2});
+  assert.equal(p.document.querySelector('#workers-title').textContent,'Operadores de tu campaña');// T81: el título de columna es un botón de ordenar (y «Sensor» lleva su filtro debajo).
+  assert([...team.querySelectorAll('th')].some(th=>(th.querySelector('.sort-button span')?.textContent??th.textContent)==='Sensor'&&th.querySelector('select.th-filter')));
+  assert(team.querySelector('.device-filters input[type=search]'));
+  const buttons=[...team.querySelectorAll('.row-actions button')].map(b=>b.textContent).filter(t=>t!=='Escribir');assert.deepEqual(buttons,['Editar','Reenviar invitación']);assert([...team.querySelectorAll('.row-actions button')].every(b=>b.querySelector('svg use')));
+  [...team.querySelectorAll('.row-actions button')].find(b=>b.textContent==='Reenviar invitación').click();await wait();assert.deepEqual(p.calls.find(c=>c.action==='worker-invite').body,{id:2});
   team.querySelector('.row-actions button').click();assert(p.document.querySelector('#worker-modal').open);
   const wf=p.document.querySelector('#worker-edit-form');wf.elements.phone.value='600111222';wf.dispatchEvent(new p.w.Event('submit',{cancelable:true,bubbles:true}));await wait();
   assert.deepEqual(p.calls.find(c=>c.action==='worker-edit').body,{id:'2',name:'Pau',last:'Operador',phone:'600111222'});
@@ -269,18 +275,33 @@ async function page(name,search=''){
     phone.value='60a1';phone.dispatchEvent(new p.w.Event('input',{bubbles:true}));assert.equal(phone.value,'601');
     phone.dispatchEvent(new p.w.FocusEvent('focusout',{bubbles:true}));assert.equal(phone.getAttribute('aria-invalid'),'true');
     phone.value='612345678';phone.dispatchEvent(new p.w.Event('input',{bubbles:true}));assert(!phone.hasAttribute('aria-invalid'));
-    // Enviar incompleto: no llama al servidor, marca los campos y lleva el foco al primero con error.
+    // T78: tres pasos. «Siguiente» solo revisa el paso actual; Intro en un paso intermedio no envía.
+    const next=()=>d.querySelector('#step-next').click(),shown=n=>!d.querySelector(`[data-step="${n}"]`).hidden;
+    assert(shown(1)&&!shown(2)&&d.querySelector('#submit-request').hidden&&d.querySelector('[data-step-mark="1"]').getAttribute('aria-current')==='step');
+    if(!f.elements.orgType.value){f.elements.orgType.selectedIndex=1;f.elements.orgType.dispatchEvent(new p.w.Event('change',{bubbles:true}));}
+    next();assert(shown(2));
+    // Paso 2 incompleto: no avanza, marca el campo y lleva el foco al primero con error.
     f.dispatchEvent(new p.w.Event('submit',{cancelable:true,bubbles:true}));await wait();
-    assert(!p.calls.some(c=>c.path==='/public.php'&&c.body));assert(!d.querySelector('#form-summary').hidden);
+    assert(!p.calls.some(c=>c.path==='/public.php'&&c.body));assert(!d.querySelector('#form-summary').hidden);assert(shown(2));
     assert.equal(f.elements.entity.getAttribute('aria-invalid'),'true');assert.equal(d.activeElement,f.elements.entity);
+    for(const [name,value] of Object.entries({entity:'Ayuntamiento de prueba',contact:'Ana Pérez',email:'ana@example.test'}))f.elements[name].value=value;
+    next();assert(shown(3)&&!d.querySelector('#submit-request').hidden&&!d.querySelector('#step-back').hidden);
+    // Paso 3 de un estudio incompleto: zona, objetivos y duración son obligatorios.
+    f.dispatchEvent(new p.w.Event('submit',{cancelable:true,bubbles:true}));await wait();
+    assert(!p.calls.some(c=>c.path==='/public.php'&&c.body));
     assert.equal(d.querySelector('#objectives-group').getAttribute('aria-invalid'),'true');assert.equal(d.querySelector('#duration-error').textContent,'Elige la duración del estudio.');
-    // Completo: envía el contrato nuevo y muestra la referencia.
-    radios()[0].checked=true;radios()[0].dispatchEvent(new p.w.Event('change',{bubbles:true}));
-    for(const [name,value] of Object.entries({entity:'Ayuntamiento de prueba',contact:'Ana Pérez',email:'ana@example.test',municipality:'Gandia',province:'Valencia',zone:'Parque central',needs:'Medir el ozono en verano.'}))f.elements[name].value=value;
-    d.querySelector('[name=objectives][value=otro]').checked=true;f.elements.consent.checked=true;
+    // «Atrás» no borra nada.
+    d.querySelector('#step-back').click();assert(shown(2));assert.equal(f.elements.entity.value,'Ayuntamiento de prueba');
+    // Kit: sin zona ni objetivos. Envía el contrato nuevo y muestra la referencia.
+    d.querySelector('#step-back').click();radios()[0].checked=true;radios()[0].dispatchEvent(new p.w.Event('change',{bubbles:true}));
+    assert(d.querySelector('[data-study]').hidden&&f.elements.zone.disabled);
+    next();next();assert(shown(3));
+    for(const [name,value] of Object.entries({municipality:'Gandia',province:'Valencia',needs:'Medir el ozono en verano.'}))f.elements[name].value=value;
+    f.elements.consent.checked=true;
     f.dispatchEvent(new p.w.Event('submit',{cancelable:true,bubbles:true}));await wait();
     const sent=p.calls.find(c=>c.path==='/public.php'&&c.body)?.body;
-    assert.deepEqual({interest:sent.interest,orgType:sent.orgType,phone:sent.phone,objectives:sent.objectives,consent:sent.consent},{interest:'kits',orgType:'empresa',phone:'612345678',objectives:['otro'],consent:true});
+    assert.deepEqual({interest:sent.interest,orgType:sent.orgType,phone:sent.phone,objectives:sent.objectives,zone:sent.zone,consent:sent.consent},{interest:'kits',orgType:'empresa',phone:'612345678',objectives:[],zone:'',consent:true});
+    assert(!('startMonth' in sent));
     assert(!('quantity' in sent)&&!('duration' in sent));assert(!('results' in sent));
     assert(f.hidden);assert(!d.querySelector('#request-success').hidden);assert(d.querySelector('#success-title').textContent.includes('7'));
     assert(d.querySelector('#success-text').textContent.includes('presupuesto definitivo'));

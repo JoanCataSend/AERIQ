@@ -24,6 +24,7 @@
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m6 13 6 6 6-6"/></symbol>
   <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
 </svg>
 
@@ -40,7 +41,7 @@
 </header>
 
 <main>
-<section class="hero-section">
+<section class="hero-section" id="inicio">
   <div class="container hero-center">
     <h1>Mide en cualquier lugar.</h1>
     <p class="tagline">El sensor cabe en un llavero y mide allí donde lo lleves: en la calle, en una fábrica o en un colegio. Cada lectura se guarda con su hora y su lugar.</p>
@@ -48,6 +49,8 @@
       <a class="btn btn-primary" href="mapa.html">Ver el mapa</a>
       <a class="chev-link" href="#por-dentro">Conocer el sensor<svg aria-hidden="true"><use href="#i-chev"/></svg></a>
     </div>
+    <!-- T78: frase para contratarnos, a la vista desde el principio. -->
+    <p class="hero-contact">¿Tu organización quiere medir el aire? <a href="solicitar.html">Contacta con nosotros</a> y te preparamos un kit o un estudio a medida.</p>
     <div class="hero-devices">
       <div class="laptop">
         <a class="laptop-screen desktop-mock" href="mapa.html" aria-label="Abrir el mapa de ozono de AERIQ">
@@ -62,15 +65,21 @@
       </div>
     </div>
     <p class="hero-note">Consultar el mapa es gratis y no necesita cuenta. La imagen es el mapa real, con mediciones tomadas en Bellreguard.</p>
+    <!-- T78: índice de la portada y flecha para bajar a la siguiente sección. -->
+    <nav class="page-index" aria-label="En esta página">
+      <a href="#por-dentro">Por dentro</a><a href="#comprar">Comprar</a><a href="#como-funciona">Cómo funciona</a><a href="#prestaciones">El sensor</a><a href="#datos">Los datos</a>
+    </nav>
+    <a class="scroll-down" href="#por-dentro" aria-label="Bajar a la siguiente sección"><svg aria-hidden="true"><use href="#i-down"/></svg></a>
   </div>
 </section>
 
 <section id="por-dentro" class="xv" aria-labelledby="por-dentro-title" data-xv>
 <div class="xv-pin">
 <header class="container xv-intro"><h2 id="por-dentro-title">Cinco piezas. Un llavero.</h2>
-<p class="xv-hint" aria-hidden="true">Desliza para abrirlo · Pasa el cursor o toca una pieza</p></header>
+<p class="xv-hint"><span class="xv-hint-dot" aria-hidden="true"></span><span class="xv-hint-text">Desliza para abrirlo y <strong>toca una pieza</strong> para ver qué hace</span></p></header>
 <div class="container xv-body" data-xv-body>
 <div class="xv-stage" data-xv-stage data-closed-aspect="0.7354">
+<p class="xv-loading" data-xv-loading role="status"><span class="xv-spinner" aria-hidden="true"></span>Cargando el sensor…</p>
 <div class="xv-scene" data-xv-scene>
 <button type="button" class="xv-layer" data-xv-layer="tapa" data-w="0.4859" data-anchor=".86 .3" data-closed="0.5141 0.3641 0.9719" aria-pressed="false" aria-label="01 · Tapa superior" style="--w:0.4859"><span class="xv-sprite"><img class="xv-img" src="assets/explode/sensor-tapa-montada-1400.webp" srcset="assets/explode/sensor-tapa-montada-800.webp 800w, assets/explode/sensor-tapa-montada-1400.webp 1400w, assets/explode/sensor-tapa-montada-2000.webp 2000w" sizes="(max-width: 780px) 90vw, 720px" width="4044" height="2228" decoding="async" alt="Tapa superior del sensor con el logotipo translúcido"><img class="xv-img xv-lid-free" src="assets/explode/sensor-tapa-1400.webp" srcset="assets/explode/sensor-tapa-800.webp 800w, assets/explode/sensor-tapa-1400.webp 1400w, assets/explode/sensor-tapa-2000.webp 2000w" sizes="(max-width: 780px) 90vw, 720px" width="4044" height="2228" decoding="async" alt="" aria-hidden="true"><img class="xv-img xv-lid-on" src="assets/explode/sensor-tapa-encendida-1400.webp" srcset="assets/explode/sensor-tapa-encendida-800.webp 800w, assets/explode/sensor-tapa-encendida-1400.webp 1400w, assets/explode/sensor-tapa-encendida-2000.webp 2000w" sizes="(max-width: 780px) 90vw, 720px" width="4044" height="2228" decoding="async" alt="" aria-hidden="true"></span></button>
 <button type="button" class="xv-layer" data-xv-layer="sparkfun" data-w="0.31" data-anchor=".86 .42" data-closed=".42 .36 .36" aria-pressed="false" aria-label="02 · SparkFun Pro nRF52840 Mini" style="--w:0.31"><span class="xv-sprite"><img class="xv-img" src="assets/explode/pieza-sparkfun-400.webp" srcset="assets/explode/pieza-sparkfun-400.webp 400w, assets/explode/pieza-sparkfun-720.webp 720w" sizes="(max-width: 780px) 60vw, 420px" width="720" height="377" loading="lazy" decoding="async" alt="Placa SparkFun Pro nRF52840 Mini con Bluetooth"></span></button>
@@ -81,21 +90,59 @@
 </div>
 <svg class="xv-lines" data-xv-lines aria-hidden="true" focusable="false"></svg>
 <ol class="xv-callouts" data-xv-callouts>
-<li class="xv-callout" data-xv-callout="tapa"><span class="xv-num" aria-hidden="true">01</span><h3>Tapa superior</h3></li>
-<li class="xv-callout" data-xv-callout="sparkfun"><span class="xv-num" aria-hidden="true">02</span><h3>SparkFun Pro nRF52840 Mini</h3></li>
-<li class="xv-callout" data-xv-callout="bateria"><span class="xv-num" aria-hidden="true">03</span><h3>Batería LiPo 3,7&nbsp;V · 500&nbsp;mAh</h3></li>
-<li class="xv-callout" data-xv-callout="sensor"><span class="xv-num" aria-hidden="true">04</span><h3>Sensor de ozono SPEC ULPSM-O3</h3></li>
-<li class="xv-callout" data-xv-callout="carcasa"><span class="xv-num" aria-hidden="true">05</span><h3>Carcasa inferior</h3></li>
+<li class="xv-callout" data-xv-callout="tapa"><span class="xv-num" aria-hidden="true">01</span><h3>Tapa superior</h3><p class="xv-desc">Cierra el sensor. Su rejilla deja pasar el aire hasta el sensor de ozono y el logotipo translúcido se ilumina.</p></li>
+<li class="xv-callout" data-xv-callout="sparkfun"><span class="xv-num" aria-hidden="true">02</span><h3>SparkFun Pro nRF52840 Mini</h3><p class="xv-desc">El cerebro: lee el sensor y envía cada lectura al móvil por Bluetooth Low Energy.</p></li>
+<li class="xv-callout" data-xv-callout="bateria"><span class="xv-num" aria-hidden="true">03</span><h3>Batería LiPo 3,7&nbsp;V · 500&nbsp;mAh</h3><p class="xv-desc">Recargable por USB-C. En nuestra prueba con batería midió algo más de 105 horas seguidas.</p></li>
+<li class="xv-callout" data-xv-callout="sensor"><span class="xv-num" aria-hidden="true">04</span><h3>Sensor de ozono SPEC ULPSM-O3</h3><p class="xv-desc">Sensor electroquímico: mide el ozono a nivel del suelo, en ppb, y también la temperatura.</p></li>
+<li class="xv-callout" data-xv-callout="carcasa"><span class="xv-num" aria-hidden="true">05</span><h3>Carcasa inferior</h3><p class="xv-desc">Sujeta cada pieza en su sitio por dentro y se cuelga del llavero o de la mochila.</p></li>
 </ol>
 <div class="xv-legend" data-xv-legend>
-<p class="xv-legend-text"><span class="xv-num" data-xv-legend-num>01</span><strong data-xv-legend-name>Tapa superior</strong></p>
+<p class="xv-legend-text"><span class="xv-num" data-xv-legend-num>01</span><strong data-xv-legend-name>Tapa superior</strong><span class="xv-legend-desc" data-xv-legend-desc></span></p>
 <div class="xv-dots" role="group" aria-label="Piezas del sensor"><button type="button" class="xv-dot" data-xv-dot="0" aria-label="Ver la pieza 01"></button><button type="button" class="xv-dot" data-xv-dot="1" aria-label="Ver la pieza 02"></button><button type="button" class="xv-dot" data-xv-dot="2" aria-label="Ver la pieza 03"></button><button type="button" class="xv-dot" data-xv-dot="3" aria-label="Ver la pieza 04"></button><button type="button" class="xv-dot" data-xv-dot="4" aria-label="Ver la pieza 05"></button></div>
 </div>
 </div>
 </div>
 </section>
 
-<section class="feature-section" aria-labelledby="specs-title">
+<section id="comprar" class="section" aria-labelledby="planes-title">
+  <div class="container"><span id="planes" class="anchor-alias" aria-hidden="true"></span>
+    <div class="center narrow">
+      <h2 id="planes-title" class="display-2">Vendemos kits. Cada uno trae su cuenta.</h2>
+      <p class="sub">Un kit son sensores y las cuentas de la app para tu equipo. Tu organización mide donde lo necesita y gana información útil sobre su entorno; sus datos son privados hasta que decide publicarlos.</p>
+      <p class="plans-contact"><strong>Si quieres comprar, contacta con nosotros.</strong> Te respondemos con una propuesta y un presupuesto sin compromiso.</p>
+      <p class="plans-cta"><a class="btn btn-primary" href="solicitar.html">Contactar</a></p>
+      <p class="plans-free">La app se descarga gratis y el mapa público no pide cuenta. La cuenta del kit es la que permite medir con un sensor, gestionar el equipo y ver los informes.</p>
+      <p class="plans-more"><a class="chev-link" href="#como-funciona">Cómo funciona un kit<svg aria-hidden="true"><use href="#i-chev"/></svg></a></p>
+    </div>
+    <div class="plans plans-kits">
+      <a class="tile plan plan-link" href="solicitar.html?interes=kits">
+        <h3>Kits para municipios y empresas</h3>
+        <p>Una red propia de sensores para medir en parques, calles, instalaciones y zonas de actividad.</p>
+        <p class="plan-includes">Un sensor y una cuenta de la app para cada persona del equipo, gestión de campañas, datos privados e informes en CSV.</p>
+      <span class="plan-go">Solicitar<svg aria-hidden="true"><use href="#i-chev"/></svg></span>
+      </a>
+      <a class="tile plan plan-link" href="solicitar.html?interes=estudio">
+        <h3>Estudios ambientales por encargo</h3>
+        <p>Si solo necesitas un estudio puntual, Código Norte pone los sensores y organiza la campaña.</p>
+        <p class="plan-includes">Te entrega un informe final según superficie y duración. Sin comprar el kit.</p>
+      <span class="plan-go">Solicitar<svg aria-hidden="true"><use href="#i-chev"/></svg></span>
+      </a>
+    </div>
+  </div>
+</section>
+
+<section id="como-funciona" class="section section-alt" aria-labelledby="como-title">
+  <div class="container">
+    <h2 id="como-title" class="display-2 center">Cómo funciona.</h2>
+    <div class="three-col">
+      <div><h3>1. Nos cuentas qué quieres medir.</h3><p>La zona, el objetivo y cuánto tiempo. Recibes un número de referencia en cuanto envías la solicitud.</p></div>
+      <div><h3>2. Te proponemos un kit.</h3><p>Cuántos sensores y cuentas necesitas según la zona y tus objetivos. Si prefieres no comprar sensores, te planteamos un estudio.</p></div>
+      <div><h3>3. Presupuesto sin compromiso.</h3><p>Nada se compra ni se cobra hasta que lo aceptas.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="prestaciones" class="feature-section" aria-labelledby="specs-title">
   <div class="container">
     <h2 id="specs-title" class="display-2 center">Todo lo necesario para medir, en un llavero.</h2>
     <div class="bento">
@@ -129,7 +176,7 @@
   </div>
 </section>
 
-<section class="section dark" aria-labelledby="datos-title">
+<section id="datos" class="section dark" aria-labelledby="datos-title">
   <div class="container">
     <div class="center narrow">
       <h2 id="datos-title" class="display-2">Datos claros.</h2>
@@ -148,41 +195,6 @@
   </div>
 </section>
 
-<section id="planes" class="section" aria-labelledby="planes-title">
-  <div class="container">
-    <div class="center narrow">
-      <h2 id="planes-title" class="display-2">Vendemos kits. Cada uno trae su cuenta.</h2>
-      <p class="sub">Un kit son sensores y las cuentas de la app para tu equipo. Tu organización mide donde lo necesita y gana información útil sobre su entorno; sus datos son privados hasta que decide publicarlos.</p>
-      <p class="plans-free">La app se descarga gratis y el mapa público no pide cuenta. La cuenta del kit es la que permite medir con un sensor, gestionar el equipo y ver los informes.</p>
-      <p class="plans-more"><a class="chev-link" href="#como-funciona">Cómo funciona un kit<svg aria-hidden="true"><use href="#i-chev"/></svg></a></p>
-    </div>
-    <div class="plans plans-kits">
-      <a class="tile plan plan-link" href="solicitar.html?interes=kits">
-        <h3>Kits para municipios y empresas</h3>
-        <p>Una red propia de sensores para medir en parques, calles, instalaciones y zonas de actividad.</p>
-        <p class="plan-includes">Un sensor y una cuenta de la app para cada persona del equipo, gestión de campañas, datos privados e informes en CSV.</p>
-      <span class="plan-go">Solicitar<svg aria-hidden="true"><use href="#i-chev"/></svg></span>
-      </a>
-      <a class="tile plan plan-link" href="solicitar.html?interes=estudio">
-        <h3>Estudios ambientales por encargo</h3>
-        <p>Si solo necesitas un estudio puntual, Código Norte pone los sensores y organiza la campaña.</p>
-        <p class="plan-includes">Te entrega un informe final según superficie y duración. Sin comprar el kit.</p>
-      <span class="plan-go">Solicitar<svg aria-hidden="true"><use href="#i-chev"/></svg></span>
-      </a>
-    </div>
-  </div>
-</section>
-
-<section id="como-funciona" class="section section-alt" aria-labelledby="como-title">
-  <div class="container">
-    <h2 id="como-title" class="display-2 center">Cómo funciona.</h2>
-    <div class="three-col">
-      <div><h3>1. Nos cuentas qué quieres medir.</h3><p>La zona, el objetivo y cuánto tiempo. Recibes un número de referencia en cuanto envías la solicitud.</p></div>
-      <div><h3>2. Te proponemos un kit.</h3><p>Cuántos sensores y cuentas necesitas según la zona y tus objetivos. Si prefieres no comprar sensores, te planteamos un estudio.</p></div>
-      <div><h3>3. Presupuesto sin compromiso.</h3><p>Nada se compra ni se cobra hasta que lo aceptas.</p></div>
-    </div>
-  </div>
-</section>
 </main>
 
 <footer class="footer">

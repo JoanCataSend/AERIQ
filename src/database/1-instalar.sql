@@ -226,6 +226,8 @@ CREATE TABLE usuarios (
  activo BOOLEAN NOT NULL DEFAULT TRUE,
  debe_cambiar_clave BOOLEAN NOT NULL DEFAULT FALSE,
  invitacion_expira_en DATETIME NULL,
+ -- T77: cuándo se avisó por correo a quien gestiona la cuenta de que su invitación había caducado (una sola vez).
+ invitacion_avisada_en DATETIME NULL,
  verificado_en DATETIME NULL,
  creada_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
  UNIQUE KEY usuario_organizacion (id,organizacion_id),

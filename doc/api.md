@@ -25,11 +25,14 @@ La acción `google` verifica la firma RS256 del ID token con los certificados p�
 | Acción | Método / función | Datos |
 | --- | --- | --- |
 | `dashboard` | GET `informes.ver` | `workers` (con `rol`, `rol_nombre`, `puede_medir`), `campaigns` (con `zona` y umbrales de ozono), `devices` (con `modelo`), `zones`, `roles` asignables y `thresholds` de referencia |
-| `worker` | POST `organizacion.gestionar` | `name,last,email,role,phone?` (`phone` vacío o 9 cifras que empiezan por 6, 7, 8 o 9; igual en `worker-edit`); `role` debe ser un código de `roles` con `asignable=1` (hoy trabajador o analista) |
+| `worker` | POST admin principal (crea un admin de campaña, `campaign` obligatorio) o `equipo.gestionar` (crea un operador de su campaña) | `name,last,email,phone?`, y `campaign` en el primer caso; el rol lo decide el servidor. `message` nombra a la persona y el correo de la invitación (T80). Antes: `role` (`phone` vacío o 9 cifras que empiezan por 6, 7, 8 o 9; igual en `worker-edit`); `role` debe ser un código de `roles` con `asignable=1` (hoy trabajador o analista) |
 | `campaign` | POST `organizacion.gestionar` | `id?`, `name,zone,start,end,active,public,radius,medium,high`. `zone` es el nombre: se reutiliza la zona si existe. `medium/high` se guardan en `campana_umbrales` |
 | `device` | POST `organizacion.gestionar` | `id?`, `name,address,worker,campaign,active,simulated`; `worker` debe tener el permiso `mediciones.registrar` |
 | `device-delete` | POST `equipo.gestionar` | `id`. Solo sensores de la campaña de quien llama. Sin mediciones reales, borra el sensor con sus asignaciones, lecturas simuladas y baterías (`deleted=true`); con mediciones reales no se pierden: lo da de baja y cierra su asignación (`deleted=false`). Respuesta `ok,deleted,message` |
 | `worker-delete` | POST admin principal (sus admins de campaña) o `equipo.gestionar` (sus operadores) | `id`. Sin historial (ninguna asignación ni aviso) borra la cuenta: también cancela una invitación sin usar. Con historial la anonimiza y desactiva (`Cuenta eliminada`, correo libre, sin campaña), cierra su asignación y sus sesiones; sus lecturas conservan la asignación histórica. Respuesta `ok,message` |
+| `campaign-settings` | POST `equipo.gestionar` | `public,radius,medium,high` de la campaña de quien llama. T79/T80: 422 con mensaje y `field` si `medium`/`high` no están entre 0 y 500 ppb (`medium`/`high`), si `high` no supera a `medium` o si `radius` no es un entero de 20 a 100 m (`radius`) |
+| `campaign-extend` | POST `equipo.gestionar` | T79: `end` (`YYYY-MM-DD`). Amplía la fecha de fin de **su** campaña: solo hacia delante (posterior al fin actual), no en el pasado y como mucho un año más que el fin actual; si no, 422 con `field: end`. Respuesta `ok,id,end,message`. Nombre, zona e inicio siguen siendo del admin principal (`campaign`) |
+| `worker-import` | POST `equipo.gestionar` (no el admin principal) | T81: `rows` (1–50 por petición; la web parte la lista de un archivo, hasta 200 personas, en tandas de 50 porque el cuerpo admite 16 KB) con `name,last,email,phone?` cada una. Cada fila pasa por el mismo alta que `worker` (operador de la campaña de quien llama, con su invitación); una fila con error no para a las demás. Respuesta `ok,created[{row,id,email}],errors[{row,email,error}],message`. Límite: 40 peticiones por hora y cuenta |
 | `readings` | GET `informes.ver` | `type` (14, 12 o `all`), `campaign,devices` (IDs con comas), `zone` (nombre de zona), `from,to`. Cada fila incluye `tipo`; los umbrales son `null` en magnitudes sin umbral (temperatura). Solo lecturas válidas; aparte, `discarded` lista (máximo 500) las descartadas del mismo filtro con `motivo_descarte`, para el bloque «Mediciones descartadas» del informe (no se incluye al exportar CSV) |
 | `map` | GET `mapa.organizacion` | Mismo formato de mapa público (también `magnitude`) y, además, `dispositivo_id` y `dispositivo` (nombre del sensor) en cada medición, para dibujar la ruta de un sensor. Sin `informes.ver` solo ve sus propias asignaciones |
 | `compare` | GET `informes.ver` | T73: `period` (24, 168 o 720 horas). Mismo cálculo y formato que `public.php?action=compare`, pero con los datos de **la campaña de quien llama** (publicados o no) y nada de otras campañas u organizaciones; cada zona lleva además `campana` (nombre). 403 sin `informes.ver`; 422 con otro periodo |
@@ -44,7 +47,7 @@ Todo POST del panel requiere CSRF. El rol, sus permisos y la organización se co
 
 ## Campo Android: `field.php`
 
-Requiere el permiso `mediciones.registrar` (igual que `sensor-link.php`). GET devuelve `assignments` vigentes, con `zona`, `umbral_medio` y `umbral_alto` del ozono (los de la campaña o, si no tiene, los de referencia). GET `?action=history` devuelve hasta 1.000 lecturas válidas de las asignaciones actuales y anteriores del trabajador. Se valida token, activación y función.
+Requiere el permiso `mediciones.registrar` (igual que `sensor-link.php`). GET devuelve `assignments` vigentes (y, de paso, avisa por correo de las invitaciones caducadas pendientes de avisar: T77, ver [registro y cuentas](registro-y-cuentas.md)), con `zona`, `umbral_medio` y `umbral_alto` del ozono (los de la campaña o, si no tiene, los de referencia). GET `?action=history` devuelve hasta 1.000 lecturas válidas de las asignaciones actuales y anteriores del trabajador. Se valida token, activación y función.
 
 POST incluye:
 
@@ -96,10 +99,10 @@ GET `?action=services` devuelve los catálogos del formulario comercial:
 - `durations`: duraciones que se ofrecen para un estudio.
 
 POST `?action=request` (máximo 8 por hora y dirección):
-- Obligatorios: `interest` (código de servicio), `orgType`, `entity`, `contact`, `email`, `municipality`, `province` (de `provinces`), `zone`, `objectives` (lista no vacía de códigos), `needs` (máximo 6.000 caracteres) y `consent: true`.
+- Obligatorios: `interest` (código de servicio), `orgType`, `entity`, `contact`, `email`, `municipality`, `province` (de `provinces`), `needs` (máximo 6.000 caracteres) y `consent: true`. `zone` y `objectives` (lista no vacía de códigos) son obligatorios solo en servicios con `mide_superficie` (estudio); en kits y asesoramiento son opcionales (T78: el formulario por pasos ya no los pide ahí) y, si llegan, se validan y se guardan igual.
 - `results` es opcional: lista (máximo 20) de códigos de `results` con los resultados o informes que espera el cliente. Un código que no existe devuelve 422 con `field: "results"`.
 - `phone` es opcional. Si se envía, son 9 cifras que empiezan por 6, 7, 8 o 9, sin prefijo ni espacios.
-- Solo en servicios con `mide_superficie` (estudio): `duration` (de `durations`) es obligatoria; `surface` (m², mayor que 0) y `startMonth` (`AAAA-MM`, no anterior al mes actual) son opcionales. En el resto de servicios estos campos se ignoran.
+- Solo en servicios con `mide_superficie` (estudio): `duration` (de `durations`) es obligatoria; `surface` (m², mayor que 0) y `startMonth` (`AAAA-MM`, no anterior al mes actual) son opcionales; desde T78 la web ya no envía `startMonth`, pero se sigue aceptando. En el resto de servicios estos campos se ignoran.
 - No se pide cantidad de sensor: la recomienda Código Norte.
 - `website` es un campo trampa. Si llega con texto, se responde 201 sin guardar nada.
 

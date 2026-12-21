@@ -263,20 +263,29 @@ public final class NoticeScreens {
         if (!status.isEmpty()) { status(head, status); ui.link(head, "Volver a cargar", () -> activity.openNotice(notice.id)); }
 
         // Mensajes: los tuyos a la derecha en verde claro; los de la otra persona a la izquierda en blanco.
+        // T82: cada burbuja mide lo que su texto (como mucho el 80 % del ancho) y la tuya va pegada a la derecha
+        // con el texto alineado a la derecha.
+        int maxText = (int) (activity.getResources().getDisplayMetrics().widthPixels * 0.8f) - ui.dp(28 + 40);
         for (Notices.Message message : notice.messages) {
             LinearLayout bubble = ui.column();
             bubble.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12));
             bubble.setBackground(ui.shape(message.mine ? SOFT : WHITE, 26, message.mine ? 0 : LINE));
-            bubble.addView(ui.text(message.mine ? "Tú" : message.author, 13, true, message.mine ? GREEN : INK));
+            int side = message.mine ? Gravity.END : Gravity.START;
+            bubble.setGravity(side);
+            TextView author = ui.text(message.mine ? "Tú" : message.author, 13, true, message.mine ? GREEN : INK);
             TextView text = ui.text(message.text, 15, false, INK);
             text.setPadding(0, ui.dp(4), 0, ui.dp(4));
             text.setLineSpacing(ui.dp(2), 1);
             text.setTextIsSelectable(true);
-            bubble.addView(text);
-            bubble.addView(ui.text(Quality.when(Quality.utc(message.createdAt)), 11, false, MUTED));
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+            TextView time = ui.text(Quality.when(Quality.utc(message.createdAt)), 11, false, MUTED);
+            for (TextView line : new TextView[] {author, text, time}) {
+                line.setMaxWidth(maxText);
+                line.setGravity(side);
+                bubble.addView(line, new LinearLayout.LayoutParams(-2, -2));
+            }
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
             params.bottomMargin = ui.dp(10);
-            if (message.mine) params.leftMargin = ui.dp(activity.getResources().getConfiguration().fontScale >= 1.5f ? 12 : 32); else params.rightMargin = ui.dp(activity.getResources().getConfiguration().fontScale >= 1.5f ? 12 : 32);
+            params.gravity = side;
             body.addView(bubble, params);
         }
 

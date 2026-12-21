@@ -215,7 +215,35 @@ window.AeriqAuth = AeriqAuth;
 //
 // ----------------------------------------------------------------
 function aeriqStatus(node,msg,tone='info'){
-  if(!node)return;node.textContent=msg||'';
+  if(!node)return;
+  // T80: en los mensajes marcados con data-toast (p. ej. el del panel) el resultado de guardar o el error salen
+  // también en un aviso flotante, porque el texto queda arriba del todo y no se ve si se ha bajado. El «guardado»
+  // solo va en el aviso; el error se deja además escrito arriba.
+  if(msg&&tone!=='info'&&node.hasAttribute('data-toast')){aeriqToast(msg,tone);if(tone==='ok'){node.textContent='';delete node.dataset.tone;return;}}
+  node.textContent=msg||'';
   if(msg&&tone!=='info')node.dataset.tone=tone;else delete node.dataset.tone;
 }
 window.aeriqStatus=aeriqStatus;
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// msg: Text, tone: Datos --> aeriqToast()
+//
+// T80: aviso flotante abajo de la pantalla, se vea la parte de la página que se vea. El de guardado se va solo a
+// los 5 s; el de error dura 10 s y se puede cerrar antes. Los lectores de pantalla lo anuncian (status o alert).
+//
+// ----------------------------------------------------------------
+function aeriqToast(msg,tone='info'){
+  let box=document.querySelector('#aeriq-toast');
+  if(!box){
+    box=document.createElement('div');box.id='aeriq-toast';box.className='aeriq-toast';box.hidden=true;
+    const text=document.createElement('p'),close=document.createElement('button');
+    close.type='button';close.className='aeriq-toast-close';close.setAttribute('aria-label','Cerrar aviso');close.textContent='×';
+    close.onclick=()=>{box.classList.remove('show');clearTimeout(aeriqToast.t);aeriqToast.t=setTimeout(()=>{box.hidden=true;},200);};
+    box.append(text,close);document.body.append(box);
+  }
+  box.querySelector('p').textContent=msg;box.dataset.tone=tone;box.setAttribute('role',tone==='error'?'alert':'status');
+  box.hidden=false;requestAnimationFrame(()=>box.classList.add('show'));
+  clearTimeout(aeriqToast.t);aeriqToast.t=setTimeout(()=>box.querySelector('.aeriq-toast-close').click(),tone==='error'?10000:5000);
+}
+window.aeriqToast=aeriqToast;

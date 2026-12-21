@@ -23,6 +23,7 @@ Este índice reúne la documentación técnica y funcional del sistema: arquitec
 | [Despliegue](despliegue.md) | Instalación nueva, conservación de datos y configuración |
 | [Pruebas](pruebas.md) | Comandos y límites de la evidencia |
 | [Historias](historias-usuario.md) | Cobertura HU01–HU30 |
+| [Registro y cuentas](registro-y-cuentas.md) | Quién da de alta a quién, invitación, caducidad, activación y avisos por correo |
 | [Tareas](tareas-sprint.md) | Resultado de T13–T30 y pendientes |
 | [Estado](estado.md) | Situación de la revisión actual |
 | [Contribución](contribucion.md) | Dónde modificar cada responsabilidad |

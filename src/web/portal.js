@@ -43,8 +43,9 @@ const levelOf=r=>r.umbral_medio===null||r.umbral_medio===undefined?'—':AeriqDo
 //
 // ----------------------------------------------------------------
 const el=(tag,text)=>{const n=document.createElement(tag);if(text instanceof Node)n.append(text);else if(text!==undefined)n.textContent=String(text??'—');return n;};
-// Estado de una campaña según sus fechas (lo calcula el servidor).
-const STATE={activa:['Activa','pill-on'],programada:['Programada','pill-soon'],finalizada:['Finalizada','pill-off']};
+// Estado de una campaña según sus fechas (lo calcula el servidor). T79: los nombres que se acordaron son
+// «Próximamente», «Activa» e «Inactiva» (antes «Programada», «Activa» y «Finalizada»); el código del servidor no cambia.
+const STATE={activa:['Activa','pill-on'],programada:['Próximamente','pill-soon'],finalizada:['Inactiva','pill-off']};
 // ----------------------------------------------------------------
 //
 // # effects: modifica la página (DOM)
@@ -57,7 +58,7 @@ const statePill=c=>{const [t,k]=STATE[c.estado]||STATE.activa;const s=document.c
 // c: Datos --> stateText() --> Text
 //
 // ----------------------------------------------------------------
-const stateText=c=>c.estado==='programada'?'Programada · empieza el '+c.inicio:c.estado==='finalizada'?'Campaña finalizada':'Campaña activa';
+const stateText=c=>c.estado==='programada'?'Próximamente · empieza el '+AeriqDomain.when(c.inicio,{hour:false}):c.estado==='finalizada'?'Inactiva · terminó el '+AeriqDomain.when(c.fin,{hour:false}):'Activa';
 // ----------------------------------------------------------------
 //
 // # effects: modifica la página (DOM)
@@ -178,6 +179,7 @@ async function refresh(){
     set('my-campaign-devices',dashboard.devices.filter(d=>Number(d.activo)&&d.trabajador_id).length);
     set('my-campaign-public',Number(mine.publicar)?'Sí':'No');
     fill(document.querySelector('#campaign-settings-form'),{medium:mine.umbral_medio,high:mine.umbral_alto,radius:mine.radio_m,public:mine.publicar},false);
+    syncRanges();myCampaignData=mine;
   }
   const pick=document.querySelector('#report-device');
   if(pick){const keep=new Set([...pick.querySelectorAll('input:checked')].map(i=>i.value));pick.replaceChildren();
@@ -187,6 +189,58 @@ async function refresh(){
   for(const [id,n] of [['report-campaign',dashboard.campaigns.length],['report-zone',(dashboard.zones||[]).length]]){const l=document.getElementById(id)?.closest('label');if(l)l.hidden=n<=1;}
   table(document.querySelector('#campaigns-list'),['Campaña','Zona','Fechas','Estado','Admin','Mapa público'],dashboard.campaigns.map(c=>({cells:[c.nombre,c.zona,c.inicio+' — '+c.fin,statePill(c),c.admin_nombre||'Sin admin',Number(c.publicar)?'Sí':'No'],source:c})),can(me,'campanas.gestionar')?c=>{const f=document.querySelector('#campaign-form');f.reset();fill(f,{id:c.id,name:c.nombre,zone:c.zona,start:c.inicio,end:c.fin});campaignMode(c);f.scrollIntoView({behavior:'smooth',block:'center'});}:null);
 }
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// syncRanges()
+//
+// T79: cada slider de «Ajustes de la campaña» va unido a su número: mover uno cambia el otro. Además comprueba
+// los rangos en el navegador con un mensaje claro (el servidor vuelve a comprobarlos, T80).
+//
+// ----------------------------------------------------------------
+function syncRanges(){
+  for(const r of document.querySelectorAll('input[type="range"][data-range-for]')){const n=document.getElementById(r.dataset.rangeFor);if(n&&n.value!=='')r.value=n.value;}
+  checkSettings();
+}
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// checkSettings()
+//
+// ----------------------------------------------------------------
+function checkSettings(){
+  const f=document.querySelector('#campaign-settings-form');if(!f)return;
+  const mid=f.elements.medium,high=f.elements.high,radius=f.elements.radius,n=v=>v.value===''?NaN:Number(v.value);
+  mid.setCustomValidity(Number.isFinite(n(mid))&&n(mid)>=0&&n(mid)<=500?'':'El umbral moderado debe estar entre 0 y 500 ppb.');
+  high.setCustomValidity(!(Number.isFinite(n(high))&&n(high)>=0&&n(high)<=500)?'El umbral alto debe estar entre 0 y 500 ppb.':n(high)<=n(mid)?'El umbral alto debe superar al moderado.':'');
+  radius.setCustomValidity(Number.isInteger(n(radius))&&n(radius)>=20&&n(radius)<=100?'':'La distancia de interpolación debe estar entre 20 y 100 m.');
+}
+for(const r of document.querySelectorAll('input[type="range"][data-range-for]')){
+  const n=document.getElementById(r.dataset.rangeFor);if(!n)continue;
+  r.addEventListener('input',()=>{n.value=r.value;checkSettings();});
+  n.addEventListener('input',()=>{if(n.value!==''&&Number(n.value)>=Number(r.min)&&Number(n.value)<=Number(r.max))r.value=n.value;checkSettings();});
+}
+// T80: si algo no vale, se dice al momento con un aviso visible, además de la marca junto al campo.
+document.querySelector('#campaign-settings-form')?.addEventListener('invalid',e=>{const f=e.target;if(f.validationMessage&&!checkSettings.shown){checkSettings.shown=true;aeriqToast(f.validationMessage,'error');setTimeout(()=>{checkSettings.shown=false;},300);}},true);
+// T79: la tarjeta «Mapa público» baja hasta sus ajustes y pone el foco en el interruptor.
+for(const a of document.querySelectorAll('[data-scroll-to]'))a.addEventListener('click',e=>{const t=document.getElementById(a.dataset.scrollTo);if(!t)return;e.preventDefault();
+  t.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});setTimeout(()=>t.querySelector('[role="switch"]')?.focus({preventScroll:true}),400);});
+// T79: ampliar la fecha de fin de la campaña (admin de campaña, solo su campaña y solo hacia delante).
+let myCampaignData=null;
+document.querySelector('#campaign-extend-open')?.addEventListener('click',()=>{
+  const c=myCampaignData;if(!c)return;const f=document.querySelector('#extend-form'),input=f.elements.end;
+  const next=d=>{const x=new Date(d+'T00:00:00Z');x.setUTCDate(x.getUTCDate()+1);return x.toISOString().slice(0,10);};
+  const today=new Date().toISOString().slice(0,10),min=next(c.fin>today?c.fin:today);
+  input.min=min;const week=new Date(min+'T00:00:00Z');week.setUTCDate(week.getUTCDate()+6);input.value=week.toISOString().slice(0,10);
+  document.querySelector('#extend-text').textContent=`Ahora termina el ${AeriqDomain.when(c.fin,{hour:false})}. Elige una fecha posterior; las lecturas ya guardadas no cambian.`;
+  document.querySelector('#extend-modal').showModal();
+});
+document.querySelector('#extend-cancel')?.addEventListener('click',()=>document.querySelector('#extend-modal').close());
+document.querySelector('#extend-form')?.addEventListener('submit',async e=>{
+  e.preventDefault();const f=e.currentTarget,b=f.querySelector('[type="submit"]');if(!f.reportValidity())return;b.disabled=true;
+  try{const r=await Aeriq.portal('campaign-extend',{end:f.elements.end.value});document.querySelector('#extend-modal').close();await refresh();aeriqStatus(portalFeedback,r.message,'ok');}
+  catch(error){aeriqStatus(portalFeedback,error.message,'error');}finally{b.disabled=false;}
+});
 // Botones que llevan a un panel desplegable (p. ej. «Añadir operador» en Mi campaña): lo abren y ponen el cursor
 // en su primer campo.
 for(const link of document.querySelectorAll('[data-open]'))link.addEventListener('click',()=>{const d=document.getElementById(link.dataset.open);
@@ -222,7 +276,26 @@ function accessText(w){
 // w: R --> contact() --> Elemento
 //
 // ----------------------------------------------------------------
-function contact(w){const box=document.createElement('div');box.append(w.email);if(w.telefono){const t=document.createElement('small');t.className='cell-sub';t.textContent=w.telefono;box.append(t);}return box;}
+function contact(w){
+  // T81: el correo y el teléfono se pueden pulsar para escribir o llamar.
+  const box=document.createElement('div'),mail=document.createElement('a');mail.href='mailto:'+w.email;mail.textContent=w.email;box.append(mail);
+  if(w.telefono){const t=document.createElement('a');t.className='cell-sub';t.href='tel:'+w.telefono;t.textContent=w.telefono;box.append(t);}return box;
+}
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// text: Text, icon: Text, cls: Text --> iconButton() --> Elemento
+//
+// T81: botón de acción de la tabla con icono y texto.
+//
+// ----------------------------------------------------------------
+function iconButton(text,icon,cls='text-link'){
+  const b=document.createElement('button');b.type='button';b.className=cls+' icon-action';
+  b.insertAdjacentHTML('afterbegin',`<svg aria-hidden="true"><use href="#${icon}"/></svg>`);b.append(el('span',text));return b;
+}
+// T81: estado de la tabla de Equipo (búsqueda, filtros de columna y orden). Por defecto, los más recientes primero.
+const workerView={q:'',access:'',third:'',sort:'',dir:1};
+const ACCESS_RANK={'Invitación caducada':0,'Invitación pendiente':1,'Sin activar':2,'Activo':3,'Desactivado':4};
 // ----------------------------------------------------------------
 //
 // # effects: accede a la red, modifica la página (DOM)
@@ -233,43 +306,108 @@ function renderWorkers(){
   const host=document.querySelector('#workers-list');host.replaceChildren();
   const manages=can(me,'campanas.gestionar')?'admin_campana':can(me,'equipo.gestionar')?'trabajador':null;
   document.querySelector('#workers-title').textContent=manages==='trabajador'?'Operadores de tu campaña':'Admins de campaña';
-  const t=el('table');t.className='devices-table';const head=el('tr');
-  for(const h of ['Nombre','Contacto',...(manages==='trabajador'?['Sensor']:['Campaña']),'Acceso',...(manages?['Acciones']:[])])head.append(el('th',h));t.append(head);
-  // El admin de campaña ve solo a sus operadores (no a sí mismo). Los más recientes primero: quien se acaba de
-  // añadir aparece arriba (el id crece con cada alta).
-  for(const w of dashboard.workers.filter(w=>!manages||w.rol===manages).sort((a,b)=>Number(b.id)-Number(a.id))){
-    const tr=el('tr'),access=accessText(w),state=el('span',access);
-    // Invitación pendiente en amarillo y caducada en rojo, para ver de un vistazo a quién le falta entrar.
-    state.className='access-state'+({'Invitación pendiente':' pill pill-soon','Invitación caducada':' pill pill-expired'}[access]||'');
-    for(const v of [w.nombre+' '+w.apellidos,contact(w),...(manages==='trabajador'?[w.sensor||'Sin sensor']:[w.campana||'Sin campaña']),state])tr.append(el('td',v));
-    // Cuenta desactivada: la fila se ve apagada (gris); las acciones siguen igual para poder reactivarla.
-    if(access==='Desactivado'){tr.classList.add('row-off');tr.title='Cuenta desactivada';}
-    if(manages){
-      const td=el('td');td.className='row-actions';
-      if(w.rol===manages){
-        // ----------------------------------------------------------------
-        //
-        // # effects: modifica la página (DOM)
-        // text: Text, run: Datos, cls: Text --> act()
-        //
-        // ----------------------------------------------------------------
-        const act=(text,run,cls='text-link')=>{const b=el('button',text);b.type='button';b.className=cls;b.onclick=()=>run(b);td.append(b);};
-        const call=async(b,action,body)=>{b.disabled=true;try{const r=await Aeriq.portal(action,body);aeriqStatus(portalFeedback,r.message||'Cambios guardados.','ok');await refresh();dispatchEvent(new Event('aeriq:team-changed'));}catch(e){aeriqStatus(portalFeedback,e.message,'error');b.disabled=false;}};
-        act('Editar',()=>editWorker(w));
-        if(!Number(w.verificado))act('Reenviar invitación',b=>call(b,'worker-invite',{id:w.id}));
-        else if(Number(w.activo))act('Desactivar',b=>{
-          // Doble pulsación en lugar de un diálogo del navegador.
-          if(b.dataset.confirm){call(b,'worker-status',{id:w.id,active:false});return;}
-          b.dataset.confirm='1';b.textContent='¿Seguro? Pulsa otra vez';setTimeout(()=>{delete b.dataset.confirm;b.textContent='Desactivar';},4000);
-        },'text-link danger-link');
-        else act('Reactivar',b=>call(b,'worker-status',{id:w.id,active:true}));
-      }
-      tr.append(td);
-    }
-    t.append(tr);
+  const thirdLabel=manages==='trabajador'?'Sensor':'Campaña',third=w=>manages==='trabajador'?(w.sensor||'Sin sensor'):(w.campana||'Sin campaña');
+  // El admin de campaña ve solo a sus operadores (no a sí mismo).
+  const people=dashboard.workers.filter(w=>!manages||w.rol===manages);
+  // Buscador encima de la tabla; los filtros de «Acceso» y de la tercera columna van en su propio título.
+  const bar=el('div');bar.className='device-filters';
+  const searchWrap=el('label');searchWrap.className='search-control device-search';
+  const search=el('input');search.type='search';search.placeholder='Buscar por nombre, correo o teléfono';search.setAttribute('aria-label','Buscar en el equipo');search.value=workerView.q;
+  searchWrap.append(search);bar.append(searchWrap);
+  const clear=el('button','Quitar filtros');clear.type='button';clear.className='text-link';bar.append(clear);
+  const t=el('table');t.className='devices-table workers-table';const thead=el('thead'),tbody=el('tbody'),head=el('tr');thead.append(head);t.append(thead,tbody);
+  const bottom=el('div');bottom.className='table-bottom';
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // key: Text, label: Text, filter: Datos --> th() --> Elemento
+  //
+  // Cabecera: pulsar el título ordena (una vez ascendente, otra descendente); si lleva filtro, debajo un selector.
+  //
+  // ----------------------------------------------------------------
+  const sorters=[];
+  const th=(key,label,filter)=>{
+    const cell=el('th');
+    if(key){const b=el('button');b.type='button';b.className='sort-button';b.append(el('span',label),el('span',''));b.lastChild.className='sort-arrow';
+      b.onclick=()=>{if(workerView.sort===key)workerView.dir*=-1;else{workerView.sort=key;workerView.dir=1;}draw();};cell.append(b);sorters.push({cell,b,key,label});}
+    else cell.textContent=label;
+    if(filter){const sel=el('select');sel.className='th-filter';sel.setAttribute('aria-label','Filtrar por '+label.toLowerCase());
+      for(const [v,txt] of filter.options)sel.add(new Option(txt,v));sel.value=workerView[filter.name];
+      sel.onchange=()=>{workerView[filter.name]=sel.value;draw();};cell.append(sel);filter.node=sel;}
+    head.append(cell);
+  };
+  const thirdValues=[...new Set(people.map(third))].sort((a,b)=>a.localeCompare(b,'es'));
+  const accessFilter={name:'access',options:[['','Todos'],...Object.keys(ACCESS_RANK).filter(k=>people.some(w=>accessText(w)===k)).map(k=>[k,k])]};
+  const thirdFilter={name:'third',options:[['','Todos'],...thirdValues.map(v=>[v,v])]};
+  th('name','Nombre');th(null,'Contacto');th('third',thirdLabel,thirdFilter);th('access','Acceso',accessFilter);if(manages)th(null,'Acciones');
+  if(!accessFilter.options.some(([v])=>v===workerView.access))workerView.access='';
+  if(!thirdFilter.options.some(([v])=>v===workerView.third))workerView.third='';
+  accessFilter.node.value=workerView.access;thirdFilter.node.value=workerView.third;
+  const keyOf={name:w=>`${w.nombre} ${w.apellidos}`.toLocaleLowerCase('es'),third:w=>third(w).toLocaleLowerCase('es'),access:w=>ACCESS_RANK[accessText(w)]??9};
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // draw()
+  //
+  // ----------------------------------------------------------------
+  function draw(){
+    const q=workerView.q.trim().toLocaleLowerCase('es');
+    const shown=people.filter(w=>(!workerView.access||accessText(w)===workerView.access)&&(!workerView.third||third(w)===workerView.third)
+      &&(!q||`${w.nombre} ${w.apellidos} ${w.email} ${w.telefono||''}`.toLocaleLowerCase('es').includes(q)));
+    // Sin orden elegido: los más recientes primero (el id crece con cada alta), así quien se acaba de añadir sale arriba.
+    shown.sort((a,b)=>{if(!workerView.sort)return Number(b.id)-Number(a.id);const x=keyOf[workerView.sort](a),y=keyOf[workerView.sort](b);return (x<y?-1:x>y?1:0)*workerView.dir||Number(b.id)-Number(a.id);});
+    tbody.replaceChildren();
+    for(const w of shown)tbody.append(workerRow(w,manages));
+    if(!shown.length){const tr=el('tr'),td=el('td',people.length?'Nadie coincide con los filtros.':(manages==='trabajador'?'Todavía no hay operadores en tu campaña.':'Todavía no hay admins de campaña.'));td.colSpan=manages?5:4;tr.append(td);tbody.append(tr);}
+    for(const h of sorters){const on=workerView.sort===h.key;h.cell.setAttribute('aria-sort',on?(workerView.dir>0?'ascending':'descending'):'none');
+      h.b.querySelector('.sort-arrow').textContent=on?(workerView.dir>0?'▲':'▼'):'';h.b.setAttribute('aria-label',`Ordenar por ${h.label}`+(on?(workerView.dir>0?', ahora ascendente':', ahora descendente'):''));}
+    bottom.textContent=`${shown.length} de ${people.length} ${people.length===1?'persona':'personas'}`+(workerView.sort?'':' · los más recientes primero');
+    clear.hidden=!(workerView.q||workerView.access||workerView.third||workerView.sort);
   }
-  host.append(t);
+  search.oninput=()=>{workerView.q=search.value;draw();};
+  clear.onclick=()=>{Object.assign(workerView,{q:'',access:'',third:'',sort:'',dir:1});search.value='';accessFilter.node.value='';thirdFilter.node.value='';draw();};
+  const scroll=el('div');scroll.className='table-scroll';scroll.append(t);
+  host.classList.remove('table-scroll');host.append(bar,scroll,bottom);draw();
 }
+// ----------------------------------------------------------------
+//
+// # effects: accede a la red, modifica la página (DOM)
+// w: R, manages: Text --> workerRow() --> Elemento
+//
+// ----------------------------------------------------------------
+function workerRow(w,manages){
+  const tr=el('tr'),access=accessText(w),state=el('span',access);
+  // Invitación pendiente en amarillo y caducada en rojo, para ver de un vistazo a quién le falta entrar.
+  state.className='access-state'+({'Invitación pendiente':' pill pill-soon','Invitación caducada':' pill pill-expired'}[access]||'');
+  for(const v of [w.nombre+' '+w.apellidos,contact(w),...(manages==='trabajador'?[w.sensor||'Sin sensor']:[w.campana||'Sin campaña']),state])tr.append(el('td',v));
+  // Cuenta desactivada: la fila se ve apagada (gris); las acciones siguen igual para poder reactivarla.
+  if(access==='Desactivado'){tr.classList.add('row-off');tr.title='Cuenta desactivada';}
+  if(!manages)return tr;
+  const td=el('td');td.className='row-actions';tr.append(td);
+  if(w.rol!==manages)return tr;
+  const name=`${w.nombre} ${w.apellidos}`.trim();
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // text: Text, icon: Text, run: Datos, cls: Text --> act()
+  //
+  // ----------------------------------------------------------------
+  const act=(text,icon,run,cls)=>{const b=iconButton(text,icon,cls);b.setAttribute('aria-label',`${text}: ${name}`);b.onclick=()=>run(b);td.append(b);};
+  const call=async(b,action,body)=>{b.disabled=true;try{const r=await Aeriq.portal(action,body);await refresh();aeriqStatus(portalFeedback,r.message||'Cambios guardados.','ok');dispatchEvent(new Event('aeriq:team-changed'));}catch(e){aeriqStatus(portalFeedback,e.message,'error');b.disabled=false;}};
+  act('Editar','i-edit',()=>editWorker(w));
+  // T81: escribir un aviso a esta persona (correo interno del panel), si se le puede escribir.
+  if(window.AeriqNotices?.canWrite(w.id))act('Escribir','i-mail',()=>window.AeriqNotices.compose(w.id,''));
+  if(!Number(w.verificado))act('Reenviar invitación','i-send',b=>call(b,'worker-invite',{id:w.id}));
+  else if(Number(w.activo))act('Desactivar','i-power',async b=>{
+    // T81: ventana de Aceptar / Cancelar en lugar de pulsar dos veces.
+    const ok=await aeriqConfirm({title:`¿Desactivar la cuenta de ${name}?`,text:'No podrá entrar en la web ni en la app hasta que la reactives. Sus lecturas se conservan.',accept:'Aceptar'});
+    if(ok)call(b,'worker-status',{id:w.id,active:false});
+  },'text-link danger-link');
+  else act('Reactivar','i-undo',b=>call(b,'worker-status',{id:w.id,active:true}));
+  return tr;
+}
+// T81: «Escribir» aparece cuando ya se sabe a quién se puede escribir (llega aparte, con los avisos).
+addEventListener('aeriq:contacts-ready',()=>{if(dashboard.workers)renderWorkers();});
 // ----------------------------------------------------------------
 //
 // # effects: modifica la página (DOM)
@@ -317,10 +455,25 @@ document.querySelector('#worker-edit-form')?.addEventListener('submit',async e=>
 //
 // ----------------------------------------------------------------
 function progress(c,prefix){
+  steps(c,prefix);
   const day=864e5,start=Date.parse(c.inicio+'T00:00:00Z'),end=Date.parse(c.fin+'T00:00:00Z')+day,now=Date.now(),total=Math.max(1,Math.round((end-start)/day));
   const done=Math.min(total,Math.max(0,Math.floor((now-start)/day)+1)),left=Math.max(0,Math.ceil((end-now)/day));
   const bar=document.querySelector(`#${prefix}-progress span`);if(bar)bar.style.width=(now<start?0:Math.round(done/total*100))+'%';
   const text=document.getElementById(prefix+'-days');if(text)text.textContent=now<start?`Empieza en ${Math.ceil((start-now)/day)} días · dura ${total} días`:now>=end?`Terminada · duró ${total} días`:`Día ${done} de ${total} · quedan ${left} días`;
+}
+// ----------------------------------------------------------------
+//
+// # effects: modifica la página (DOM)
+// c: Datos, prefix: Text --> steps()
+//
+// T79: las tres fases de la campaña (Próximamente → Activa → Inactiva) con la actual marcada, para ver en qué
+// paso está sin leer fechas.
+//
+// ----------------------------------------------------------------
+function steps(c,prefix){
+  const host=document.getElementById(prefix+'-steps');if(!host)return;
+  const order=['programada','activa','finalizada'],now=Math.max(0,order.indexOf(c.estado||'activa'));
+  host.replaceChildren(...order.map((k,i)=>{const li=el('li',STATE[k][0]);li.className=i<now?'done':i===now?'current':'';if(i===now)li.setAttribute('aria-current','step');return li;}));
 }
 // ----------------------------------------------------------------
 //
@@ -435,6 +588,8 @@ document.querySelector('#campaign-cancel')?.addEventListener('click',()=>documen
 function catalogs(){
   // El servidor decide qué rol crea esta cuenta: admin de campaña u operador.
   const title=document.querySelector('#worker-title');if(title)title.textContent=can(me,'campanas.gestionar')?'Asignar admin de campaña':'Añadir operador';
+  // T81: quién recibe el correo, según a quién se esté dando de alta.
+  const note=document.querySelector('#worker-note');if(note)note.textContent=(can(me,'campanas.gestionar')?'El admin de campaña':'El operador')+' recibirá por correo una contraseña temporal única y tendrá que cambiarla en el primer acceso.';
   const link=document.querySelector('#workers-link');if(link&&can(me,'campanas.gestionar'))link.textContent='Admins de campaña';
   const list=document.querySelector('#zone-options');if(list)list.replaceChildren(...(dashboard.zones||[]).map(z=>new Option(z.nombre,z.nombre)));
   const zone=document.querySelector('#report-zone');
@@ -1106,7 +1261,8 @@ document.querySelector('#requests-search')?.addEventListener('input',e=>{req.q=e
   else {await refresh();if(can(user,'solicitudes.gestionar')){await commercial();watchRequests();}
   // La flota (sección «Dispositivos sensor») se carga aparte; al guardar un AERIQ se refrescan los contadores.
   if(typeof initFleet==='function'&&can(user,'equipo.gestionar')){void initFleet();addEventListener('aeriq:fleet-changed',()=>void refresh());}}
-  aeriqStatus(portalFeedback,'Sesión autorizada · '+(user.roleName||user.role));
+  // T79: ya no se escribe «Sesión autorizada»; solo se quita el «Comprobando acceso…» del principio.
+  aeriqStatus(portalFeedback,'');
 
   // ================================================================
   // BLOQUE · Arranque del panel

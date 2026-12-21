@@ -16,6 +16,7 @@
 --     desde su enlace (solicitud_respuestas, solicitudes.clave_chat y visto_admin_en).
 --   · Solicitudes: catálogo de resultados o informes pedidos
 --     (resultados_solicitud, solicitud_resultados) y vista_solicitudes.
+--   · T77: usuarios.invitacion_avisada_en (aviso de invitación caducada).
 -- Se importa en phpMyAdmin con la base seleccionada. Se puede repetir.
 -- En una instalación nueva no hace falta: 1-instalar.sql ya lo incluye.
 -- =====================================================================
@@ -184,6 +185,10 @@ CREATE OR REPLACE VIEW vista_usuarios AS
  (SELECT GROUP_CONCAT(i.proveedor) FROM identidades_externas i WHERE i.usuario_id=u.id) AS accesos_externos
  FROM usuarios u JOIN roles r ON r.id=u.rol_id
  LEFT JOIN organizaciones o ON o.id=u.organizacion_id;
+
+-- ------------------------------------------------------------ T77: aviso de invitación caducada
+-- Marca cuándo se avisó por correo al admin de que la invitación de una cuenta caducó (solo se avisa una vez).
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS invitacion_avisada_en DATETIME NULL AFTER invitacion_expira_en;
 
 SELECT 'Base actualizada' AS resultado,
  (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE') AS tablas;

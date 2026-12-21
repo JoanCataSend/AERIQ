@@ -39,8 +39,15 @@
     <div class="request-layout">
       <section class="panel" aria-label="Formulario de solicitud" id="request-panel">
         <form id="service-form" novalidate>
+          <!-- T78: formulario en tres pasos; se ve en cuál estás y se puede volver atrás sin perder nada. -->
+          <ol class="form-steps" id="form-steps" aria-label="Pasos de la solicitud">
+            <li data-step-mark="1" aria-current="step"><span class="form-steps-num">1</span>Qué necesitas</li>
+            <li data-step-mark="2"><span class="form-steps-num">2</span>Tus datos</li>
+            <li data-step-mark="3"><span class="form-steps-num">3</span>Dónde y para qué</li>
+          </ol>
           <div class="form-summary" id="form-summary" role="alert" hidden></div>
 
+          <div class="form-step" data-step="1">
           <h2 class="form-section-title">¿Qué necesitas?</h2>
           <fieldset class="choice-group" id="interest-group" aria-describedby="interest-error">
             <legend>Me interesa</legend>
@@ -53,7 +60,9 @@
             <select name="orgType" id="org-type" required aria-describedby="orgType-error"><option value="">Selecciona una opción</option></select>
             <small class="field-error" id="orgType-error"></small>
           </label>
+          </div>
 
+          <div class="form-step" data-step="2" hidden>
           <h2 class="form-section-title">Tus datos</h2>
           <div class="form-grid">
             <label class="field">Nombre de la organización
@@ -75,7 +84,9 @@
               <small class="field-help" id="phone-help">9 cifras, sin prefijo.</small>
             </label>
           </div>
+          </div>
 
+          <div class="form-step" data-step="3" hidden>
           <h2 class="form-section-title">Dónde y para qué</h2>
           <div class="form-grid">
             <label class="field">Municipio
@@ -87,17 +98,18 @@
               <small class="field-error" id="province-error"></small>
             </label>
           </div>
-          <label class="field">Zona o instalaciones que quieres medir
+
+          <!-- Solo en los estudios (servicios que se presupuestan por zona): en un kit no hacen falta. -->
+          <div class="study-fields" data-study hidden>
+            <label class="field">Zona o instalaciones que quieres medir
             <input name="zone" required maxlength="200" placeholder="Parque central y calles del casco antiguo" aria-describedby="zone-error">
             <small class="field-error" id="zone-error"></small>
           </label>
-          <fieldset class="choice-group" id="objectives-group" aria-describedby="objectives-error">
+            <fieldset class="choice-group" id="objectives-group" aria-describedby="objectives-error">
             <legend>Objetivo de la medición <span class="optional">(marca uno o varios)</span></legend>
             <div class="check-list" id="objective-options"></div>
             <small class="field-error" id="objectives-error"></small>
           </fieldset>
-
-          <div class="study-fields" data-study hidden>
             <div class="form-grid">
               <label class="field"><span class="field-label">Superficie aproximada (m²) <span class="optional">(opcional)</span></span>
                 <input name="surface" type="number" min="1" step="any" inputmode="decimal" aria-describedby="surface-error surface-help" disabled>
@@ -107,10 +119,6 @@
               <label class="field">Duración del estudio
                 <select name="duration" id="duration" required aria-describedby="duration-error" disabled><option value="">Selecciona una duración</option></select>
                 <small class="field-error" id="duration-error"></small>
-              </label>
-              <label class="field"><span class="field-label">Inicio orientativo <span class="optional">(opcional)</span></span>
-                <input name="startMonth" type="month" aria-describedby="startMonth-error" disabled>
-                <small class="field-error" id="startMonth-error"></small>
               </label>
             </div>
           </div>
@@ -122,7 +130,12 @@
           <div class="hp" aria-hidden="true"><label>Sitio web<input name="website" tabindex="-1" autocomplete="off"></label></div>
           <label class="agree field-check"><input name="consent" type="checkbox" required aria-describedby="consent-error"> Autorizo a Código Norte a usar estos datos para gestionar y responder esta solicitud.</label>
           <small class="field-error" id="consent-error"></small>
-          <button type="submit" class="btn btn-primary" id="submit-request">Enviar solicitud</button>
+          </div>
+          <div class="form-step-nav">
+            <button type="button" class="btn btn-outline" id="step-back" hidden>Atrás</button>
+            <button type="button" class="btn btn-primary" id="step-next">Siguiente</button>
+            <button type="submit" class="btn btn-primary" id="submit-request" hidden>Enviar solicitud</button>
+          </div>
           <p id="service-feedback" class="form-feedback" role="status" aria-live="polite"></p>
         </form>
         <div class="request-success" id="request-success" hidden tabindex="-1">

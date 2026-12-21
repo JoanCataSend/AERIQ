@@ -60,10 +60,10 @@
   // ----------------------------------------------------------------
   async function load(keep){
     try{
-      const d=await Aeriq.portal('notices');state.list=d.notices;state.contacts=d.contacts;const first=!state.loaded;state.loaded=true;badge(d.unread);
+      const d=await Aeriq.portal('notices');state.list=d.notices||[];state.contacts=d.contacts||[];const first=!state.loaded;state.loaded=true;badge(d.unread);
       // T59/H14: las tablas de sensores pintan sus botones de mensaje cuando ya se sabe a quién se puede escribir.
       if(first)window.dispatchEvent(new Event('aeriq:contacts-ready'));
-      $('#notice-new').disabled=!d.contacts.length;$('#notice-new').title=d.contacts.length?'':'No hay nadie a quien puedas escribir todavía.';
+      $('#notice-new').disabled=!state.contacts.length;$('#notice-new').title=state.contacts.length?'':'No hay nadie a quien puedas escribir todavía.';
       renderList();
       if(keep&&state.selected)await open(state.selected,false);else if(!state.selected)renderEmpty();
     }catch(e){status(e.message,'error');}

@@ -9,6 +9,7 @@
 declare(strict_types=1);
 require_once __DIR__.'/AeriqMail.php';
 require_once __DIR__.'/Avisos.php';
+require_once __DIR__.'/Invitaciones.php';
 require_once __DIR__.'/RequestInbox.php';
 require_once __DIR__.'/../business_logic/DomainError.php';
 require_once __DIR__.'/../communication/MailTransport.php';
@@ -75,7 +76,9 @@ function aeriq_portal_access(array $user,string $action,string $method,array $fi
     if (str_starts_with($action,'notice')) return $access;
 
     if ($action==='campaign' && $method==='POST') return aeriq_ready($user,'campanas.gestionar');
-    if (in_array($action,['device','device-delete','campaign-settings'],true) && $method==='POST') return aeriq_ready($user,'equipo.gestionar');
+    if (in_array($action,['device','device-delete','campaign-settings','campaign-extend'],true) && $method==='POST') return aeriq_ready($user,'equipo.gestionar');
+    // T81: importar operadores (lista de Excel o CSV) solo lo hace el admin de campaña, para su campaña.
+    if ($action==='worker-import' && $method==='POST') return aeriq_ready($user,'equipo.gestionar');
     if ($action==='readings' && $method==='GET') {
         $access=aeriq_ready($user,'informes.ver');
         if (!empty($filters['export'])) aeriq_ready($user,'datos.exportar');
@@ -182,7 +185,10 @@ function aeriq_campaign_admin(int $campaign,int $except=0): ?string {
 //
 // ----------------------------------------------------------------
 function aeriq_password_changed(int $id): void {
+    // T77: si la cuenta estaba pendiente de activar, se avisa por correo a quien la gestiona (solo esa primera vez).
+    $before=aeriq_invitation_user($id);
     AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_PASSWORD_CHANGED_1,[$id]);
+    aeriq_notify_activation($before);
 }
 
 // ----------------------------------------------------------------
@@ -222,7 +228,8 @@ function aeriq_worker(array $a,array $d): array {
         if (auth_find($email)) throw new AeriqError('Ese correo ya tiene una cuenta. No se cambiará su organización.','conflict');
         AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_WORKER_2,[$org,(int)$role['id'],$campaign,$name,$last,$email,$phone,'!']);$id=(int)AeriqRepository::lastInsertId();
         aeriq_invite($id,$email);
-        AeriqRepository::commit();return ['ok'=>true,'id'=>$id,'message'=>'Invitación registrada. El servidor ha aceptado el correo; la cuenta se activará al cambiar la contraseña.'];
+        // T80: la confirmación dice a quién se ha creado y a qué correo ha ido la invitación.
+        AeriqRepository::commit();return ['ok'=>true,'id'=>$id,'message'=>"Cuenta de $name $last creada. Le hemos enviado la invitación a $email; se activará cuando elija su contraseña."];
     } catch (Throwable $e) {AeriqRepository::rollback();throw $e;}
 }
 
@@ -247,6 +254,77 @@ function aeriq_invite(int $id,string $email): void {
         ['note','Si prefieres hacerlo a mano, inicia sesión con la contraseña temporal y te pedirá cambiarla. También puedes entrar con Google usando este mismo correo. Si el acceso caduca, recupéralo desde «¿Has olvidado tu contraseña?».'],
     ],'Elige tu contraseña para empezar a usar AERIQ');
     aeriq_mail($email,'AERIQ · Invitación de tu organización',$mail['text'],null,$mail['html']);
+    // T77: una invitación nueva puede volver a avisar si caduca. Aparte, para no romper el alta si la base aún no
+    // tiene la columna (falta 3-actualizar.sql).
+    try { AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_INVITATION_RESET,[$id]); } catch (Throwable $e) { error_log('AERIQ invitacion_avisada_en: '.$e->getMessage()); }
+}
+// ----------------------------------------------------------------
+//
+// # effects: lee y escribe en la base de datos, envía correo
+// a: Acceso, d: Datos --> aeriq_worker_import() --> Datos | Error{ msg: Text }
+//
+// T81: alta de varios operadores de una vez (lista leída de un Excel o CSV en el navegador, hasta 50 por petición). Cada fila pasa por
+// aeriq_worker(), igual que el alta a mano: mismas comprobaciones y su invitación por correo. Una fila con error no
+// para a las demás; se devuelve qué filas fallaron y por qué.
+//
+// ----------------------------------------------------------------
+function aeriq_worker_import(array $a,array $d): array {
+    if (aeriq_can($a,'campanas.gestionar')) throw new AeriqError('La importación es para los operadores de una campaña: la hace su admin de campaña.','forbidden');
+    $rows=$d['rows']??null;
+    if (!is_array($rows) || !$rows) throw new AeriqError('La lista está vacía.','invalid_input','rows');
+    // Una petición admite como mucho 16 KB: la web envía la lista en tandas de 50 (hasta 200 por archivo).
+    if (count($rows)>50) throw new AeriqError('Como máximo 50 personas por envío.','invalid_input','rows');
+    // Cada alta envía un correo: con listas largas hace falta más tiempo que el de una petición normal.
+    if (function_exists('set_time_limit')) @set_time_limit(300);
+    $created=[];$errors=[];
+    foreach (array_values($rows) as $i=>$row) {
+        $row=$row instanceof stdClass?get_object_vars($row):(is_array($row)?$row:[]);
+        try {
+            // auth_email()/auth_string() responden y terminan la petición: aquí se comprueba antes cada fila para que
+            // una mal escrita no corte la importación entera.
+            $len=fn($k)=>is_string($row[$k]??null)?mb_strlen(trim($row[$k]),'UTF-8'):0;
+            if (!$len('name') || $len('name')>90) throw new AeriqError('Falta el nombre o es demasiado largo.','invalid_input','name');
+            if (!$len('last') || $len('last')>120) throw new AeriqError('Faltan los apellidos o son demasiado largos.','invalid_input','last');
+            $mail=is_string($row['email']??null)?strtolower(trim($row['email'])):'';
+            if (strlen($mail)>254 || !filter_var($mail,FILTER_VALIDATE_EMAIL)) throw new AeriqError('Correo electrónico no válido.','invalid_input','email');
+            $r=aeriq_worker($a,['name'=>$row['name']??'','last'=>$row['last']??'','email'=>$row['email']??'','phone'=>$row['phone']??'']);
+            $created[]=['row'=>$i,'id'=>$r['id'],'email'=>(string)($row['email']??'')];
+        } catch (AeriqError $e) {
+            $errors[]=['row'=>$i,'email'=>(string)($row['email']??''),'error'=>$e->getMessage()];
+        } catch (Throwable $e) {
+            // Un fallo inesperado (p. ej. el correo) no deja a medias al resto de la lista.
+            error_log('AERIQ importar operador: '.$e->getMessage());
+            $errors[]=['row'=>$i,'email'=>(string)($row['email']??''),'error'=>'No se ha podido crear ni enviar la invitación. Inténtalo de nuevo con esta persona.'];
+        }
+    }
+    $n=count($created);
+    $msg=$n===1?'1 operador creado; le hemos enviado su invitación.':"$n operadores creados; les hemos enviado su invitación.";
+    if ($errors) $msg.=' '.count($errors).(count($errors)===1?' fila no se ha creado.':' filas no se han creado.');
+    return ['ok'=>true,'created'=>$created,'errors'=>$errors,'message'=>$msg];
+}
+// ----------------------------------------------------------------
+//
+// # effects: lee y escribe en la base de datos
+// a: Acceso, d: Datos --> aeriq_campaign_extend() --> Datos | Error{ msg: Text }
+//
+// T79: el admin de campaña amplía la fecha de fin de SU campaña. Solo hacia delante (nunca la acorta), como mucho
+// un año más, y la nueva fecha no puede ser pasada. El inicio, el nombre y la zona siguen siendo del admin principal.
+//
+// ----------------------------------------------------------------
+function aeriq_campaign_extend(array $a,array $d): array {
+    $id=aeriq_campaign($a);$org=aeriq_org($a);
+    if (!$id) throw new AeriqError('Tu cuenta no tiene campaña asignada.','forbidden');
+    $c=AeriqRepository::one(AeriqQueryCatalog::Q_AERIQ_CAMPAIGN_EXTEND_1,[$id,$org]);
+    if (!$c) throw new AeriqError('Campaña no encontrada.','not_found');
+    $end=aeriq_text($d['end']??'',10);$v=DateTimeImmutable::createFromFormat('!Y-m-d',$end,new DateTimeZone('UTC'));
+    if (!$v || $v->format('Y-m-d')!==$end) throw new AeriqError('Elige una fecha de fin válida.','invalid_input','end');
+    if ($end<=(string)$c['fin']) throw new AeriqError('La nueva fecha de fin debe ser posterior a la actual ('.$c['fin'].').','invalid_input','end');
+    if ($end<gmdate('Y-m-d')) throw new AeriqError('La nueva fecha de fin no puede estar en el pasado.','invalid_input','end');
+    $limit=(new DateTimeImmutable((string)$c['fin'],new DateTimeZone('UTC')))->modify('+1 year')->format('Y-m-d');
+    if ($end>$limit) throw new AeriqError('Como mucho se puede ampliar un año de una vez (hasta el '.$limit.').','invalid_input','end');
+    AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_CAMPAIGN_EXTEND_2,[$end,$id,$org]);
+    $shown=$v->format('d/m/Y');
+    return ['ok'=>true,'id'=>$id,'end'=>$end,'message'=>"Campaña ampliada: ahora termina el $shown."];
 }
 // ----------------------------------------------------------------
 //
@@ -387,10 +465,17 @@ function aeriq_my_campaign(array $a): array {
 // ----------------------------------------------------------------
 function aeriq_campaign_settings(array $a,array $d): array {
     $id=aeriq_campaign($a);if (!$id) throw new AeriqError('Tu cuenta no tiene campaña asignada.','forbidden');
-    $mid=aeriq_number($d['medium']??null,0,65535);$high=aeriq_number($d['high']??null,0,65535);
+    // T80: cada valor fuera de rango tiene su propio mensaje, para que la persona sepa qué corregir.
+    foreach (['medium'=>'moderado','high'=>'alto'] as $k=>$label) {
+        $v=$d[$k]??null;
+        if (!is_numeric($v) || (float)$v<0 || (float)$v>500) throw new AeriqError("El umbral $label debe estar entre 0 y 500 ppb.",'invalid_input',$k);
+    }
+    $mid=(float)$d['medium'];$high=(float)$d['high'];
     if ($high<=$mid) throw new AeriqError('El umbral alto debe superar al moderado.','invalid_input','high');
     // T61: el radio admite hasta 100 m.
-    $radius=aeriq_int($d['radius']??30,20,100);$public=aeriq_bool($d['public']??false);
+    $r=$d['radius']??30;
+    if (!is_numeric($r) || (int)$r!=(float)$r || (int)$r<20 || (int)$r>100) throw new AeriqError('La distancia de interpolación debe estar entre 20 y 100 m.','invalid_input','radius');
+    $radius=(int)$r;$public=aeriq_bool($d['public']??false);
     AeriqRepository::begin();
     try {
         AeriqRepository::execute(AeriqQueryCatalog::Q_AERIQ_CAMPAIGN_SETTINGS_1,[$public,$radius,$id,aeriq_org($a)]);
@@ -834,12 +919,15 @@ function aeriq_request(array $d): array {
     $municipality=aeriq_field_text($d,'municipality',120,'Escribe el municipio.');
     $province=is_string($d['province']??null)?$d['province']:'';
     if (!in_array($province,AERIQ_PROVINCIAS,true)) throw new AeriqError('Elige una provincia.','invalid_input','province');
-    $zone=aeriq_field_text($d,'zone',200,'Describe la zona o las instalaciones que quieres medir.');
-    $codes=$d['objectives']??null;
+    // T78: la zona y los objetivos solo son obligatorios en los estudios (servicios que miden superficie); en un kit
+    // el formulario ya no los pide, pero si llegan se guardan igual.
+    $study=(bool)(int)$service['mide_superficie'];
+    $zone=aeriq_field_text($d,'zone',200,'Describe la zona o las instalaciones que quieres medir.',!$study);
+    $codes=$d['objectives']??[];
     if (!is_array($codes) || count($codes)>20) throw new AeriqError('Marca al menos un objetivo de la medición.','invalid_input','objectives');
     $codes=array_values(array_unique(array_filter($codes,'is_string')));
-    $objectives=AeriqRepository::objectivesByCode($codes);
-    if (!$codes || count($objectives)!==count($codes)) throw new AeriqError('Marca al menos un objetivo de la medición.','invalid_input','objectives');
+    $objectives=$codes?AeriqRepository::objectivesByCode($codes):[];
+    if (count($objectives)!==count($codes) || ($study && !$codes)) throw new AeriqError('Marca al menos un objetivo de la medición.','invalid_input','objectives');
     // Resultados o informes que espera recibir: opcional (ninguno, uno o varios), siempre del catálogo.
     $wanted=$d['results']??[];
     if (!is_array($wanted) || count($wanted)>20) throw new AeriqError('Elige los resultados de la lista.','invalid_input','results');

@@ -1467,3 +1467,148 @@ details.fold .fold-chev{width:20px;height:20px;flex:none;color:var(--ink-3);tran
 details.fold[open] .fold-chev{transform:rotate(-90deg)}
 details.fold[open]>summary{margin-bottom:20px}
 @media (prefers-reduced-motion:reduce){details.fold .fold-chev{transition:none}}
+
+/* T80: aviso flotante de guardado y de error (auth-client.js, aeriqToast). Abajo y centrado, por encima de todo,
+   respetando la zona segura del móvil. Va después de [data-tone] para ganarle el borde y el relleno. */
+.aeriq-toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));z-index:3000;display:flex;align-items:flex-start;gap:12px;
+  width:max-content;max-width:min(92vw,520px);transform:translate(-50%,12px);opacity:0;transition:opacity .2s ease,transform .2s cubic-bezier(.23,1,.32,1);
+  border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.18)}
+.aeriq-toast.show{opacity:1;transform:translate(-50%,0)}
+.aeriq-toast[data-tone]{border:0;padding:14px 12px 14px 18px;background:var(--ink);color:#fff}
+.aeriq-toast[data-tone="ok"]{background:var(--brand);color:#fff}
+.aeriq-toast[data-tone="error"]{background:var(--danger);color:#fff}
+.aeriq-toast[data-tone="warn"]{background:#8a4a00;color:#fff}
+.aeriq-toast p{margin:0;font-size:15px;line-height:1.45;font-weight:550}
+.aeriq-toast-close{flex:none;width:28px;height:28px;margin:-3px 0 -3px 4px;border:0;border-radius:8px;background:rgba(255,255,255,.16);color:inherit;font-size:20px;line-height:1;cursor:pointer}
+.aeriq-toast-close:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media (hover:hover) and (pointer:fine){.aeriq-toast-close:hover{background:rgba(255,255,255,.28)}}
+@media (prefers-reduced-motion:reduce){.aeriq-toast{transition:none}}
+
+/* T79: «Campaña» encima del nombre y fases de la campaña (Próximamente → Activa → Inactiva). */
+.campaign-eyebrow{margin:0 0 2px;font-size:13px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.campaign-hero .campaign-eyebrow{color:rgba(255,255,255,.72)}
+.campaign-hero .campaign-eyebrow+h2{margin-top:0}
+.campaign-steps{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px;padding:0}
+.campaign-steps li{display:inline-flex;align-items:center;gap:8px;padding:6px 14px 6px 10px;border-radius:999px;font-size:13.5px;font-weight:600;background:rgba(255,255,255,.08);color:rgba(255,255,255,.6)}
+.campaign-steps li::before{content:"";width:10px;height:10px;border-radius:50%;border:2px solid currentColor;flex:none}
+.campaign-steps li.done{color:rgba(255,255,255,.85)}
+.campaign-steps li.done::before{background:currentColor}
+.campaign-steps li.current{background:#fff;color:var(--brand-ink)}
+.campaign-steps li.current::before{background:var(--brand);border-color:var(--brand)}
+/* Tarjetas pulsables de la cabecera oscura: mismo aspecto, con indicación de que llevan a otra sección. */
+.campaign-hero a.stat-link small{color:rgba(255,255,255,.85);text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgba(255,255,255,.4)}
+.campaign-hero a.stat-link:hover{background:rgba(255,255,255,.18)}
+.campaign-hero a.stat-link:focus-visible{outline:3px solid #fff;outline-offset:2px}
+/* T79: ajustes con slider + número unidos. */
+.settings-form .range-field{display:grid;gap:8px;font-weight:600}
+.settings-form .range-field>label{font-size:14px}
+.range-row{display:flex;align-items:center;gap:12px}
+.range-row input[type="range"]{flex:1;min-width:0;height:44px;accent-color:var(--brand);touch-action:pan-y}
+.range-row input[type="number"]{width:96px;flex:none;text-align:right}
+.range-unit{flex:none;min-width:2.2em;color:var(--ink-3);font-weight:550}
+.settings-form .field-hint{font-weight:400}
+
+/* T81: acciones con icono, filtros en el título de la columna e importación de operadores. */
+.icon-action{text-decoration:none}
+.icon-action span{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+.icon-action svg{width:17px;height:17px;flex:none}
+.workers-table th{vertical-align:top}
+.th-filter{display:block;margin-top:6px;height:34px;max-width:170px;padding:0 28px 0 10px;border:1px solid var(--line-strong);border-radius:8px;background-color:var(--surface);font:inherit;font-size:13px;font-weight:400;color:var(--ink)}
+.workers-table td a{color:inherit;text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:3px}
+.workers-table td a.cell-sub{color:var(--ink-3)}
+@media (hover:hover) and (pointer:fine){.workers-table td a:hover{color:var(--brand);text-decoration-color:currentColor}}
+.import-box{margin-top:24px;padding-top:20px;border-top:1px solid var(--line)}
+.import-box h3{margin:0 0 6px;font-size:17px}
+.file-button{position:relative;cursor:pointer}
+.file-button svg{width:18px;height:18px}
+.file-button:focus-within{outline:3px solid rgba(14,107,94,.35);outline-offset:2px}
+.import-preview{margin-top:16px}
+.import-preview .devices-table td.ok{color:var(--brand-ink);font-weight:600}
+.import-preview .devices-table td.bad{color:var(--danger);font-weight:600}
+.import-preview .devices-table tr.bad td{background:var(--danger-tint)}
+
+/* T82: cada burbuja mide lo que su texto (no ocupa toda la fila) y la propia va a la derecha con el texto alineado
+   a la derecha, como en cualquier chat. */
+.notice-message{justify-self:start;width:fit-content;min-width:120px}
+.notice-message.is-mine{justify-self:end;text-align:right}
+
+/* ================================================================
+   T78 · Portada: título e imagen, frase de contacto, índice, flecha y sección de compra
+   ================================================================ */
+.hero-contact{margin-top:20px;font-size:16px;color:var(--ink-2);max-width:46ch}
+.hero-contact a{color:var(--brand);font-weight:600;text-underline-offset:3px}
+.page-index{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:28px}
+.page-index a{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border:1px solid var(--line-strong);border-radius:999px;color:var(--ink-2);font-size:14.5px;font-weight:550;text-decoration:none;touch-action:manipulation;transition:background-color .2s,border-color .2s,color .2s}
+.page-index a:active{background:var(--brand-tint)}
+@media (hover:hover) and (pointer:fine){.page-index a:hover{border-color:var(--brand);color:var(--brand)}}
+.scroll-down{display:grid;place-items:center;width:48px;height:48px;margin:24px auto 0;border-radius:50%;background:var(--alt);color:var(--ink-2);touch-action:manipulation;animation:aeriq-nudge 2.2s cubic-bezier(.45,0,.55,1) infinite}
+.scroll-down svg{width:22px;height:22px}
+.scroll-down:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
+@media (hover:hover) and (pointer:fine){.scroll-down:hover{background:var(--brand-tint);color:var(--brand)}}
+@keyframes aeriq-nudge{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(6px)}}
+.anchor-alias{display:block;height:0}
+.plans-contact{margin-top:18px;font-size:18px;color:var(--ink-2)}
+.plans-contact strong{color:var(--ink)}
+.plans-cta{margin-top:18px}
+/* Pantallas anchas: título a la izquierda y la imagen a su lado, para que quepan juntos en la primera pantalla. */
+@media (min-width:960px){
+  .hero-section{padding-top:clamp(40px,5vw,72px)}
+  .hero-center{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);column-gap:clamp(40px,4vw,72px);align-items:center;text-align:left}
+  .hero-center>*{grid-column:1}
+  .hero-center h1{max-width:10ch;font-size:clamp(52px,5.2vw,76px)}
+  .hero-center .hero-actions{justify-content:flex-start}
+  .hero-center .hero-devices{grid-column:2;grid-row:1 / span 4;margin:0;align-self:center}
+  .hero-center .hero-note,.hero-center .page-index,.hero-center .scroll-down{grid-column:1 / -1;text-align:center}
+  .hero-center .hero-note{margin-top:56px}
+}
+@media (max-width:560px){.hero-section .hero-devices{margin-top:72px}.hero-note{margin-top:48px}}
+
+/* T78 · Vista del sensor por dentro: carga, aviso «toca una pieza» y descripción de cada pieza. */
+.xv-hint{display:inline-flex;align-items:center;gap:10px;margin-top:14px;padding:8px 16px 8px 12px;border-radius:999px;background:var(--surface);box-shadow:0 0 0 1px var(--line);color:var(--ink-2);font-size:16px}
+.xv-hint strong{color:var(--brand)}
+.xv-hint-dot{position:relative;width:12px;height:12px;border-radius:50%;background:var(--brand);flex:none}
+.xv-hint-dot::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid var(--brand);opacity:0;animation:aeriq-ping 1.6s cubic-bezier(0,0,.2,1) infinite}
+.xv:not(.xv-touched) .xv-hint{animation:aeriq-blink 1.6s ease-in-out infinite}
+.xv.xv-touched .xv-hint-dot::after{animation:none}
+@keyframes aeriq-ping{0%{transform:scale(.6);opacity:.8}100%{transform:scale(1.6);opacity:0}}
+@keyframes aeriq-blink{0%,100%{box-shadow:0 0 0 1px var(--line)}50%{box-shadow:0 0 0 2px var(--brand),0 6px 18px rgba(14,107,94,.18)}}
+.xv-loading{display:none}
+.xv.xv-ready:not(.xv-loaded) .xv-loading{position:absolute;inset:0;z-index:4;display:flex;align-items:center;justify-content:center;gap:12px;margin:0;color:var(--ink-2);font-size:16px;font-weight:550;pointer-events:none}
+.xv-spinner{width:22px;height:22px;border-radius:50%;border:3px solid var(--line-strong);border-top-color:var(--brand);animation:aeriq-spin .8s linear infinite}
+@keyframes aeriq-spin{to{transform:rotate(360deg)}}
+.xv.xv-ready:not(.xv-loaded) .xv-scene{opacity:.25}
+.xv-scene{transition:opacity .4s cubic-bezier(.23,1,.32,1)}
+.xv-callout h3{font-size:19px}
+.xv-num{font-size:13px}
+.xv-desc{grid-column:2;margin:2px 0 0;font-size:14.5px;line-height:1.4;color:var(--ink-3)}
+@media (max-width:1100px) and (min-width:781px){.xv-callout h3{font-size:17px}.xv-desc{font-size:13.5px}}
+@media (max-width:780px){
+  .xv-hint{font-size:15px}
+  .xv-legend-text strong{font-size:18px}
+  .xv-legend-desc{grid-column:1 / -1;font-size:14.5px;line-height:1.4;color:var(--ink-3)}
+  .xv-legend-desc:empty{display:none}
+  .xv.xv-ready .xv-legend{min-height:110px}
+}
+@media (prefers-reduced-motion:reduce){
+  .scroll-down,.xv-hint,.xv-hint-dot::after,.xv-spinner{animation:none!important}
+  .xv:not(.xv-touched) .xv-hint{box-shadow:0 0 0 2px var(--brand)}
+}
+
+/* T78 · Formulario de solicitud por pasos */
+.form-steps{list-style:none;display:flex;gap:8px;margin:0 0 24px;padding:0;counter-reset:none}
+.form-steps li{flex:1;display:flex;align-items:center;gap:10px;min-width:0;padding:10px 12px;border-radius:12px;background:var(--alt);color:var(--ink-3);font-size:14.5px;font-weight:600;line-height:1.25}
+.form-steps-num{display:grid;place-items:center;width:28px;height:28px;flex:none;border-radius:50%;border:2px solid currentColor;font-size:13px;font-variant-numeric:tabular-nums}
+.form-steps li.done{color:var(--brand-ink)}
+.form-steps li.done .form-steps-num{background:var(--brand);border-color:var(--brand);color:#fff}
+.form-steps li[aria-current="step"]{background:var(--brand-tint);color:var(--brand-ink)}
+.form-steps li[aria-current="step"] .form-steps-num{background:var(--brand);border-color:var(--brand);color:#fff}
+.form-step .form-section-title:focus{outline:none}
+.form-step-nav{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
+.form-step-nav .btn-primary{margin-left:auto}
+@media (max-width:560px){
+  .form-steps li{flex-direction:column;justify-content:center;gap:4px;padding:8px 4px;font-size:12.5px;text-align:center}
+  .form-step-nav .btn{flex:1}
+}
+/* Los campos del formulario llevan width:100% en general: aquí el número es estrecho y el slider ocupa el resto. */
+.settings-form .range-row input[type="number"]{width:96px;min-width:0;flex:0 0 96px}
+.settings-form .range-row input[type="range"]{width:auto;flex:1 1 auto;min-width:80px;padding:0;border:0;background:none;box-shadow:none}

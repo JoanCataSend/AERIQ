@@ -4,7 +4,8 @@ La [especificación completa](especificacion-sprint.md) contiene los criterios d
 
 | HU | Qué se conserva y completa |
 | --- | --- |
-| HU01 | Alta web de trabajadores, organización/rol, invitación por correo y activación; no hay elevación por registro público. |
+| HU01 | Alta web por invitación: el admin principal crea campañas y su admin de campaña; el admin de campaña crea operadores (uno a uno o desde Excel/CSV). No hay registro público. Proceso completo en [registro y cuentas](registro-y-cuentas.md). |
+| HU01b | Activación de la cuenta (antes dentro de HU01): contraseña propia o Google, invitación de 24 h y correo a quien gestiona la cuenta al activarla o al caducar (T77). |
 | HU02 | Login/recuperación originales, cambio inicial obligatorio, caducidad temporal y sesiones. |
 | HU03 | Diseño/controles de mapa conservados, con lectura autorizada y valor/unidad/fecha/posición/origen. |
 | HU04 | Portada y sensor 3D originales; AERIQ como producto, Código Norte como desarrolladora, tres servicios y límites de medición. |

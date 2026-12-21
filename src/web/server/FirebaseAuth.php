@@ -319,7 +319,10 @@ function firebase_link_account(array $claims): array {
                 }
                 // Google sustituye la contraseña temporal; la credencial enviada por correo deja de servir.
                 $randomHash = password_hash(bin2hex(random_bytes(16)), PASSWORD_DEFAULT);
+                // T77: aviso por correo a quien gestiona la cuenta (leída antes de activarla).
+                $before = function_exists('aeriq_invitation_user') ? aeriq_invitation_user((int)$user['id']) : null;
                 aeriq_auth_activate_google((int)$user['id'],$randomHash);
+                if ($before) aeriq_notify_activation($before);
                 // La contraseña temporal deja de servir también en móvil.
                 aeriq_auth_delete_mobile_sessions((int)$user['id']);
             } elseif (!(int)$user['activo']) {
@@ -354,8 +357,10 @@ function firebase_link_account(array $claims): array {
                 if ($e->getCode() === 1062) throw new AeriqError('No se ha podido vincular la cuenta de Google. Inténtalo de nuevo.','conflict');
                 throw $e;
             }
+            $before = $pending && function_exists('aeriq_invitation_user') ? aeriq_invitation_user((int)$user['id']) : null;
             aeriq_auth_activate_google((int)$user['id'],$passwordHash);
             if ($pending) aeriq_auth_delete_mobile_sessions((int)$user['id']);
+            if ($before) aeriq_notify_activation($before);
         }
 
         $fresh = aeriq_auth_user_by_id((int)$user['id']);

@@ -125,7 +125,7 @@
     }
     return {el,id,i,sprite:el.querySelector('.xv-sprite'),img:el.querySelector('.xv-img'),lidOn:el.querySelector('.xv-lid-on'),lidFree:el.querySelector('.xv-lid-free'),
       w:Number(el.dataset.w)||.3,ax,ay,closedSpec,callout,group,line,dot,num:callout?.querySelector('.xv-num'),
-      name:callout?.querySelector('h3')?.textContent||'',inner:false,
+      name:callout?.querySelector('h3')?.textContent||'',desc:callout?.querySelector('.xv-desc')?.textContent||'',inner:false,
       x:0,y:0,cx:0,cy:0,cs:1,h:0,ch:0,len:0,shown:false,counter:null};
   });
   const n=layers.length,mid=(n-1)/2,carcasa=layers[n-1];
@@ -346,6 +346,8 @@
     const L=layers[idx];
     q('[data-xv-legend-num]').textContent=L?pad(idx+1):'';
     q('[data-xv-legend-name]').textContent=L?L.name:'Desliza para abrir el sensor pieza a pieza.';
+    // T78: en el móvil la leyenda también cuenta qué hace la pieza.
+    const desc=q('[data-xv-legend-desc]');if(desc)desc.textContent=L?L.desc:'';
     dots.forEach((d,i)=>{d.classList.toggle('is-on',i===idx);d.setAttribute('aria-pressed',String(i===pinnedIdx));});
   }
 
@@ -489,6 +491,14 @@
   root.classList.add('xv-ready');
   if(typeof ResizeObserver!=='undefined'){resizeObs=new ResizeObserver(()=>{measure();render();});resizeObs.observe(stage);}
   layers.forEach(L=>{if(L.img&&!L.img.complete)on(L.img,'load',refresh,{once:true});});
+  // T78: «Cargando el sensor…» hasta que están todas las imágenes de las piezas (o alguna falla: no se queda colgado).
+  const imgs=[...root.querySelectorAll('.xv-img')];
+  const loaded=()=>{if(imgs.every(i=>i.complete))root.classList.add('xv-loaded');};
+  imgs.forEach(i=>{if(!i.complete){on(i,'load',loaded,{once:true});on(i,'error',loaded,{once:true});}});
+  loaded();
+  // T78: el aviso «toca una pieza» parpadea hasta que la persona toca o pasa por encima de una pieza.
+  layers.forEach(L=>on(L.el,'pointerdown',()=>root.classList.add('xv-touched'),{once:true}));
+  layers.forEach(L=>on(L.el,'pointerenter',e=>{if(e.pointerType==='mouse')root.classList.add('xv-touched');}));
   document.fonts?.ready?.then(()=>{if(geo)refresh();}).catch(()=>{});
   on(window,'scroll',onScrollMove,{passive:true});
   Object.values(queries).forEach(m=>{if(m?.addEventListener)on(m,'change',setup);});

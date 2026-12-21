@@ -16,7 +16,8 @@
   const $=selector=>document.querySelector(selector);
   const summary=$('#form-summary'),feedback=$('#service-feedback'),submit=$('#submit-request');
   const DRAFT_KEY='aeriq-solicitud-borrador';
-  const FIELDS=['interest','orgType','entity','contact','email','phone','municipality','province','zone','objectives','surface','duration','startMonth','needs','consent'];
+  // T78: sin «inicio orientativo» (era opcional): el formulario pide menos.
+  const FIELDS=['interest','orgType','entity','contact','email','phone','municipality','province','zone','objectives','surface','duration','needs','consent'];
   const GROUPS=new Set(['interest','objectives']);
   const MESSAGES={
     interest:'Elige qué te interesa.',
@@ -32,7 +33,6 @@
     objectives:'Marca al menos un objetivo.',
     surface:'La superficie debe ser un número mayor que 0. Si no la sabes, déjala vacía.',
     duration:'Elige la duración del estudio.',
-    startMonth:'Elige un mes a partir del actual.',
     needs:'Cuéntanos qué necesitas.',
     consent:'Necesitamos tu autorización para gestionar la solicitud.'
   };
@@ -70,12 +70,6 @@
   //
   // ----------------------------------------------------------------
   const el=(tag,props={},children=[])=>{const node=Object.assign(document.createElement(tag),props);node.append(...children);return node;};
-  // ----------------------------------------------------------------
-  //
-  // thisMonth() --> Text
-  //
-  // ----------------------------------------------------------------
-  const thisMonth=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;};
   // ----------------------------------------------------------------
   //
   // chosenInterest() --> Datos
@@ -130,7 +124,6 @@
     fillSelect($('#org-type'),data.orgTypes,o=>o.codigo,o=>o.nombre);
     fillSelect($('#province'),data.provinces,p=>p,p=>p);
     fillSelect($('#duration'),data.durations,d=>d,d=>d);
-    form.elements.startMonth.min=thisMonth();
   }
 
   // ------------------------------------------------------------ Validación
@@ -143,14 +136,14 @@
   // ----------------------------------------------------------------
   function check(name){
     if(name==='interest')return chosenInterest()?'':MESSAGES.interest;
-    if(name==='objectives')return form.querySelector('[name=objectives]:checked')?'':MESSAGES.objectives;
+    // T78: la zona y los objetivos solo se piden en los estudios.
+    if(name==='objectives')return !isStudy()||form.querySelector('[name=objectives]:checked')?'':MESSAGES.objectives;
     const field=form.elements.namedItem(name);
     if(!field||field.disabled)return '';
     if(field.type==='checkbox')return field.checked?'':MESSAGES[name];
     const value=field.value.trim();
     if(name==='phone')return value===''||/^[6789]\d{8}$/.test(value)?'':MESSAGES.phone;
     if(name==='surface')return field.validity.badInput||(value!==''&&!(Number(value)>0))?MESSAGES.surface:'';
-    if(name==='startMonth')return value===''||(/^\d{4}-\d{2}$/.test(value)&&value>=thisMonth())?'':MESSAGES.startMonth;
     if(name==='email'){
       if(value==='')return MESSAGES.emailMissing;
       return field.validity.typeMismatch||!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value)?MESSAGES.email:'';
@@ -278,7 +271,7 @@
     const study=isStudy(),box=form.querySelector('[data-study]');
     box.hidden=!study;
     for(const field of box.querySelectorAll('input,select'))field.disabled=!study;
-    if(!study)for(const name of ['surface','duration','startMonth']){show(name,'');touched.delete(name);}
+    if(!study)for(const name of ['zone','objectives','surface','duration']){show(name,'');touched.delete(name);}
   }
   // ----------------------------------------------------------------
   //
@@ -301,7 +294,7 @@
   // ----------------------------------------------------------------
   function snapshot(){
     const data={};
-    for(const name of ['orgType','entity','contact','email','phone','municipality','province','zone','surface','duration','startMonth','needs'])data[name]=form.elements.namedItem(name).value;
+    for(const name of ['orgType','entity','contact','email','phone','municipality','province','zone','surface','duration','needs'])data[name]=form.elements.namedItem(name).value;
     data.interest=chosenInterest();
     data.objectives=[...form.querySelectorAll('[name=objectives]:checked')].map(i=>i.value);
     return data;
@@ -335,7 +328,7 @@
   function restore(){
     const draft=store.get();
     if(draft&&typeof draft==='object'){
-      for(const name of ['entity','contact','email','phone','municipality','zone','surface','startMonth','needs'])if(typeof draft[name]==='string')form.elements.namedItem(name).value=draft[name];
+      for(const name of ['entity','contact','email','phone','municipality','zone','surface','needs'])if(typeof draft[name]==='string')form.elements.namedItem(name).value=draft[name];
       for(const name of ['orgType','province','duration'])setSelect(form.elements.namedItem(name),draft[name]);
       setInterest(draft.interest);
       if(Array.isArray(draft.objectives))for(const box of form.querySelectorAll('[name=objectives]'))box.checked=draft.objectives.includes(box.value);
@@ -359,10 +352,10 @@
     // ----------------------------------------------------------------
     const value=name=>form.elements.namedItem(name).value.trim();
     const data={interest:chosenInterest(),orgType:value('orgType'),entity:value('entity'),contact:value('contact'),
-      email:value('email'),phone:value('phone'),municipality:value('municipality'),province:value('province'),zone:value('zone'),
-      objectives:[...form.querySelectorAll('[name=objectives]:checked')].map(i=>i.value),
+      email:value('email'),phone:value('phone'),municipality:value('municipality'),province:value('province'),zone:'',objectives:[],
       needs:value('needs'),consent:form.elements.consent.checked,website:form.elements.website.value};
-    if(isStudy())Object.assign(data,{surface:value('surface'),duration:value('duration'),startMonth:value('startMonth')});
+    if(isStudy())Object.assign(data,{zone:value('zone'),objectives:[...form.querySelectorAll('[name=objectives]:checked')].map(i=>i.value),
+      surface:value('surface'),duration:value('duration')});
     return data;
   }
   // ----------------------------------------------------------------
@@ -372,7 +365,8 @@
   //
   // ----------------------------------------------------------------
   function showSummary(count){
-    summary.textContent=count===1?'Revisa el campo marcado antes de enviar.':`Revisa los ${count} campos marcados antes de enviar.`;
+    const when=step<STEPS?'antes de seguir':'antes de enviar';
+    summary.textContent=count===1?`Revisa el campo marcado ${when}.`:`Revisa los ${count} campos marcados ${when}.`;
     summary.hidden=false;
   }
   // ----------------------------------------------------------------
@@ -397,7 +391,8 @@
     const goals=(catalogs?.objectives||[]).filter(o=>data.objectives.includes(o.codigo)).map(o=>o.nombre).join(', ');
     $('#success-title').textContent=result.id?`Solicitud n.º ${result.id} recibida`:'Solicitud recibida';
     $('#success-text').textContent=`Gracias, ${data.contact}. Hemos recibido tu solicitud. Código Norte revisará las necesidades del estudio y te enviará el presupuesto definitivo a ${data.email}; enviar la solicitud no te compromete a nada. `+(result.mailed===false?'No hemos podido enviarte el correo de confirmación: guarda el número de referencia.':'Guarda el número de referencia por si necesitas consultarla.');
-    const rows=[['Me interesa',service],['Organización',`${data.entity}${org?` · ${org}`:''}`],['Ubicación',`${data.municipality} (${data.province})`],['Objetivos',goals]];
+    const rows=[['Me interesa',service],['Organización',`${data.entity}${org?` · ${org}`:''}`],['Ubicación',`${data.municipality} (${data.province})`]];
+    if(goals)rows.push(['Objetivos',goals]);
     if(data.duration)rows.push(['Duración del estudio',data.duration]);
     $('#success-summary').replaceChildren(...rows.flatMap(([term,detail])=>[el('dt',{textContent:term}),el('dd',{textContent:detail})]));
     form.hidden=true;
@@ -407,8 +402,10 @@
     e.preventDefault();
     if(submit.disabled)return;
     aeriqStatus(feedback,'');
+    // Intro en los pasos 1 y 2 pasa al siguiente en lugar de enviar.
+    if(step<STEPS){next();return;}
     const invalid=FIELDS.filter(name=>{touched.add(name);return validate(name);});
-    if(invalid.length){showSummary(invalid.length);focusField(invalid[0]);return;}
+    if(invalid.length){const first=stepOf(invalid[0]);if(first&&first!==step)go(first);showSummary(invalid.length);focusField(invalid[0]);return;}
     summary.hidden=true;setBusy(true);
     const data=collect();
     try{
@@ -419,6 +416,50 @@
       else aeriqStatus(feedback,error.message||'No se ha podido enviar la solicitud. Inténtalo de nuevo.','error');
     }finally{setBusy(false);}
   });
+
+  // ------------------------------------------------------------ T78: pasos
+  // Tres pasos dentro del mismo formulario: «Siguiente» comprueba solo los campos del paso en el que estás; «Atrás»
+  // nunca borra nada. El envío y el servidor no cambian: siguen recibiendo todos los campos de una vez.
+  const STEPS=3,stepBack=$('#step-back'),stepNext=$('#step-next');
+  let step=1;
+  // ----------------------------------------------------------------
+  //
+  // name: Text --> stepOf() --> N
+  //
+  // ----------------------------------------------------------------
+  const stepOf=name=>{const node=GROUPS.has(name)?document.getElementById(`${name}-group`):form.elements.namedItem(name);return Number(node?.closest?.('[data-step]')?.dataset.step)||0;};
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // n: N, focus: B --> go()
+  //
+  // ----------------------------------------------------------------
+  function go(n,focus=true){
+    step=Math.min(STEPS,Math.max(1,n));
+    for(const box of form.querySelectorAll('[data-step]'))box.hidden=Number(box.dataset.step)!==step;
+    for(const mark of document.querySelectorAll('[data-step-mark]')){
+      const k=Number(mark.dataset.stepMark);mark.classList.toggle('done',k<step);
+      if(k===step)mark.setAttribute('aria-current','step');else mark.removeAttribute('aria-current');
+    }
+    stepBack.hidden=step===1;stepNext.hidden=step===STEPS;submit.hidden=step!==STEPS;
+    summary.hidden=true;
+    if(focus){const title=form.querySelector(`[data-step="${step}"] .form-section-title`);if(title){title.tabIndex=-1;title.focus({preventScroll:true});}
+      $('#form-steps').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}
+  }
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // next()
+  //
+  // ----------------------------------------------------------------
+  function next(){
+    const invalid=FIELDS.filter(name=>stepOf(name)===step).filter(name=>{touched.add(name);return validate(name);});
+    if(invalid.length){showSummary(invalid.length);focusField(invalid[0]);return;}
+    go(step+1);
+  }
+  stepNext.addEventListener('click',next);
+  stepBack.addEventListener('click',()=>go(step-1));
+  go(1,false);
 
   // ------------------------------------------------------------ Arranque
   updateCount();
