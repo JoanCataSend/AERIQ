@@ -98,7 +98,7 @@ async function page(measurements,{organization=false,mine=measurements,temps=[],
     layerGroup:(()=>{let n=0;return ()=>{const g=layer();g.route=n++===1;g.clearLayers=()=>{g.items=[];if(g.route){routes.length=0;ends.length=0;}};groups.push(g);return g;};})()};
   w.fetch=async url=>{
     const u=new URL(url,'http://localhost/');if(u.searchParams.get('action')==='map')asked.push(u.searchParams.get('magnitude')||'ozono');
-    // T75: estaciones oficiales (OpenAQ por medio del servidor).
+    // T75: estaciones oficiales (Red Valenciana de Vigilancia por medio del servidor).
     if(u.searchParams.get('action')==='stations'){stationCalls.push([u.searchParams.get('lat'),u.searchParams.get('lon')]);return {ok:true,status:200,headers:{get:()=> 'application/json'},json:async()=>stations};}
     // T69: con magnitude=temperatura el servidor devuelve la temperatura del sensor, sin umbrales.
     const data=u.searchParams.get('magnitude')==='temperatura'?{measurements:temps,truncated:false,magnitude:'temperatura'}:u.pathname==='/public.php'?{measurements,truncated:false}:u.pathname==='/portal.php'?{measurements:mine,truncated:false}
@@ -331,22 +331,25 @@ async function page(measurements,{organization=false,mine=measurements,temps=[],
   assert.deepEqual([...p.q('#legend-ticks').children].map(s=>s.textContent),['60','100']);
   assert.deepEqual(p.errors,[]);p.close();}
   // T75: estaciones oficiales aparte: icono propio, gases con sus unidades y la fuente; no tocan las zonas de AERIQ.
-  {const station={id:1,name:'Gandia',owner:'Generalitat Valenciana',latitude:38.968,longitude:-0.19,attribution:[{name:'European Environment Agency',url:''}],
+  {const station={id:1,name:'Gandia',owner:'Generalitat Valenciana',latitude:38.968,longitude:-0.19,attribution:[{name:'Red Valenciana de Vigilancia y Control de la Contaminación Atmosférica',url:'https://rvvcca.pica.gva.es/es/estacion/46131002-gandia'}],
     readings:[{gas:'o3',label:'O₃',value:62.4,units:'µg/m³',at:'2026-12-15 11:00:00'},{gas:'pm10',label:'PM10',value:18,units:'µg/m³',at:'2026-12-15 11:00:00'}],updatedAt:'2026-12-15 11:00:00'};
-  const p=await page(dense,{stations:{available:true,source:'OpenAQ',stations:[station]}});const before=JSON.stringify(p.cells());
-  assert(!p.q('#stations-toggle').checked,'apagadas por defecto');assert.equal(p.stationCalls.length,0);
-  p.change('#stations-toggle',true);await wait();
+  const p=await page(dense,{stations:{available:true,source:'Red Valenciana de Vigilancia y Control de la Contaminación Atmosférica (Generalitat Valenciana)',sourceShort:'RVVCCA · GVA',stations:[station]}});const before=JSON.stringify(p.cells());
+  // Activas por defecto: se consultan al abrir el mapa, sin tocar la casilla.
+  await wait();assert(p.q('#stations-toggle').checked,'activas por defecto');
   assert.equal(p.stationCalls.length,1);const marks=p.groups.flatMap(g=>g.items||[]).filter(m=>m.options?.icon?.className==='station-mark');
   assert.equal(marks.length,1);assert.deepEqual(plain(marks[0].position),[38.968,-0.19]);
-  const text=marks[0].popup.textContent;assert(text.includes('Estación oficial · Generalitat Valenciana')&&text.includes('62,4 µg/m³')&&text.includes('PM10')&&text.includes('Fuente: OpenAQ · European Environment Agency'),text);
-  assert(p.q('#stations-note').textContent.startsWith('1 estación oficial'));assert.equal(JSON.stringify(p.cells()),before,'las estaciones no cambian las zonas');
+  assert.equal(marks[0].options.icon.html.textContent,'O₃ 62','la medición principal se ve en el mapa');
+  const text=marks[0].popup.textContent;assert(text.includes('Estación oficial · Generalitat Valenciana')&&text.includes('62,4 µg/m³')&&text.includes('PM10')&&text.includes('Fuente: Red Valenciana de Vigilancia'),text);
+  assert.equal(marks[0].popup.querySelector('.station-source a').href,'https://rvvcca.pica.gva.es/es/estacion/46131002-gandia','enlace a la ficha oficial');
+  assert(p.q('#stations-note').textContent.startsWith('1 estación oficial')&&p.q('#stations-note').textContent.includes('Fuente: RVVCCA · GVA'));assert.equal(JSON.stringify(p.cells()),before,'las estaciones no cambian las zonas');
   // Moverse poco no vuelve a consultar.
   p.handlers.moveend();await wait();assert.equal(p.stationCalls.length,1);
   p.change('#stations-toggle',false);assert(p.q('#stations-note').textContent.startsWith('Estaciones de las redes oficiales'));
+  p.change('#stations-toggle',true);await wait();assert.equal(p.stationCalls.length,2,'volver a activarlas consulta de nuevo');
   assert.deepEqual(p.errors,[]);p.close();
   // Sin clave en el servidor: el mapa sigue y se explica.
   const off=await page(dense,{stations:{available:false,reason:'Las estaciones oficiales no están configuradas en este servidor.',stations:[]}});
-  off.change('#stations-toggle',true);await wait();assert(off.q('#stations-note').textContent.includes('no están configuradas'));assert.deepEqual(off.errors,[]);off.close();}
+  await wait();assert(off.q('#stations-note').textContent.includes('no están configuradas'));assert.deepEqual(off.errors,[]);off.close();}
   console.log('AERIQ mapa OK: zonas circulares del radio, datos insuficientes, sin datos, radio 20–100 m, degradado, ozono/temperatura, consulta de punto y ruta del sensor.');
   console.log('AERIQ mapa OK: sin puntos por defecto, zonas en degradado sin difuminar y «Zonas con mediciones» con aviso de vista vacía.');
 })().catch(e=>{console.error(e);process.exit(1);});

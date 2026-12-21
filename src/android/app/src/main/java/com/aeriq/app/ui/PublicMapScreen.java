@@ -85,7 +85,8 @@ public final class PublicMapScreen {
     private final LinearLayout warning;
     private final TextView warningText;
     private final Switch markers, zones, dark, campaignRadius, coverage, stationsToggle;
-    // T75: estaciones oficiales (OpenAQ) en una capa aparte; se vuelven a pedir al mover el centro más de 10 km.
+    // T75: estaciones oficiales (Red Valenciana de Vigilancia, GVA) en una capa aparte, activa al abrir el mapa; se
+    // vuelven a pedir al mover el centro más de 10 km.
     private List<com.aeriq.app.data.OfficialStations.Station> stations = Collections.emptyList();
     private GeoPoint stationsCenter;
     private int stationsRequest;
@@ -308,7 +309,7 @@ public final class PublicMapScreen {
         coverage = ui.toggle(false);
         dark = ui.toggle(false);
         campaignRadius = ui.toggle(true);
-        stationsToggle = ui.toggle(false);
+        stationsToggle = ui.toggle(true);
         stationsToggle.setOnCheckedChangeListener((button, checked) -> {
             if (checked) loadStations(true);
             else { stationsRequest++; stations = Collections.emptyList(); stationsCenter = null; draw(); }
@@ -594,9 +595,11 @@ public final class PublicMapScreen {
         coverage.setChecked(saved.getBoolean("coverage", false)); dark.setChecked(saved.getBoolean("dark", false));
         radiusSeek.setProgress(saved.getInt("radiusProgress", radiusSeek.getProgress()));
         campaignRadius.setChecked(saved.getBoolean("campaignRadius", true));
-        stationsToggle.setChecked(saved.getBoolean("stations", false));
+        stationsToggle.setChecked(saved.getBoolean("stations", true));
         showZone(null, null, null);
         load();
+        // Activas por defecto: setChecked(true) no avisa si ya estaba marcada, así que se piden aquí.
+        loadStations(true);
     }
 
     // ================================================================
@@ -985,7 +988,7 @@ public final class PublicMapScreen {
         sheet.toggle(show, "Zonas con mediciones", "Marca los lugares con datos del periodo. Toca uno para ir", coverage);
         sheet.toggle(show, "Zonas estimadas", "Color en degradado según el valor estimado (interpolación)", zones);
         sheet.toggle(show, "Puntos de medición", "Cada lectura publicada", markers);
-        sheet.toggle(show, "Estaciones oficiales", "Redes oficiales a menos de 25 km, con su último dato. Fuente: OpenAQ. No se mezclan con AERIQ", stationsToggle);
+        sheet.toggle(show, "Estaciones oficiales", "Redes oficiales a menos de 25 km, con su último dato. Fuente: Red Valenciana de Vigilancia (GVA). No se mezclan con AERIQ", stationsToggle);
         sheet.toggle(show, "Mapa oscuro", null, dark);
         sheet.section("Radio de interpolación");
         LinearLayout radius = sheet.group();
@@ -1176,7 +1179,7 @@ public final class PublicMapScreen {
                 }
                 stations = found.stations;
                 if (!found.available) activity.message("Estaciones oficiales no disponibles: " + found.reason, MainActivity.TONE_WARN);
-                else if (found.stations.isEmpty()) activity.message("No hay estaciones oficiales con datos recientes a menos de 25 km.", MainActivity.TONE_INFO);
+                else if (found.stations.isEmpty()) activity.message("No hay estaciones oficiales con datos recientes a menos de 25 km (solo hay datos de la Comunitat Valenciana).", MainActivity.TONE_INFO);
                 draw();
             });
         });
@@ -1187,16 +1190,19 @@ public final class PublicMapScreen {
     // # effects: modifica la interfaz
     //         drawStations() -->
     //
-    // Rombo oscuro, distinto de los puntos y zonas de AERIQ. Al tocarlo, sus gases con unidades y la fuente.
+    // Rombo oscuro, distinto de los puntos y zonas de AERIQ, con su medición principal al lado («O₃ 62»). Al tocarlo,
+    // sus gases con unidades y la fuente.
     //
     // ----------------------------------------------------------------
     private void drawStations() {
         for (com.aeriq.app.data.OfficialStations.Station station : stations) {
             Marker marker = new Marker(map);
             marker.setPosition(new GeoPoint(station.latitude, station.longitude));
-            marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER);
-            marker.setIcon(new android.graphics.drawable.BitmapDrawable(activity.getResources(), stationBadge()));
-            marker.setTitle("Estación oficial " + station.name);
+            Bitmap badge = stationBadge(station.mainValue);
+            // El punto de la estación es el centro del rombo, a la izquierda de la etiqueta.
+            marker.setAnchor(ui.dp(12) / (float) badge.getWidth(), Marker.ANCHOR_CENTER);
+            marker.setIcon(new android.graphics.drawable.BitmapDrawable(activity.getResources(), badge));
+            marker.setTitle("Estación oficial " + station.name + (station.mainValue.isEmpty() ? "" : " · " + station.mainValue));
             marker.setOnMarkerClickListener((selected, view) -> {
                 List<String> rows = new ArrayList<>(station.readings);
                 if (!station.owner.isEmpty()) rows.add("Responsable: " + station.owner);
@@ -1209,14 +1215,29 @@ public final class PublicMapScreen {
         }
     }
 
-    private Bitmap stationBadge;
-    /** Rombo de 24 dp con borde blanco (como el icono de la web). */
-    private Bitmap stationBadge() {
-        if (stationBadge != null) return stationBadge;
+    /** Iconos ya dibujados, por texto: draw() se llama en cada desplazamiento del mapa. */
+    private final java.util.Map<String, Bitmap> stationBadges = new java.util.HashMap<>();
+    /** Rombo de 24 dp con borde blanco (como el icono de la web) y, a su derecha, la medición en una pastilla oscura. */
+    private Bitmap stationBadge(String label) {
+        Bitmap cached = stationBadges.get(label);
+        if (cached != null) return cached;
         int size = ui.dp(24);
-        Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+        text.setColor(Color.WHITE); text.setTextSize(ui.dp(12)); text.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        float textWidth = label.isEmpty() ? 0 : text.measureText(label);
+        int pillLeft = size + ui.dp(2), pillWidth = label.isEmpty() ? 0 : Math.round(textWidth) + ui.dp(14);
+        Bitmap bitmap = Bitmap.createBitmap(size + (pillWidth == 0 ? 0 : ui.dp(2) + pillWidth + ui.dp(2)), size, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        if (pillWidth > 0) {
+            android.graphics.RectF pill = new android.graphics.RectF(pillLeft, ui.dp(2), pillLeft + pillWidth, size - ui.dp(2));
+            float round = pill.height() / 2f;
+            paint.setColor(Color.WHITE); canvas.drawRoundRect(pill, round, round, paint);
+            pill.inset(ui.dp(1.5f), ui.dp(1.5f));
+            paint.setColor(0xff28343a); canvas.drawRoundRect(pill, round, round, paint);
+            Paint.FontMetrics m = text.getFontMetrics();
+            canvas.drawText(label, pillLeft + ui.dp(7), size / 2f - (m.ascent + m.descent) / 2f, text);
+        }
         android.graphics.Path diamond = new android.graphics.Path();
         float c = size / 2f, r = size / 2f - ui.dp(1);
         diamond.moveTo(c, c - r); diamond.lineTo(c + r, c); diamond.lineTo(c, c + r); diamond.lineTo(c - r, c); diamond.close();
@@ -1225,7 +1246,8 @@ public final class PublicMapScreen {
         float k = r - ui.dp(3);
         inner.moveTo(c, c - k); inner.lineTo(c + k, c); inner.lineTo(c, c + k); inner.lineTo(c - k, c); inner.close();
         paint.setColor(0xff28343a); canvas.drawPath(inner, paint);
-        return stationBadge = bitmap;
+        stationBadges.put(label, bitmap);
+        return bitmap;
     }
 
     // ----------------------------------------------------------------

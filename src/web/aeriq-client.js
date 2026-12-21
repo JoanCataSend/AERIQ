@@ -104,7 +104,7 @@ const Aeriq = (() => {
   // # effects: accede a la red
   // lat: R, lon: R --> estaciones_oficiales() --> Datos | Error{ msg: Text }
   //
-  // T75: estaciones oficiales cercanas al centro del mapa (OpenAQ, por medio del servidor).
+  // T75: estaciones oficiales cercanas al centro del mapa (Red Valenciana de Vigilancia de la GVA, por medio del servidor).
   //
   // ----------------------------------------------------------------
   function estaciones_oficiales(lat, lon) {

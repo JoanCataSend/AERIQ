@@ -75,10 +75,10 @@
       <div class="map-layer-options" id="map-layer-options">
         <label class="check"><input checked id="heat-toggle" type="checkbox">Zonas estimadas (interpolación)</label>
         <label class="check"><input id="marker-toggle" type="checkbox">Puntos de medición</label>
-        <!-- T75: estaciones oficiales (OpenAQ) aparte de AERIQ: no se interpolan ni se mezclan (public-map.js). -->
-        <label class="check"><input id="stations-toggle" type="checkbox" aria-describedby="stations-note">Estaciones oficiales</label>
+        <!-- T75: estaciones oficiales (Red Valenciana de Vigilancia, GVA) aparte de AERIQ: no se interpolan ni se mezclan (public-map.js). Activas al abrir el mapa. -->
+        <label class="check"><input checked id="stations-toggle" type="checkbox" aria-describedby="stations-note">Estaciones oficiales</label>
       </div>
-      <p class="help" id="stations-note">Estaciones de las redes oficiales a menos de 25 km del centro del mapa, con su último dato horario. Fuente: OpenAQ. No se mezclan con las mediciones de AERIQ.</p>
+      <p class="help" id="stations-note">Estaciones de las redes oficiales a menos de 25 km del centro del mapa, con su último dato horario. Fuente: Red Valenciana de Vigilancia de la Contaminación Atmosférica (GVA). No se mezclan con las mediciones de AERIQ.</p>
       <!-- Solo con «Mi organización»: el mapa público no lleva el AERIQ de cada medición (public-map.js). -->
       <div class="route-control" id="route-control" hidden>
         <label class="check"><input id="route-toggle" type="checkbox">Ruta del sensor</label>

@@ -2,7 +2,8 @@ package com.aeriq.app.data;
 /*
  * Fichero: OfficialStations.java
  * Autor: Codigo Norte
- * Descripción: T75/HU45. Estaciones oficiales cercanas al mapa (OpenAQ, por medio de public.php?action=stations).
+ * Descripción: T75/HU45. Estaciones oficiales cercanas al mapa (Red Valenciana de Vigilancia de la GVA, por medio de
+ *              public.php?action=stations; antes OpenAQ).
  * Fecha: 2026-12-15
  * Copyright (c) 2026 Codigo Norte
  */
@@ -14,8 +15,8 @@ import org.json.JSONObject;
 
 /**
  * Capa aparte de las lecturas de AERIQ: no se interpola, no entra en la lista ni en la comparación. Las unidades
- * vienen tal cual de la estación (el ozono oficial suele estar en µg/m³, no en ppb). La clave de OpenAQ está en el
- * servidor; la app nunca la ve.
+ * vienen tal cual de la estación (el ozono oficial va en µg/m³, no en ppb). La app no llama a la GVA: lo hace el
+ * servidor, que guarda una caché.
  */
 public final class OfficialStations {
     public static final int RADIUS_METERS = 25_000;
@@ -23,6 +24,8 @@ public final class OfficialStations {
     /** Una estación con sus últimas lecturas. */
     public static final class Station {
         public final String name, owner, updatedAt, attribution;
+        /** Medición que se ve junto al rombo: el ozono si la estación lo mide y, si no, el primer gas. «O₃ 62». */
+        public final String mainValue;
         public final double latitude, longitude;
         public final List<String> readings = new ArrayList<>();
 
@@ -32,17 +35,23 @@ public final class OfficialStations {
             updatedAt = s.optString("updatedAt");
             latitude = s.optDouble("latitude"); longitude = s.optDouble("longitude");
             JSONArray values = s.optJSONArray("readings");
+            String ozone = "", first = "";
             for (int i = 0; values != null && i < values.length(); i++) {
                 JSONObject r = values.optJSONObject(i);
-                if (r != null) readings.add(r.optString("label") + " · " + number(r.optDouble("value")) + " " + r.optString("units"));
+                if (r == null) continue;
+                readings.add(r.optString("label") + " · " + number(r.optDouble("value")) + " " + r.optString("units"));
+                String shown = r.optString("label") + " " + Math.round(r.optDouble("value"));
+                if (first.isEmpty()) first = shown;
+                if ("o3".equals(r.optString("gas"))) ozone = shown;
             }
+            mainValue = ozone.isEmpty() ? first : ozone;
             List<String> names = new ArrayList<>();
             JSONArray sources = s.optJSONArray("attribution");
             for (int i = 0; sources != null && i < sources.length(); i++) {
                 String n = sources.optJSONObject(i) == null ? "" : sources.optJSONObject(i).optString("name");
                 if (!n.isEmpty()) names.add(n);
             }
-            attribution = "OpenAQ" + (names.isEmpty() ? "" : " · " + String.join(", ", names));
+            attribution = names.isEmpty() ? "Red Valenciana de Vigilancia (GVA)" : String.join(", ", names);
         }
     }
 
@@ -63,7 +72,7 @@ public final class OfficialStations {
     //
     // ----------------------------------------------------------------
     public static OfficialStations fetch(double latitude, double longitude) throws Exception {
-        String url = ApiRoutes.PUBLIC_MAP + "?action=stations&lat=" + String.format(Locale.ROOT, "%.3f", latitude)
+        String url = ApiRoutes.STATIONS + "?action=stations&lat=" + String.format(Locale.ROOT, "%.3f", latitude)
             + "&lon=" + String.format(Locale.ROOT, "%.3f", longitude);
         JsonHttp.Response response = JsonHttp.request(url, null, null);
         if (!response.ok()) throw new IllegalStateException(response.message());

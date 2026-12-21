@@ -59,7 +59,7 @@ HTML/CSS/JS sin framework ni build; PHP sin framework. `styles.css` es el CSS co
 | `field.php` | Asignaciones, historial e ingesta de lecturas desde Android | token móvil, rol trabajador/admin |
 | `mobile-team.php` | Admin de campaña en Android: listar operadores y sensor, registrar/asignar sensor (reutiliza `aeriq_device_save`) | token móvil + `equipo.gestionar` |
 | `mobile-avisos.php` | Avisos entre personas desde Android (misma lógica que `portal.php?action=notice…`, `server/Avisos.php`) | token móvil, cuenta de organización |
-| `public.php` | Mapa público (`magnitude=ozono|temperatura`), comparar zonas, estaciones oficiales (OpenAQ, `server/Estaciones.php`) y formularios de solicitud | anónimo |
+| `public.php` | Mapa público (`magnitude=ozono|temperatura`), comparar zonas, estaciones oficiales (Red Valenciana de Vigilancia de la GVA, sin clave, `server/Estaciones.php`) y formularios de solicitud | anónimo |
 | `assistant.php` | Chat con IA (Ollama local o Groq en Plesk, según `AsistenteConfig.php`) para web y Android, `server/Asistente.php`; ver `doc/asistente.md` | anónimo, token móvil o sesión + CSRF |
 | `api.php?accion=…` | Adaptador de compatibilidad (solo lectura) | admin/analista para datos privados |
 
@@ -91,7 +91,7 @@ Arduino, Adafruit nRF52 BSP 1.7.0, SparkFun Pro nRF52840 Mini. Sin `delay()`: m�
 
 ## Configuración privada (excluida de Git)
 
-`src/web/server/{SDBaseDatos,SMTPConfig,MailConfig,FirebaseConfig,AsistenteConfig,EstacionesConfig}.php` (copiar de los `*.example.php`) y `src/android/app/google-services.json`. `.local-backups/` guarda copias, entornos de integración y herramientas de prueba; `.dist/` los paquetes. `vendor/` se rellena con Composer solo si se usa SMTP.
+`src/web/server/{SDBaseDatos,SMTPConfig,MailConfig,FirebaseConfig,AsistenteConfig}.php` (copiar de los `*.example.php`) y `src/android/app/google-services.json`. `.local-backups/` guarda copias, entornos de integración y herramientas de prueba; `.dist/` los paquetes. `vendor/` se rellena con Composer solo si se usa SMTP.
 
 ## Convenciones
 

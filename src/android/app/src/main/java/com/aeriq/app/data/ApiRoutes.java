@@ -19,6 +19,8 @@ public final class ApiRoutes {
     public static final String AUTH = BASE + "mobile-auth.php";
     public static final String FIELD = BASE + "field.php";
     public static final String PUBLIC_MAP = BASE + "public.php";
+    /** T75: estaciones oficiales (Red Valenciana de Vigilancia). Las sirve el despliegue web que ya lee la RVVCCA. */
+    public static final String STATIONS = "https://ldiamur.upv.edu.es/web/public.php";
     /** sensor de la campaña para el admin de campaña (registrar y asignar desde la app). */
     public static final String TEAM = BASE + "mobile-team.php";
     /** Avisos entre personas de la organización (HU36). */

@@ -660,12 +660,27 @@ function initAeriqMap(){
   // Sin espera: tras un zoom el lienzo anterior quedaría a otra escala. Calcular la vista cuesta pocos milisegundos.
   // ================================================================
   // BLOQUE · Estaciones oficiales (T75/HU45)
-  // Este bloque: capa aparte con las estaciones de las redes oficiales (OpenAQ), su último dato y la fuente.
+  // Este bloque: capa aparte con las estaciones de las redes oficiales (Red Valenciana de Vigilancia, GVA), su último dato y la fuente.
   // No entra en la interpolación, la lista, el CSV ni el asistente; las unidades se muestran tal cual.
   // ================================================================
   const stationsLayer=L.layerGroup(),stationsToggle=q('#stations-toggle'),stationsNote=q('#stations-note');
   const stationsHelp=stationsNote?.textContent||'';
   let stationsCenter=null,stationsTicket=0;
+  // ----------------------------------------------------------------
+  //
+  // # effects: modifica la página (DOM)
+  // s: Estacion --> stationIcon() --> Icono
+  //
+  // Rombo de la estación con su medición principal a la vista: el ozono si lo mide (es lo que mide AERIQ) y, si no,
+  // el primer gas que traiga. El detalle de todos los gases y sus unidades sigue en la ventana emergente.
+  //
+  // ----------------------------------------------------------------
+  const stationIcon=s=>{
+    const main=s.readings.find(r=>r.gas==='o3')||s.readings[0];
+    const box=document.createElement('div');const mark=document.createElement('span');mark.setAttribute('aria-hidden','true');box.append(mark);
+    if(main){const value=document.createElement('b');value.textContent=`${main.label} ${Number(main.value).toLocaleString('es-ES',{maximumFractionDigits:0})}`;box.append(value);}
+    return L.divIcon({className:'station-mark',html:box,iconSize:[22,22],iconAnchor:[11,11]});
+  };
   // ----------------------------------------------------------------
   //
   // # effects: modifica la página (DOM)
@@ -681,9 +696,10 @@ function initAeriqMap(){
     box.append(dl);
     const when=document.createElement('p');when.className='station-when';when.textContent='Último dato: '+AeriqDomain.when(s.updatedAt)+'. Los datos recientes pueden ser provisionales.';box.append(when);
     const src=document.createElement('p');src.className='station-source';
-    const names=s.attribution.map(a=>a.name).filter(Boolean);
-    src.append('Fuente: ');const a=document.createElement('a');a.href='https://openaq.org';a.target='_blank';a.rel='noopener';a.textContent='OpenAQ';src.append(a);
-    if(names.length)src.append(' · '+names.join(', '));box.append(src);
+    // Fuente: la red oficial, con enlace a la ficha de la estación (solo enlaces https).
+    src.append('Fuente: ');
+    s.attribution.filter(a=>a.name).forEach((a,i)=>{if(i)src.append(', ');if(/^https:\/\//.test(a.url||'')){const link=document.createElement('a');link.href=a.url;link.target='_blank';link.rel='noopener';link.textContent=a.name;src.append(link);}else src.append(a.name);});
+    box.append(src);
     return box;
   };
   // ----------------------------------------------------------------
@@ -703,18 +719,19 @@ function initAeriqMap(){
       const data=await Aeriq.estaciones_oficiales(c.lat,c.lng);if(ticket!==stationsTicket||!stationsToggle.checked)return;
       stationsLayer.clearLayers();
       for(const s of data.stations){
-        const icon=L.divIcon({className:'station-mark',html:'<span aria-hidden="true"></span>',iconSize:[22,22],iconAnchor:[11,11]});
-        L.marker([s.latitude,s.longitude],{icon,title:`Estación oficial ${s.name}`,keyboard:true,zIndexOffset:500}).bindPopup(stationPopup(s),{maxWidth:260,autoPanPaddingTopLeft:[16,150],autoPanPaddingBottomRight:[16,90]}).addTo(stationsLayer);
+        L.marker([s.latitude,s.longitude],{icon:stationIcon(s),title:`Estación oficial ${s.name}`,keyboard:true,zIndexOffset:500}).bindPopup(stationPopup(s),{maxWidth:260,autoPanPaddingTopLeft:[16,150],autoPanPaddingBottomRight:[16,90]}).addTo(stationsLayer);
       }
       stationsNote.textContent=!data.available?`Estaciones oficiales no disponibles: ${data.reason}`
-        :data.stations.length?`${data.stations.length} ${data.stations.length===1?'estación oficial':'estaciones oficiales'} a menos de 25 km. Fuente: OpenAQ. No se mezclan con las mediciones de AERIQ.`
-        :'No hay estaciones oficiales con datos recientes a menos de 25 km del centro del mapa.';
+        :data.stations.length?`${data.stations.length} ${data.stations.length===1?'estación oficial':'estaciones oficiales'} a menos de 25 km. Fuente: ${data.sourceShort||data.source}. No se mezclan con las mediciones de AERIQ.`
+        :'No hay estaciones oficiales con datos recientes a menos de 25 km del centro del mapa (solo hay datos de la Comunitat Valenciana).';
     }catch(e){if(ticket===stationsTicket){stationsCenter=null;stationsNote.textContent='No se han podido consultar las estaciones oficiales. Vuelve a intentarlo más tarde.';}}
   };
   if(stationsToggle)stationsToggle.onchange=()=>{
     if(stationsToggle.checked){stationsLayer.addTo(map);void loadStations(true);}
     else{stationsTicket++;stationsLayer.remove();stationsLayer.clearLayers();stationsCenter=null;stationsNote.textContent=stationsHelp;}
   };
+  // La casilla viene marcada en mapa.html: las estaciones se piden nada más abrir el mapa.
+  if(stationsToggle?.checked){stationsLayer.addTo(map);void loadStations(true);}
   map.on('moveend',()=>{drawZones();updateHint();void loadStations();});map.on('resize',drawZones);
   refresh();
   const timer=setInterval(()=>{if(!document.hidden)refresh();},30000);window.addEventListener('pagehide',()=>{clearInterval(timer);map.remove();},{once:true});

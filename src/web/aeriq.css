@@ -1198,7 +1198,10 @@ form .field-check{margin-top:20px}
 .activity-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:4px 0 10px}
 @media (max-width:620px){.activity-stats{grid-template-columns:1fr}}
 /* T75: estaciones oficiales. Rombo oscuro, distinto de los puntos y zonas de AERIQ. */
-.station-mark span{display:block;margin:4px;width:14px;height:14px;transform:rotate(45deg);background:#28343a;border:2px solid #fff;border-radius:3px;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.station-mark div{display:flex;align-items:center;gap:3px;white-space:nowrap}
+.station-mark span{display:block;flex:none;margin:4px;width:14px;height:14px;transform:rotate(45deg);background:#28343a;border:2px solid #fff;border-radius:3px;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+/* Medición principal junto al rombo (el ozono si la estación lo mide). */
+.station-mark b{padding:2px 7px;font-size:12px;font-weight:650;line-height:16px;color:#fff;background:#28343a;border:1.5px solid #fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.35);font-variant-numeric:tabular-nums}
 .station-popup strong{display:block;font-size:15px}
 .station-popup p{margin:4px 0;font-size:12.5px;color:var(--ink-3)}
 .station-popup dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:8px 0}

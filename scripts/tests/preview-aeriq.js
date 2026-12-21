@@ -67,7 +67,7 @@ const server=http.createServer((req,res)=>{
     data={period:Number(u.searchParams.get('period')||168),source:own?'campana':'publico',buckets:n,bucketSeconds:n===24?3600:86400,start:new Date(Date.now()-n*(n===24?3600e3:86400e3)).toISOString().slice(0,19).replace('T',' '),minimum:3,
       zones:own?[z(1,'Campus',412,58.6,31,104,wave(58,14),{campana:campaign.nombre})]:[z(1,'Campus',412,58.6,31,104,wave(58,14)),z(4,'Playa de Gandia',230,66.2,40,112,wave(66,18)),z(6,'Benirredrà',2,44,43,45,Array(n).fill(null))]};
   }
-  else if(u.searchParams.get('action')==='stations')data={available:true,source:'OpenAQ',sourceUrl:'https://openaq.org',radius:25000,stations:[
+  else if(u.searchParams.get('action')==='stations')data={available:true,source:'Red Valenciana de Vigilancia y Control de la Contaminación Atmosférica (Generalitat Valenciana)',sourceShort:'RVVCCA · GVA',sourceUrl:'https://rvvcca.pica.gva.es/es/ultimos-datos',radius:25000,stations:[
     {id:1,name:'Estación ficticia (vista previa)',owner:'Red de ejemplo',latitude:38.9985,longitude:-0.1632,attribution:[{name:'Datos ficticios',url:''}],updatedAt:new Date(Date.now()-3600e3).toISOString().slice(0,19).replace('T',' '),
      readings:[{gas:'o3',label:'O₃',value:71.3,units:'µg/m³'},{gas:'no2',label:'NO₂',value:12.8,units:'µg/m³'},{gas:'pm10',label:'PM10',value:19,units:'µg/m³'}]}]};
   else if(u.pathname==='/portal.php'&&u.searchParams.get('action')==='map')data={measurements:u.searchParams.get('mode')==='simulated'?mine:[],mode:u.searchParams.get('mode'),truncated:false};
