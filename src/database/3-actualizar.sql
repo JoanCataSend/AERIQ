@@ -172,5 +172,18 @@ SET @radio_sql := IF(@radio_check IS NULL,'SELECT 1',CONCAT('ALTER TABLE campana
 PREPARE radio_stmt FROM @radio_sql; EXECUTE radio_stmt; DEALLOCATE PREPARE radio_stmt;
 ALTER TABLE campanas ADD CONSTRAINT campana_radio CHECK (radio_m BETWEEN 20 AND 100);
 
+-- ------------------------------------------------------------ Estado de las cuentas (mismos cinco que el panel)
+-- Distingue la invitación caducada de la pendiente y la cuenta sin activar de la desactivada.
+CREATE OR REPLACE VIEW vista_usuarios AS
+ SELECT u.id,CONCAT(u.nombre,' ',u.apellidos) AS nombre,u.email,
+ o.nombre AS organizacion,r.nombre AS rol,
+ CASE WHEN u.debe_cambiar_clave AND u.invitacion_expira_en<UTC_TIMESTAMP() THEN 'Invitación caducada'
+      WHEN u.debe_cambiar_clave THEN 'Invitación pendiente'
+      WHEN u.activo THEN 'Activa'
+      WHEN u.verificado_en IS NULL THEN 'Sin activar' ELSE 'Desactivada' END AS estado,
+ (SELECT GROUP_CONCAT(i.proveedor) FROM identidades_externas i WHERE i.usuario_id=u.id) AS accesos_externos
+ FROM usuarios u JOIN roles r ON r.id=u.rol_id
+ LEFT JOIN organizaciones o ON o.id=u.organizacion_id;
+
 SELECT 'Base actualizada' AS resultado,
  (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE') AS tablas;

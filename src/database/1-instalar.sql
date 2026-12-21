@@ -521,8 +521,10 @@ CREATE VIEW vista_flota AS
 CREATE VIEW vista_usuarios AS
  SELECT u.id,CONCAT(u.nombre,' ',u.apellidos) AS nombre,u.email,
  o.nombre AS organizacion,r.nombre AS rol,
- CASE WHEN u.debe_cambiar_clave THEN 'Invitación pendiente'
-      WHEN u.activo THEN 'Activa' ELSE 'Desactivada' END AS estado,
+ CASE WHEN u.debe_cambiar_clave AND u.invitacion_expira_en<UTC_TIMESTAMP() THEN 'Invitación caducada'
+      WHEN u.debe_cambiar_clave THEN 'Invitación pendiente'
+      WHEN u.activo THEN 'Activa'
+      WHEN u.verificado_en IS NULL THEN 'Sin activar' ELSE 'Desactivada' END AS estado,
  (SELECT GROUP_CONCAT(i.proveedor) FROM identidades_externas i WHERE i.usuario_id=u.id) AS accesos_externos
  FROM usuarios u JOIN roles r ON r.id=u.rol_id
  LEFT JOIN organizaciones o ON o.id=u.organizacion_id;

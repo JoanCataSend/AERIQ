@@ -727,7 +727,12 @@ body[data-page="mapa"]{overflow-x:hidden}
 .fleet-head h2{margin:0 0 4px}
 .fleet-head p{margin:0;color:var(--ink-3)}
 #fleet .stats-grid{margin-bottom:16px}
-.row-actions{display:flex;flex-direction:column;align-items:flex-start;gap:6px;white-space:nowrap}
+/* Acciones de una fila: los botones en una sola línea, separados, alineados con la primera línea de texto de
+   la fila. La celda sigue siendo una celda de tabla (con flex dejaba de estirarse con la fila y quedaba en
+   escalón). Va con más prioridad que .text-link, que si no los dejaba pegados («EditarReactivar»). */
+.row-actions{white-space:nowrap}
+.devices-table td.row-actions>*{display:inline-flex;vertical-align:top}
+.devices-table td.row-actions>*+*{margin-left:16px}
 .text-link.danger-link{color:#a3372f}
 .text-link.danger-link:hover{color:var(--danger)}
 /* Sensores: la tabla cabe en el panel; los textos largos (operador, batería, fecha) pasan a otra línea
@@ -747,6 +752,7 @@ body[data-page="mapa"]{overflow-x:hidden}
 .pill-on{background:var(--brand-tint);color:var(--brand-ink)}
 .pill-off{background:var(--alt);color:var(--ink-3)}
 .pill-soon{background:#fdf1d9;color:#7a5410}
+.pill-expired{background:var(--danger-tint);color:var(--danger)}
 .form-grid .full{grid-column:1/-1}
 form .pill-select select{border-radius:999px;padding-left:20px;padding-right:44px;background-position:right 18px center}
 .readonly-input{background:var(--alt)!important;color:var(--ink-3);cursor:default;pointer-events:none}
@@ -1004,6 +1010,12 @@ form .field-check{margin-top:20px}
 .devices-table th{padding:12px 16px;text-align:left;font-size:13px;font-weight:650;color:var(--ink-3);background:var(--surface);border-bottom:1px solid var(--line);white-space:nowrap}
 .devices-table td{overflow-wrap:anywhere;padding:14px 16px;border-bottom:1px solid var(--line);vertical-align:top}
 .devices-table tr:last-child td{border-bottom:0}
+/* El nombre del equipo se parte entre palabras, nunca a media palabra («(simulación / )»). */
+#workers-list td:first-child{overflow-wrap:break-word;min-width:9em}
+/* El estado de acceso se parte entre palabras, nunca a media palabra («Desactiva / do»). */
+.access-state{overflow-wrap:normal;word-break:keep-all}
+/* Fila de una cuenta desactivada: apagada en gris; la columna de acciones se mantiene legible. */
+.devices-table tr.row-off td{background:var(--alt);color:#a3a8a5}
 .devices-table tr:hover td{background:#fafbfa}
 .devices-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-top:20px}
 .devices-controls .segmented{grid-template-columns:repeat(3,auto)}
@@ -1444,3 +1456,14 @@ th[aria-sort="ascending"] .sort-button,th[aria-sort="descending"] .sort-button{c
 
 /* Hero: capturas reales del mapa (web y móvil), sin superposiciones de maqueta */
 .laptop-screen img.hero-shot,.phone-screen img.hero-shot{inset:0;left:0;width:100%;height:100%;margin:0;object-fit:cover;object-position:center top}
+
+/* Panel desplegable (Añadir operador): el título es el botón que lo abre y lo recoge. */
+details.fold>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;list-style:none;border-radius:12px}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary h2{margin:0}
+details.fold>summary:hover h2{color:var(--brand)}
+details.fold>summary:focus-visible{outline:2px solid var(--brand);outline-offset:4px}
+details.fold .fold-chev{width:20px;height:20px;flex:none;color:var(--ink-3);transform:rotate(90deg);transition:transform .2s ease}
+details.fold[open] .fold-chev{transform:rotate(-90deg)}
+details.fold[open]>summary{margin-bottom:20px}
+@media (prefers-reduced-motion:reduce){details.fold .fold-chev{transition:none}}

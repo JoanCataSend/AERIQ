@@ -22,6 +22,8 @@
 --   operadora.interior.simulacion@aeriq.example · operadores del campus con los perfiles de informe
 --   PICO DE TARDE, EPISODIO e INTERIOR (una semana de lecturas horarias cada uno)
 --   hector, rosa y tomas.simulacion@aeriq.example · operadores del campus con sensores en cada estado (T58)
+--   carla, diego, elena y marcos.simulacion@aeriq.example · operadores del campus en cada estado de acceso
+--   (invitación pendiente, invitación caducada, desactivada y sin activar)
 -- Si la web es pública, cambia o borra estas cuentas.
 -- =====================================================================
 SET NAMES utf8mb4;
@@ -276,9 +278,9 @@ ON DUPLICATE KEY UPDATE asignacion_id=VALUES(asignacion_id),magnitud_id=VALUES(m
 -- Las fechas se calculan desde la hora de la importación, así cada estado se mantiene al volver a importar.
 -- Operadores: hector/rosa/tomas.simulacion@aeriq.example, contraseña 1234. Todo con simulado = 1.
 INSERT INTO usuarios (organizacion_id,rol_id,campana_id,nombre,apellidos,email,password_hash,activo,debe_cambiar_clave,verificado_en)
- SELECT @org,r.id,@c1,'Héctor','Operador · sin actividad reciente (simulación)','hector.simulacion@aeriq.example','$2y$10$/MrmCv/SRn0c1d9JG47pJuozOWhX7bR6KfEGG6iZO2oB.NtFstlY2',1,0,UTC_TIMESTAMP() FROM roles r
+ SELECT @org,r.id,@c1,'Héctor','Operador (simulación)','hector.simulacion@aeriq.example','$2y$10$/MrmCv/SRn0c1d9JG47pJuozOWhX7bR6KfEGG6iZO2oB.NtFstlY2',1,0,UTC_TIMESTAMP() FROM roles r
  WHERE r.codigo='trabajador' AND NOT EXISTS (SELECT 1 FROM usuarios WHERE email='hector.simulacion@aeriq.example');
-UPDATE usuarios SET password_hash='$2y$10$/MrmCv/SRn0c1d9JG47pJuozOWhX7bR6KfEGG6iZO2oB.NtFstlY2',campana_id=@c1 WHERE email='hector.simulacion@aeriq.example' AND organizacion_id=@org;
+UPDATE usuarios SET apellidos='Operador (simulación)',password_hash='$2y$10$/MrmCv/SRn0c1d9JG47pJuozOWhX7bR6KfEGG6iZO2oB.NtFstlY2',campana_id=@c1 WHERE email='hector.simulacion@aeriq.example' AND organizacion_id=@org;
 SET @ue1 := (SELECT id FROM usuarios WHERE email='hector.simulacion@aeriq.example');
 INSERT INTO dispositivos (organizacion_id,modelo_id,nombre,direccion_ble,activo,simulado)
  SELECT @org,1,'AERIQ simulado · sin actividad reciente','D0:00:00:00:00:C1',1,1 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM dispositivos WHERE direccion_ble='D0:00:00:00:00:C1');
@@ -295,9 +297,9 @@ INSERT INTO mediciones (evento,asignacion_id,magnitud_id,valor,capturada_en,reci
 ON DUPLICATE KEY UPDATE asignacion_id=VALUES(asignacion_id),valor=VALUES(valor),capturada_en=VALUES(capturada_en),recibida_en=VALUES(recibida_en),
  latitud=VALUES(latitud),longitud=VALUES(longitud),simulado=VALUES(simulado);
 INSERT INTO usuarios (organizacion_id,rol_id,campana_id,nombre,apellidos,email,password_hash,activo,debe_cambiar_clave,verificado_en)
- SELECT @org,r.id,@c1,'Rosa','Operadora · inactiva (simulación)','rosa.simulacion@aeriq.example','$2y$10$/MrmCv/SRn0c1d9JG47pJuozOWhX7bR6KfEGG6iZO2oB.NtFstlY2',1,0,UTC_TIMESTAMP() FROM roles r
+ SELECT @org,r.id,@c1,'Rosa','Operadora (simulación)','rosa.simulacion@aeriq.example','$2y$10$/MrmCv/SRn0c1d9JG47pJuozOWhX7bR6KfEGG6iZO2oB.NtFstlY2',1,0,UTC_TIMESTAMP() FROM roles r
  WHERE r.codigo='trabajador' AND NOT EXISTS (SELECT 1 FROM usuarios WHERE email='rosa.simulacion@aeriq.example');
-UPDATE usuarios SET password_hash='$2y$10$/MrmCv/SRn0c1d9JG47pJuozOWhX7bR6KfEGG6iZO2oB.NtFstlY2',campana_id=@c1 WHERE email='rosa.simulacion@aeriq.example' AND organizacion_id=@org;
+UPDATE usuarios SET apellidos='Operadora (simulación)',password_hash='$2y$10$/MrmCv/SRn0c1d9JG47pJuozOWhX7bR6KfEGG6iZO2oB.NtFstlY2',campana_id=@c1 WHERE email='rosa.simulacion@aeriq.example' AND organizacion_id=@org;
 SET @ue2 := (SELECT id FROM usuarios WHERE email='rosa.simulacion@aeriq.example');
 INSERT INTO dispositivos (organizacion_id,modelo_id,nombre,direccion_ble,activo,simulado)
  SELECT @org,1,'AERIQ simulado · inactivo','D0:00:00:00:00:C2',1,1 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM dispositivos WHERE direccion_ble='D0:00:00:00:00:C2');
@@ -314,9 +316,9 @@ INSERT INTO mediciones (evento,asignacion_id,magnitud_id,valor,capturada_en,reci
 ON DUPLICATE KEY UPDATE asignacion_id=VALUES(asignacion_id),valor=VALUES(valor),capturada_en=VALUES(capturada_en),recibida_en=VALUES(recibida_en),
  latitud=VALUES(latitud),longitud=VALUES(longitud),simulado=VALUES(simulado);
 INSERT INTO usuarios (organizacion_id,rol_id,campana_id,nombre,apellidos,email,password_hash,activo,debe_cambiar_clave,verificado_en)
- SELECT @org,r.id,@c1,'Tomás','Operador · sin uso (simulación)','tomas.simulacion@aeriq.example','$2y$10$/MrmCv/SRn0c1d9JG47pJuozOWhX7bR6KfEGG6iZO2oB.NtFstlY2',1,0,UTC_TIMESTAMP() FROM roles r
+ SELECT @org,r.id,@c1,'Tomás','Operador (simulación)','tomas.simulacion@aeriq.example','$2y$10$/MrmCv/SRn0c1d9JG47pJuozOWhX7bR6KfEGG6iZO2oB.NtFstlY2',1,0,UTC_TIMESTAMP() FROM roles r
  WHERE r.codigo='trabajador' AND NOT EXISTS (SELECT 1 FROM usuarios WHERE email='tomas.simulacion@aeriq.example');
-UPDATE usuarios SET password_hash='$2y$10$/MrmCv/SRn0c1d9JG47pJuozOWhX7bR6KfEGG6iZO2oB.NtFstlY2',campana_id=@c1 WHERE email='tomas.simulacion@aeriq.example' AND organizacion_id=@org;
+UPDATE usuarios SET apellidos='Operador (simulación)',password_hash='$2y$10$/MrmCv/SRn0c1d9JG47pJuozOWhX7bR6KfEGG6iZO2oB.NtFstlY2',campana_id=@c1 WHERE email='tomas.simulacion@aeriq.example' AND organizacion_id=@org;
 SET @ue3 := (SELECT id FROM usuarios WHERE email='tomas.simulacion@aeriq.example');
 INSERT INTO dispositivos (organizacion_id,modelo_id,nombre,direccion_ble,activo,simulado)
  SELECT @org,1,'AERIQ simulado · sin uso','D0:00:00:00:00:C3',1,1 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM dispositivos WHERE direccion_ble='D0:00:00:00:00:C3');
@@ -357,6 +359,29 @@ INSERT INTO asignaciones (organizacion_id,dispositivo_id,trabajador_id,campana_i
  SELECT @org,@de5,@ue3,@c1,DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 30 DAY),DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 20 DAY) FROM DUAL
  WHERE @de5 IS NOT NULL AND @ue3 IS NOT NULL AND NOT EXISTS (SELECT 1 FROM asignaciones WHERE dispositivo_id=@de5);
 UPDATE asignaciones SET finalizada_en=COALESCE(finalizada_en,UTC_TIMESTAMP(3)) WHERE dispositivo_id=@de5;
+
+-- ------------------------------------------------------------ Operadores en cada estado de acceso
+-- Cuatro operadores del campus (los ve Marta en «Equipo»), uno por estado de la columna «Acceso»:
+-- Carla · invitación pendiente (caduca dentro de 5 días), Diego · invitación caducada (hace 3 días),
+-- Elena · desactivada (entró y después se desactivó su cuenta) y Marcos · sin activar (cuenta creada sin
+-- invitación aceptada). Activos ya hay varios arriba. Sin sensor asignado. Cada importación vuelve a poner
+-- el estado y la fecha de la invitación respecto a hoy.
+INSERT INTO usuarios (organizacion_id,rol_id,campana_id,nombre,apellidos,email,password_hash,activo,debe_cambiar_clave,verificado_en)
+ SELECT @org,r.id,@c1,'Carla','Operadora (simulación)','carla.simulacion@aeriq.example','$2y$10$/MrmCv/SRn0c1d9JG47pJuozOWhX7bR6KfEGG6iZO2oB.NtFstlY2',0,0,NULL FROM roles r
+ WHERE r.codigo='trabajador' AND NOT EXISTS (SELECT 1 FROM usuarios WHERE email='carla.simulacion@aeriq.example');
+UPDATE usuarios SET apellidos='Operadora (simulación)',campana_id=@c1,activo=0,debe_cambiar_clave=1,invitacion_expira_en=UTC_TIMESTAMP()+INTERVAL 5 DAY,verificado_en=NULL WHERE email='carla.simulacion@aeriq.example' AND organizacion_id=@org;
+INSERT INTO usuarios (organizacion_id,rol_id,campana_id,nombre,apellidos,email,password_hash,activo,debe_cambiar_clave,verificado_en)
+ SELECT @org,r.id,@c1,'Diego','Operador (simulación)','diego.simulacion@aeriq.example','$2y$10$/MrmCv/SRn0c1d9JG47pJuozOWhX7bR6KfEGG6iZO2oB.NtFstlY2',0,0,NULL FROM roles r
+ WHERE r.codigo='trabajador' AND NOT EXISTS (SELECT 1 FROM usuarios WHERE email='diego.simulacion@aeriq.example');
+UPDATE usuarios SET apellidos='Operador (simulación)',campana_id=@c1,activo=0,debe_cambiar_clave=1,invitacion_expira_en=UTC_TIMESTAMP()-INTERVAL 3 DAY,verificado_en=NULL WHERE email='diego.simulacion@aeriq.example' AND organizacion_id=@org;
+INSERT INTO usuarios (organizacion_id,rol_id,campana_id,nombre,apellidos,email,password_hash,activo,debe_cambiar_clave,verificado_en)
+ SELECT @org,r.id,@c1,'Elena','Operadora (simulación)','elena.simulacion@aeriq.example','$2y$10$/MrmCv/SRn0c1d9JG47pJuozOWhX7bR6KfEGG6iZO2oB.NtFstlY2',0,0,NULL FROM roles r
+ WHERE r.codigo='trabajador' AND NOT EXISTS (SELECT 1 FROM usuarios WHERE email='elena.simulacion@aeriq.example');
+UPDATE usuarios SET apellidos='Operadora (simulación)',campana_id=@c1,activo=0,debe_cambiar_clave=0,invitacion_expira_en=NULL,verificado_en=UTC_TIMESTAMP()-INTERVAL 40 DAY WHERE email='elena.simulacion@aeriq.example' AND organizacion_id=@org;
+INSERT INTO usuarios (organizacion_id,rol_id,campana_id,nombre,apellidos,email,password_hash,activo,debe_cambiar_clave,verificado_en)
+ SELECT @org,r.id,@c1,'Marcos','Operador (simulación)','marcos.simulacion@aeriq.example','$2y$10$/MrmCv/SRn0c1d9JG47pJuozOWhX7bR6KfEGG6iZO2oB.NtFstlY2',0,0,NULL FROM roles r
+ WHERE r.codigo='trabajador' AND NOT EXISTS (SELECT 1 FROM usuarios WHERE email='marcos.simulacion@aeriq.example');
+UPDATE usuarios SET apellidos='Operador (simulación)',campana_id=@c1,activo=0,debe_cambiar_clave=0,invitacion_expira_en=NULL,verificado_en=NULL WHERE email='marcos.simulacion@aeriq.example' AND organizacion_id=@org;
 
 -- ------------------------------------------------------------ Solicitudes comerciales
 -- Servicios: kits, estudio (superficie opcional, duración) y asesoramiento. Cada solicitud

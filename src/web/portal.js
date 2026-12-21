@@ -187,10 +187,16 @@ async function refresh(){
   for(const [id,n] of [['report-campaign',dashboard.campaigns.length],['report-zone',(dashboard.zones||[]).length]]){const l=document.getElementById(id)?.closest('label');if(l)l.hidden=n<=1;}
   table(document.querySelector('#campaigns-list'),['Campaña','Zona','Fechas','Estado','Admin','Mapa público'],dashboard.campaigns.map(c=>({cells:[c.nombre,c.zona,c.inicio+' — '+c.fin,statePill(c),c.admin_nombre||'Sin admin',Number(c.publicar)?'Sí':'No'],source:c})),can(me,'campanas.gestionar')?c=>{const f=document.querySelector('#campaign-form');f.reset();fill(f,{id:c.id,name:c.nombre,zone:c.zona,start:c.inicio,end:c.fin});campaignMode(c);f.scrollIntoView({behavior:'smooth',block:'center'});}:null);
 }
+// Botones que llevan a un panel desplegable (p. ej. «Añadir operador» en Mi campaña): lo abren y ponen el cursor
+// en su primer campo.
+for(const link of document.querySelectorAll('[data-open]'))link.addEventListener('click',()=>{const d=document.getElementById(link.dataset.open);
+  if(!d)return;d.open=true;setTimeout(()=>[...d.querySelectorAll('input,select')].find(x=>x.type!=='hidden'&&x.offsetParent)?.focus(),50);});
 for(const [id,action] of [['worker-form','worker'],['campaign-form','campaign'],['campaign-settings-form','campaign-settings']]){
   if(!document.getElementById(id))continue;
   document.getElementById(id).onsubmit=async e=>{e.preventDefault();const f=e.currentTarget,b=f.querySelector('[type="submit"]');b.disabled=true;
-    try{const result=await Aeriq.portal(action,payload(f));f.reset();await refresh();aeriqStatus(portalFeedback,result.message||'Cambios guardados.','ok');}
+    try{const result=await Aeriq.portal(action,payload(f));f.reset();await refresh();aeriqStatus(portalFeedback,result.message||'Cambios guardados.','ok');
+      // Al crear una persona el panel se recoge: la nueva sale la primera de la lista.
+      const fold=f.closest('details.fold');if(fold)fold.open=false;}
     catch(error){aeriqStatus(portalFeedback,error.message,'error');}finally{b.disabled=false;}
   };
 }
@@ -229,9 +235,15 @@ function renderWorkers(){
   document.querySelector('#workers-title').textContent=manages==='trabajador'?'Operadores de tu campaña':'Admins de campaña';
   const t=el('table');t.className='devices-table';const head=el('tr');
   for(const h of ['Nombre','Contacto',...(manages==='trabajador'?['Sensor']:['Campaña']),'Acceso',...(manages?['Acciones']:[])])head.append(el('th',h));t.append(head);
-  // El admin de campaña ve solo a sus operadores (no a sí mismo).
-  for(const w of dashboard.workers.filter(w=>!manages||w.rol===manages)){
-    const tr=el('tr');for(const v of [w.nombre+' '+w.apellidos,contact(w),...(manages==='trabajador'?[w.sensor||'Sin sensor']:[w.campana||'Sin campaña']),accessText(w)])tr.append(el('td',v));
+  // El admin de campaña ve solo a sus operadores (no a sí mismo). Los más recientes primero: quien se acaba de
+  // añadir aparece arriba (el id crece con cada alta).
+  for(const w of dashboard.workers.filter(w=>!manages||w.rol===manages).sort((a,b)=>Number(b.id)-Number(a.id))){
+    const tr=el('tr'),access=accessText(w),state=el('span',access);
+    // Invitación pendiente en amarillo y caducada en rojo, para ver de un vistazo a quién le falta entrar.
+    state.className='access-state'+({'Invitación pendiente':' pill pill-soon','Invitación caducada':' pill pill-expired'}[access]||'');
+    for(const v of [w.nombre+' '+w.apellidos,contact(w),...(manages==='trabajador'?[w.sensor||'Sin sensor']:[w.campana||'Sin campaña']),state])tr.append(el('td',v));
+    // Cuenta desactivada: la fila se ve apagada (gris); las acciones siguen igual para poder reactivarla.
+    if(access==='Desactivado'){tr.classList.add('row-off');tr.title='Cuenta desactivada';}
     if(manages){
       const td=el('td');td.className='row-actions';
       if(w.rol===manages){
