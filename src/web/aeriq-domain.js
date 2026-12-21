@@ -346,13 +346,13 @@
   function interpolate(point,rows,radius,options){return estimate(point,support(rows,options),radius,options).valor;}
   const ZONA=Object.freeze({sinDatos:0,insuficiente:1,bajo:2,moderado:3,alto:4});
   /**
-   * Degradado de color (T60, sustituye al difuminado de T54). Cada zona se pinta con el color de su valor estimado
-   * sobre una rampa continua; como la estimación IDW cambia de forma continua en el espacio, el paso de una zona a
-   * otra sale degradado sin difuminar el lienzo. La mezcla solo ocurre en una banda estrecha alrededor de cada umbral
-   * (±15 % del moderado, ±10 % del alto): fuera de ella el color coincide con el nivel que se lee al pulsar.
+   * Degradado de color continuo (sustituye a las bandas estrechas de T60). El color recorre todo el rango de
+   * valores: verde hasta el 60 % del umbral moderado, amarillo en el umbral moderado, ámbar a medio camino del
+   * alto y rojo desde el umbral alto. Así cualquier diferencia de ozono entre dos zonas se ve como un cambio de
+   * color, sin franjas planas. El amarillo intermedio evita el tono oliva de mezclar verde y ámbar directamente.
    * Mismos colores y tramos que PublicReadings.java.
    */
-  const COLORES=Object.freeze({bajo:[33,156,114],moderado:[238,162,45],alto:[227,91,93]});
+  const COLORES=Object.freeze({bajo:[33,156,114],amarillo:[242,201,76],moderado:[238,162,45],alto:[227,91,93]});
   // T69: temperatura del sensor (°C). Escala fija por grados (azul frío → rojo calor), sin niveles de calidad del aire.
   // Mismas paradas que PublicReadings.TEMPERATURE_STOPS.
   const RAMPA_TEMPERATURA=Object.freeze([[0,[44,92,190]],[10,[62,160,200]],[20,[240,200,70]],[30,[238,140,45]],[40,[200,50,60]]]);
@@ -364,9 +364,46 @@
   function rampa(medio,alto){
     const m=Number(medio),a=Number(alto);
     if(!Number.isFinite(m)||!Number.isFinite(a)||a<=m)return [[0,COLORES.bajo]];
-    // Las bandas no se pisan aunque los umbrales estén muy juntos.
-    const top=Math.min(m*1.15,(m+a)/2),bottom=Math.max(a*.9,(m+a)/2);
-    return [[m*.85,COLORES.bajo],[top,COLORES.moderado],[bottom,COLORES.moderado],[a*1.1,COLORES.alto]];
+    return [[m*.6,COLORES.bajo],[m,COLORES.amarillo],[(m+a)/2,COLORES.moderado],[a,COLORES.alto]];
+  }
+  /**
+   * Suaviza un campo de valores en una rejilla (desenfoque gaussiano normalizado), solo para pintar el mapa.
+   * values: Float32Array con NaN donde no hay valor; cols, rows: tamaño; sigma: desviación en celdas.
+   * Se promedian solo las celdas con valor, así el borde de una zona no se mezcla con «sin datos» y las celdas
+   * sin valor siguen sin valor. Quita los «puntos» que deja la interpolación alrededor de cada medición y hace
+   * que el color pase de una zona a otra de forma gradual. No cambia la estimación que se lee al pulsar.
+   * Con extender, también da valor a las celdas vacías que tienen celdas con valor cerca (a menos de 3σ):
+   * sirve para que el borde de una zona se desvanezca con el color de su interior.
+   */
+  // ----------------------------------------------------------------
+  //
+  // values: [ R ], cols: N, rows: N, sigma: R, extender: B --> suavizarCampo() --> [ R ]
+  //
+  // ----------------------------------------------------------------
+  function suavizarCampo(values,cols,rows,sigma,extender=false){
+    const n=cols*rows,out=new Float32Array(n).fill(NaN);
+    if(!(sigma>0)){out.set(values);return out;}
+    const r=Math.ceil(sigma*3),kernel=new Float32Array(2*r+1);
+    for(let i=-r;i<=r;i++)kernel[i+r]=Math.exp(-(i*i)/(2*sigma*sigma));
+    const v=new Float32Array(n),w=new Float32Array(n);
+    for(let k=0;k<n;k++)if(!Number.isNaN(values[k])){v[k]=values[k];w[k]=1;}
+    // Dos pasadas (filas y columnas) sobre valor·peso y peso.
+    const pass=(srcV,srcW,horizontal)=>{
+      const dv=new Float32Array(n),dw=new Float32Array(n);
+      for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+        let a=0,b=0;
+        for(let i=-r;i<=r;i++){
+          const xx=horizontal?x+i:x,yy=horizontal?y:y+i;
+          if(xx<0||yy<0||xx>=cols||yy>=rows)continue;
+          const k=yy*cols+xx,kw=kernel[i+r]*srcW[k];if(!kw)continue;a+=srcV[k]*kernel[i+r];b+=kw;
+        }
+        dv[y*cols+x]=a;dw[y*cols+x]=b;
+      }
+      return [dv,dw];
+    };
+    const [hv,hw]=pass(v,w,true),[fv,fw]=pass(hv,hw,false);
+    for(let k=0;k<n;k++)if((extender||w[k])&&fw[k]>1e-6)out[k]=fv[k]/fw[k];
+    return out;
   }
   // ----------------------------------------------------------------
   //
@@ -577,6 +614,6 @@
     return places.map(p=>({lat:p.lat,lng:p.lng,count:p.count,south:p.south,west:p.west,north:p.north,east:p.east,
       name:[...p.names].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'es'))[0]?.[0]||'Zona con mediciones'})).sort((a,b)=>b.count-a.count);
   }
-  const api={level,csv,statistics,routeDistance,distanceText,durationText,autoGroup,peaks,verdict,FRANJAS,sharedThresholds,distance,INTERPOLACION,groupKey,support,ownRadii,estimate,describe,interpolate,ZONA,COLORES,RAMPA_TEMPERATURA,rampa,colorRampa,grados,raster,route,when,coverage};
+  const api={level,csv,statistics,routeDistance,distanceText,durationText,autoGroup,peaks,verdict,FRANJAS,sharedThresholds,distance,INTERPOLACION,groupKey,support,ownRadii,estimate,describe,interpolate,ZONA,COLORES,RAMPA_TEMPERATURA,rampa,colorRampa,suavizarCampo,grados,raster,route,when,coverage};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.AeriqDomain=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

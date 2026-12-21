@@ -644,18 +644,18 @@ public final class PublicInterpolationTest {
     //         rampMatchesTheWeb() <--
     //
     // ----------------------------------------------------------------
-    /** T60: degradado en vez de difuminado. Mismos colores y bandas que AeriqDomain.rampa/colorRampa. */
+    /** Rampa continua: mismos colores y paradas que AeriqDomain.rampa/colorRampa. */
     @Test public void rampMatchesTheWeb() {
         assertEquals(PublicReadings.RAMP_LOW, PublicReadings.rampColor(10, 60, 100));
-        assertEquals(PublicReadings.RAMP_LOW, PublicReadings.rampColor(50, 60, 100));
-        assertEquals(PublicReadings.RAMP_MEDIUM, PublicReadings.rampColor(75, 60, 100));
+        assertEquals(PublicReadings.RAMP_LOW, PublicReadings.rampColor(36, 60, 100));
+        assertEquals(PublicReadings.RAMP_YELLOW, PublicReadings.rampColor(60, 60, 100));
+        assertEquals(PublicReadings.RAMP_MEDIUM, PublicReadings.rampColor(80, 60, 100));
+        assertEquals(PublicReadings.RAMP_HIGH, PublicReadings.rampColor(100, 60, 100));
         assertEquals(PublicReadings.RAMP_HIGH, PublicReadings.rampColor(150, 60, 100));
-        int mid = PublicReadings.rampColor(60, 60, 100), red = (mid >> 16) & 255;
-        assertTrue("en el umbral moderado el color es mezcla", red > 0x21 && red < 0xee);
-        int high = PublicReadings.rampColor(100, 60, 100), green = (high >> 8) & 255;
-        assertTrue("en el umbral alto el color es mezcla", green < 0xa2 && green > 0x5b);
-        // Mismo resultado que la web en mitad de la banda del moderado (60 ppb entre 51 y 69): #889f50.
-        assertEquals(0x889f50, PublicReadings.rampColor(60, 60, 100));
+        // Mismo resultado que la web a mitad de camino entre verde y amarillo (48 ppb): #8ab35f.
+        assertEquals(0x8ab35f, PublicReadings.rampColor(48, 60, 100));
+        // Sin tramos planos entre 36 y 100 ppb: cada 3 ppb cambia el color.
+        for (int v = 37; v < 100; v += 3) assertTrue(v + " ppb", PublicReadings.rampColor(v, 60, 100) != PublicReadings.rampColor(v + 3, 60, 100));
         assertEquals(PublicReadings.RAMP_LOW, PublicReadings.rampColor(80, 60, 60));
     }
 

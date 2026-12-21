@@ -744,8 +744,8 @@ public final class PublicReadings {
      */
     // ---------------------------------------------------------------- degradado (T60)
 
-    /** T60: colores de la rampa del mapa, los mismos que COLORES de aeriq-domain.js (RGB, sin alfa). */
-    public static final int RAMP_LOW = 0x219c72, RAMP_MEDIUM = 0xeea22d, RAMP_HIGH = 0xe35b5d;
+    /** Colores de la rampa del mapa, los mismos que COLORES de aeriq-domain.js (RGB, sin alfa). */
+    public static final int RAMP_LOW = 0x219c72, RAMP_YELLOW = 0xf2c94c, RAMP_MEDIUM = 0xeea22d, RAMP_HIGH = 0xe35b5d;
     /** T69: escala fija de la temperatura del sensor (°C), la misma que RAMPA_TEMPERATURA de aeriq-domain.js. */
     public static final double[] TEMPERATURE_AT = {0, 10, 20, 30, 40};
     public static final int[] TEMPERATURE_COLORS = {0x2c5cbe, 0x3ea0c8, 0xf0c846, 0xee8c2d, 0xc8323c};
@@ -793,15 +793,64 @@ public final class PublicReadings {
     //     <--
     // Z
     //
-    // Color RGB de un valor sobre la rampa de la campaña (sustituye al difuminado de T54). Igual que
-    // AeriqDomain.rampa/colorRampa: la mezcla solo ocurre en una banda estrecha alrededor de cada umbral
-    // (±15 % del moderado, ±10 % del alto); fuera de ella el color es el del nivel que se lee al pulsar.
+    // Color RGB de un valor sobre la rampa continua de la campaña. Igual que AeriqDomain.rampa/colorRampa:
+    // verde hasta el 60 % del umbral moderado, amarillo en el moderado, ámbar a medio camino del alto y rojo
+    // desde el alto; entre paradas el color cambia poco a poco.
     //
     // ----------------------------------------------------------------
     public static int rampColor(double value, double medium, double high) {
         if (!isFinite(medium) || !isFinite(high) || !(high > medium)) return RAMP_LOW;
-        double top = Math.min(medium * 1.15, (medium + high) / 2), bottom = Math.max(high * .9, (medium + high) / 2);
-        return stops(value, new double[]{medium * .85, top, bottom, high * 1.1}, new int[]{RAMP_LOW, RAMP_MEDIUM, RAMP_MEDIUM, RAMP_HIGH});
+        return stops(value, new double[]{medium * .6, medium, (medium + high) / 2, high}, new int[]{RAMP_LOW, RAMP_YELLOW, RAMP_MEDIUM, RAMP_HIGH});
+    }
+
+    // ----------------------------------------------------------------
+    //
+    // + values: [ R ], columns: Z, rows: Z, sigma: R
+    //     -->
+    //         smoothField() --x
+    //     <--
+    // [ R ]
+    //
+    // Suaviza el campo de valores de la rejilla solo para pintar (igual que AeriqDomain.suavizarCampo):
+    // desenfoque gaussiano que promedia solo las celdas con valor. Las celdas sin valor (NaN) siguen sin valor.
+    // Quita los puntos que deja la interpolación alrededor de cada medición. No cambia la consulta de un punto.
+    // Con extend, también da valor a las celdas vacías con celdas con valor cerca (para desvanecer los bordes).
+    //
+    // ----------------------------------------------------------------
+    public static float[] smoothField(float[] values, int columns, int rows, double sigma) { return smoothField(values, columns, rows, sigma, false); }
+
+    /** smoothField con la opción de extender el valor a las celdas vacías cercanas (como suavizarCampo de la web). */
+    public static float[] smoothField(float[] values, int columns, int rows, double sigma, boolean extend) {
+        int n = columns * rows;
+        float[] out = new float[n];
+        if (!(sigma > 0)) { System.arraycopy(values, 0, out, 0, n); return out; }
+        int r = (int) Math.ceil(sigma * 3);
+        double[] kernel = new double[2 * r + 1];
+        for (int i = -r; i <= r; i++) kernel[i + r] = Math.exp(-(i * i) / (2 * sigma * sigma));
+        double[] v = new double[n], w = new double[n];
+        for (int k = 0; k < n; k++) if (!Float.isNaN(values[k])) { v[k] = values[k]; w[k] = 1; }
+        double[][] h = blur(v, w, columns, rows, kernel, r, true), f = blur(h[0], h[1], columns, rows, kernel, r, false);
+        for (int k = 0; k < n; k++) out[k] = (extend || w[k] > 0) && f[1][k] > 1e-6 ? (float) (f[0][k] / f[1][k]) : Float.NaN;
+        return out;
+    }
+
+    /** Una pasada del desenfoque (filas o columnas) sobre valor·peso y peso. */
+    private static double[][] blur(double[] v, double[] w, int columns, int rows, double[] kernel, int r, boolean horizontal) {
+        double[] dv = new double[v.length], dw = new double[v.length];
+        for (int y = 0; y < rows; y++) for (int x = 0; x < columns; x++) {
+            double a = 0, b = 0;
+            for (int i = -r; i <= r; i++) {
+                int xx = horizontal ? x + i : x, yy = horizontal ? y : y + i;
+                if (xx < 0 || yy < 0 || xx >= columns || yy >= rows) continue;
+                int k = yy * columns + xx;
+                if (w[k] == 0) continue;
+                a += v[k] * kernel[i + r];
+                b += w[k] * kernel[i + r];
+            }
+            dv[y * columns + x] = a;
+            dw[y * columns + x] = b;
+        }
+        return new double[][]{dv, dw};
     }
 
     /** Interpolación lineal de color entre las dos paradas que rodean value (como colorRampa de la web). */

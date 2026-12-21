@@ -155,9 +155,9 @@ function initAeriqMap(){
   // Zonas en un lienzo propio, por debajo de la ruta y de los puntos; no recibe toques (la consulta de punto los necesita).
   const zonePane=map.createPane('aeriq-zonas'),routePane=map.createPane('aeriq-ruta');
   zonePane.style.zIndex='350';zonePane.style.pointerEvents='none';routePane.style.zIndex='390';routePane.style.pointerEvents='none';
-  const canvas=document.createElement('canvas'),buffer=document.createElement('canvas');
+  const canvas=document.createElement('canvas'),buffer=document.createElement('canvas'),display=document.createElement('canvas');
   canvas.className='map-zones leaflet-zoom-hide';zonePane.append(canvas);
-  const ctx=canvas.getContext('2d'),bufferCtx=buffer.getContext('2d');
+  const ctx=canvas.getContext('2d'),bufferCtx=buffer.getContext('2d'),displayCtx=display.getContext('2d');
   let rows=[],selected=null,requestId=0,source='all',hasFit=false,truncated=false,loaded=false,magnitude='ozono';
   // T69: con «Temperatura» el mapa pinta la temperatura del sensor con su propia escala (°C) y sin niveles.
   const temperature=()=>magnitude==='temperatura';
@@ -192,9 +192,13 @@ function initAeriqMap(){
   // así el borde de cada zona sigue el radio (redondo) en vez de formar cuadrados.
   // Datos insuficientes: gris. Con datos suficientes se conserva el nivel de la leyenda.
   // La rejilla resuelve los solapes antes de pintar, así cada píxel recibe un único tono translúcido.
-  // T60: sin difuminado. Cada punto toma el color de su valor estimado sobre la rampa de su campaña
-  // (AeriqDomain.rampa), así el paso de una zona a otra sale degradado y nítido. MARGEN: un poco fuera de la vista.
-  const PASO=4,MARGEN=PASO,ALFA=82,GRIS=[104,109,107,76];
+  // Degradado continuo: cada punto toma el color de su valor estimado sobre la rampa de su campaña
+  // (AeriqDomain.rampa, de verde a amarillo, ámbar y rojo). Antes de colorear, el campo de valores se suaviza
+  // (AeriqDomain.suavizarCampo, σ ≈ un tercio del radio) para que no queden puntos alrededor de cada medición y el
+  // color pase de una zona a otra poco a poco. El borde se desvanece hasta transparente. MARGEN: fuera de la vista.
+  const PASO=4,MARGEN=20*PASO,ALFA=150,GRIS=[104,109,107,76];
+  // Metros por píxel de pantalla en la vista actual: distancia entre dos puntos de la pantalla separados 100 px.
+  const metersPerPixel=()=>AeriqDomain.distance(...[[0,0],[0,100]].map(p=>{const l=map.containerPointToLatLng(p);return [l.lat,l.lng];}))/100;
   const routeColor=getComputedStyle(document.documentElement).getPropertyValue('--route').trim()||'#24508f';
   let groups=[],radiusOverride=null,queried=null,baseStatus='';
   // El control del mapa sustituye al radio de la campaña solo en esta vista; no se guarda ni se envía.
@@ -314,22 +318,42 @@ function initAeriqMap(){
     L.DomUtil.setPosition(canvas,map.containerPointToLayerPoint([-MARGEN,-MARGEN]));
     if(ctx){ctx.clearRect(0,0,width,height);}
     if(ctx&&bufferCtx&&q('#heat-toggle').checked&&rows.length&&size.x>0&&size.y>0){
-      // Color: tres o más posiciones dentro del radio. Gris: hay mediciones cerca pero no bastan. Sin pintar: sin datos.
+      // Color: tres o más posiciones dentro del radio. Gris (solo en la capa de datos): hay mediciones cerca pero no bastan.
       // En Web Mercator la latitud solo depende de la fila y la longitud de la columna.
       const cols=Math.ceil(width/PASO),lines=Math.ceil(height/PASO);
       const lats=Array.from({length:lines},(_,i)=>map.containerPointToLatLng([0,(i+.5)*PASO-MARGEN]).lat);
       const lngs=Array.from({length:cols},(_,j)=>map.containerPointToLatLng([(j+.5)*PASO-MARGEN,0]).lng);
       const grid=AeriqDomain.raster(groups.map(g=>({...g,radius:radiusOf(g)})),lats,lngs);clipped=grid.recortado;
       if(grid.evaluadas){
-        buffer.width=cols;buffer.height=lines;const image=bufferCtx.createImageData(cols,lines);
-        const px=image.data;
+        // Capa de datos: una celda por punto evaluado, con el color de su valor suavizado o el gris de «datos
+        // insuficientes», sin pintar nada fuera del radio. La copia de pantalla solo añade el acabado del borde.
+        buffer.width=display.width=cols;buffer.height=display.height=lines;
+        const image=bufferCtx.createImageData(cols,lines),px=image.data,mpp=metersPerPixel();
+        const radii=groups.map(radiusOf).filter(Number.isFinite),sigma=Math.min(12,Math.max(.8,(radii.length?Math.min(...radii):P.radio)/3/(mpp*PASO)));
+        const smooth=AeriqDomain.suavizarCampo(grid.valores,cols,lines,sigma);
         for(let k=0;k<grid.estados.length;k++){
           const gi=grid.grupos[k];
-          if(gi>=0){const c=AeriqDomain.colorRampa(grid.valores[k],groups[gi].stops);px[k*4]=c[0];px[k*4+1]=c[1];px[k*4+2]=c[2];px[k*4+3]=ALFA;}
+          if(gi>=0){const c=AeriqDomain.colorRampa(Number.isNaN(smooth[k])?grid.valores[k]:smooth[k],groups[gi].stops);px[k*4]=c[0];px[k*4+1]=c[1];px[k*4+2]=c[2];px[k*4+3]=ALFA;}
           else if(grid.estados[k]===Z.insuficiente)px.set(GRIS,k*4);
         }
         bufferCtx.putImageData(image,0,0);
-        ctx.imageSmoothingEnabled=true;ctx.drawImage(buffer,0,0,cols*PASO,lines*PASO);
+        // Copia de pantalla: solo las zonas con valor, sin el gris de «datos insuficientes», y con el borde
+        // desvanecido. El alfa sale de la máscara de color suavizada (½ justo en el borde, 1 dentro, 0 fuera) y el
+        // color del borde, del valor de dentro extendido hacia fuera. Así cada zona se funde con el mapa base.
+        const shown=displayCtx.createImageData(cols,lines),out=shown.data;
+        const edge=Math.min(6,Math.max(1.5,(radii.length?Math.min(...radii):P.radio)/4/(mpp*PASO)));
+        const inside=new Float32Array(cols*lines);for(let k=0;k<inside.length;k++)inside[k]=grid.grupos[k]>=0?1:0;
+        const fade=AeriqDomain.suavizarCampo(inside,cols,lines,edge),reach=AeriqDomain.suavizarCampo(smooth,cols,lines,edge,true);
+        // Umbrales del borde: los de la campaña con más superficie en la vista.
+        const owned=new Map();for(const gi of grid.grupos)if(gi>=0)owned.set(gi,(owned.get(gi)||0)+1);
+        const main=[...owned].sort((a,b)=>b[1]-a[1])[0]?.[0]??0;
+        for(let k=0;k<inside.length;k++){
+          const t=Math.min(1,Math.max(0,fade[k])),a=Math.round(ALFA*t*t*(3-2*t));if(!a)continue;
+          const gi=grid.grupos[k],v=gi>=0?smooth[k]:reach[k];if(Number.isNaN(v))continue;
+          const c=AeriqDomain.colorRampa(v,groups[gi>=0?gi:main].stops);out[k*4]=c[0];out[k*4+1]=c[1];out[k*4+2]=c[2];out[k*4+3]=a;
+        }
+        displayCtx.putImageData(shown,0,0);
+        ctx.imageSmoothingEnabled=true;ctx.drawImage(display,0,0,cols*PASO,lines*PASO);
       }
     }
     if(baseStatus){status.hidden=false;status.textContent=baseStatus+(clipped?' Zonas recortadas por rendimiento: acerca el mapa para verlas completas.':'');}

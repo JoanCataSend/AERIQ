@@ -2408,8 +2408,8 @@ public final class MainActivity extends androidx.fragment.app.FragmentActivity {
         steps.add(new SpotlightTour.Step("tour:search", "Busca cualquier sitio",
             "Escribe una ciudad o una dirección para ver cómo está el ozono en esa zona."));
         steps.add(new SpotlightTour.Step("tour:legend", "Qué significan los colores",
-            "El color difuminado de cada zona es el ozono estimado: verde bajo, naranja moderado y rojo alto. En gris hay "
-                + "pocas mediciones para dar un nivel, y sin color no hay datos (no significa aire limpio)."));
+            "El color de cada zona es el ozono estimado y pasa en degradado de verde (bajo) a amarillo y rojo (alto). "
+                + "Donde no hay color hay pocas mediciones o ninguna (no significa aire limpio)."));
         steps.add(new SpotlightTour.Step("tour:layers", "Capas del mapa",
             "Elige el periodo (últimas 24 h, 7 días o todo) y qué ver. «Zonas con mediciones» marca dónde hay datos aunque "
                 + "estés lejos; los puntos de medición se activan aquí."));

@@ -103,15 +103,22 @@ assert.equal(domain.estimate([38.99682,-0.16552],domain.support([...dense.slice(
 // Límites del radio (T61): 20 y 100 valen; 19, 101 y valores no numéricos no estiman nada.
 for(const r of [19,101,NaN,undefined,0])assert.equal(domain.estimate([38.9967,-0.1658],support,r).motivo,'radio');
 for(const r of [20,50,100])assert.equal(domain.estimate([38.9967,-0.1658],support,r).motivo,null);
-// T60: rampa de color. Fuera de las bandas de los umbrales el color es el del nivel; dentro, una mezcla.
+// Rampa continua: verde hasta el 60 % del umbral moderado, amarillo en el moderado, ámbar a medio camino y rojo en el alto.
 {const s=domain.rampa(60,100),C=domain.COLORES;
-assert.deepEqual(domain.colorRampa(10,s),C.bajo);assert.deepEqual(domain.colorRampa(50,s),C.bajo);
-assert.deepEqual(domain.colorRampa(75,s),C.moderado);assert.deepEqual(domain.colorRampa(150,s),C.alto);
-const mid=domain.colorRampa(60,s);assert(mid[0]>C.bajo[0]&&mid[0]<C.moderado[0],'en el umbral moderado el color es mezcla');assert.deepEqual(mid,[0x88,0x9f,0x50],'mismo color que PublicReadings.rampColor');
-const hi=domain.colorRampa(100,s);assert(hi[1]<C.moderado[1]&&hi[1]>C.alto[1],'en el umbral alto el color es mezcla');
-// Umbrales muy juntos: las bandas no se cruzan y la rampa sigue creciendo.
+assert.deepEqual(domain.colorRampa(10,s),C.bajo);assert.deepEqual(domain.colorRampa(36,s),C.bajo);
+assert.deepEqual(domain.colorRampa(60,s),C.amarillo);assert.deepEqual(domain.colorRampa(80,s),C.moderado);
+assert.deepEqual(domain.colorRampa(100,s),C.alto);assert.deepEqual(domain.colorRampa(150,s),C.alto);
+// Entre paradas el color cambia poco a poco: a mitad de camino entre verde y amarillo es la mezcla de los dos.
+assert.deepEqual(domain.colorRampa(48,s),[138,179,95]);
+// Cualquier diferencia de valor dentro del rango cambia el color (no hay tramos planos entre 36 y 100).
+for(let v=37;v<100;v+=3)assert.notDeepEqual(domain.colorRampa(v,s),domain.colorRampa(v+3,s),`${v} y ${v+3} ppb tienen el mismo color`);
 const close=domain.rampa(60,62);for(let i=1;i<close.length;i++)assert(close[i][0]>=close[i-1][0]);
 assert.deepEqual(domain.rampa(60,null),[[0,C.bajo]]);}
+// suavizarCampo: promedia solo celdas con valor y deja sin valor las que no lo tenían.
+{const V=new Float32Array([10,10,NaN,50,50]),S=domain.suavizarCampo(V,5,1,1);
+assert(Number.isNaN(S[2]),'una celda sin valor sigue sin valor');assert(S[0]>10&&S[0]<S[4]&&S[4]<50,'los valores se acercan sin salirse del rango');
+assert.deepEqual(Array.from(domain.suavizarCampo(new Float32Array([7,7,7,7]),2,2,3)),[7,7,7,7],'un campo constante no cambia');
+assert.deepEqual(Array.from(domain.suavizarCampo(V,5,1,0)),Array.from(V),'sigma 0 devuelve el campo tal cual');}
 // T69: temperatura del sensor con su escala fija en °C, mismo color que PublicReadings.temperatureColor.
 assert.deepEqual(domain.colorRampa(15,domain.RAMPA_TEMPERATURA),[0x97,0xb4,0x87]);
 {const e=domain.estimate([38.9967,-0.1658],support,30),d=domain.describe(e,30,{magnitud:'temperatura',unidad:'°C',simulado:true});

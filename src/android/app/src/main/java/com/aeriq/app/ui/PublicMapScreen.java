@@ -66,20 +66,11 @@ public final class PublicMapScreen {
     private static final int RADIUS_STEP = 5;
     /** Separación (dp) entre los puntos evaluados para pintar las zonas. */
     private static final int ZONE_STEP_DP = 4;
-    /**
-     * Color ARGB de cada estado de PublicReadings.raster: sin datos, insuficiente, bajo, moderado y alto.
-     * Los niveles usan los mismos tonos de Quality que la leyenda, con transparencia para leer el mapa base.
-     */
-    private static final int[] ZONE_COLORS = {
-        0x00000000, 0x50686d6b,
-        (0x78 << 24) | (Quality.LOW & 0x00ffffff),
-        (0x78 << 24) | (Quality.MEDIUM & 0x00ffffff),
-        (0x78 << 24) | (Quality.HIGH & 0x00ffffff)
-    };
-    /** Celdas de margen fuera de la vista (T60: ya no hay difuminado que recortar). */
-    private static final int ZONE_MARGIN = 1;
-    /** T60: opacidad de las zonas coloreadas (la misma que tenían los colores fijos de cada nivel). */
-    private static final int ZONE_ALPHA = 0x78 << 24;
+    /** Celdas de margen fuera de la vista: más que el desvanecido del borde, para que una zona que sigue fuera de la
+     *  pantalla no se desvanezca en el borde de la pantalla. */
+    private static final int ZONE_MARGIN = 20;
+    /** Opacidad de las zonas coloreadas (la misma que en la web: 150 de 255). */
+    private static final int ZONE_ALPHA = 0x96 << 24;
     /** T53: distancia (m) a partir de la cual dos mediciones se cuentan como lugares distintos. */
     private static final double PLACE_JOIN_METERS = 1000;
     private final ZoneOverlay zoneOverlay = new ZoneOverlay();
@@ -794,10 +785,10 @@ public final class PublicMapScreen {
         }
         text.append("Leyenda:");
         text.setSpan(new StyleSpan(Typeface.BOLD), 0, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        // Gris: hay mediciones cerca pero no bastan para dar un nivel. Sin color: sin datos
-        // (lo explican la ficha de la zona y el tour; aquí se deja en una línea para no cargar el panel).
-        String[] labels = {"Bajo", "Moderado", "Alto", "Pocos datos"};
-        int[] colors = {Quality.LOW, Quality.MEDIUM, Quality.HIGH, 0xff9aa3a0};
+        // Solo se pintan las zonas con nivel; donde hay pocos datos o ninguno el mapa queda sin color
+        // (lo explican la ficha de la zona y el tour).
+        String[] labels = {"Bajo", "Moderado", "Alto"};
+        int[] colors = {Quality.LOW, Quality.MEDIUM, Quality.HIGH};
         for (int i = 0; i < labels.length; i++) {
             text.append("  ");
             int start = text.length();
@@ -1571,15 +1562,32 @@ public final class PublicMapScreen {
             clipped = grid.clipped;
             if (grid.evaluated > 0) {
                 int[] pixels = new int[grid.states.length];
-                // T60: degradado en vez de difuminado. Cada punto toma el color de su valor estimado sobre la rampa
-                // de su campaña, igual que la web; el gris de «pocos datos» se mantiene.
+                // Degradado continuo, igual que la web: el campo de valores se suaviza (σ ≈ un tercio del radio menor)
+                // y cada punto toma el color de su valor sobre la rampa de su campaña.
+                int minRadius = Integer.MAX_VALUE;
+                for (int radius : radii) if (radius > 0) minRadius = Math.min(minRadius, radius);
+                IGeoPoint top = projection.fromPixels(0, 0), below = projection.fromPixels(0, 100);
+                double metersPerCell = PublicReadings.distance(top.getLatitude(), top.getLongitude(), below.getLatitude(), below.getLongitude()) / 100 * step;
+                double sigma = Math.min(12, Math.max(.8, (minRadius == Integer.MAX_VALUE ? PublicReadings.RADIUS_DEFAULT : minRadius) / 3.0 / metersPerCell));
+                float[] smooth = PublicReadings.smoothField(grid.values, columns, rows, sigma);
+                // Sin el gris de «datos insuficientes» y con el borde desvanecido hasta transparente, igual que la web:
+                // el alfa sale de la máscara de color suavizada y el color del borde, del valor de dentro extendido.
+                double edge = Math.min(6, Math.max(1.5, (minRadius == Integer.MAX_VALUE ? PublicReadings.RADIUS_DEFAULT : minRadius) / 4.0 / metersPerCell));
+                float[] inside = new float[pixels.length];
+                int[] owned = new int[groups.size()];
+                for (int k = 0; k < pixels.length; k++) if (grid.owners[k] >= 0) { inside[k] = 1; owned[grid.owners[k]]++; }
+                int main = 0;
+                for (int g = 1; g < owned.length; g++) if (owned[g] > owned[main]) main = g;
+                float[] fade = PublicReadings.smoothField(inside, columns, rows, edge), reach = PublicReadings.smoothField(smooth, columns, rows, edge, true);
+                int alpha = ZONE_ALPHA >>> 24;
                 for (int k = 0; k < pixels.length; k++) {
-                    int owner = grid.owners[k];
-                    if (owner >= 0) {
-                        Reading thresholds = groups.get(owner).get(0);
-                        pixels[k] = ZONE_ALPHA | (thresholds.temperature() ? PublicReadings.temperatureColor(grid.values[k])
-                            : PublicReadings.rampColor(grid.values[k], thresholds.medium, thresholds.high));
-                    } else pixels[k] = ZONE_COLORS[grid.states[k]];
+                    double t = Math.min(1, Math.max(0, fade[k]));
+                    int a = (int) Math.round(alpha * t * t * (3 - 2 * t)), owner = grid.owners[k];
+                    float value = owner >= 0 ? (Float.isNaN(smooth[k]) ? grid.values[k] : smooth[k]) : reach[k];
+                    if (a == 0 || Float.isNaN(value)) { pixels[k] = 0; continue; }
+                    Reading thresholds = groups.get(owner >= 0 ? owner : main).get(0);
+                    pixels[k] = (a << 24) | (thresholds.temperature() ? PublicReadings.temperatureColor(value)
+                        : PublicReadings.rampColor(value, thresholds.medium, thresholds.high));
                 }
                 IGeoPoint northWest = projection.fromPixels(-margin, -margin),
                     southEast = projection.fromPixels(columns * step - margin, rows * step - margin);

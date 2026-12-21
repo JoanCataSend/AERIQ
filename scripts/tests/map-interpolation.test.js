@@ -48,9 +48,9 @@ const W=800,H=600,DLAT=1/111320,DLNG=DLAT/Math.cos(38.99675*Math.PI/180),TOP=38.
 // ----------------------------------------------------------------
 const toLatLng=([x,y])=>({lat:TOP-y*DLAT,lng:LEFT+x*DLNG});
 // Colores RGB del lienzo → estado y color de la leyenda.
-const STATE={'104,109,107':'insuficiente','33,156,114':'#219c72','238,162,45':'#eea22d','227,91,93':'#e35b5d'};
-// T60: entre dos colores de nivel puede haber cualquier mezcla de la rampa (verde→ámbar o ámbar→rojo).
-const RAMP=[[[33,156,114],[238,162,45]],[[238,162,45],[227,91,93]]];
+const STATE={'104,109,107':'insuficiente','33,156,114':'#219c72','242,201,76':'#f2c94c','238,162,45':'#eea22d','227,91,93':'#e35b5d'};
+// Rampa continua: entre dos paradas puede haber cualquier mezcla (verde→amarillo, amarillo→ámbar o ámbar→rojo).
+const RAMP=[[[33,156,114],[242,201,76]],[[242,201,76],[238,162,45]],[[238,162,45],[227,91,93]]];
 // ----------------------------------------------------------------
 //
 // rgb: [N, N, N] --> onRamp() --> B
@@ -65,13 +65,16 @@ const onRamp=rgb=>RAMP.some(([a,b])=>{let k=0;for(let i=1;i<3;i++)if(Math.abs(b[
 //
 // ----------------------------------------------------------------
 async function page(measurements,{organization=false,mine=measurements,temps=[],stations=null}={}){
-  const errors=[],handlers={},paint={image:null},routes=[],ends=[],asked=[],groups=[],stationCalls=[];const vc=new VirtualConsole();vc.on('jsdomError',e=>{if(!e.message.includes('navigation'))errors.push(e.message);});
+  const errors=[],handlers={},paint={image:null,shown:null,arcs:[]},routes=[],ends=[],asked=[],groups=[],stationCalls=[];const vc=new VirtualConsole();vc.on('jsdomError',e=>{if(!e.message.includes('navigation'))errors.push(e.message);});
   const dom=new JSDOM(fs.readFileSync(path.join(root,'mapa.html'),'utf8'),{url:'http://localhost/mapa.html',runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:vc});
   const w=dom.window;
   w.matchMedia=()=>({matches:false});w.requestAnimationFrame=f=>w.setTimeout(f,0);w.URL.createObjectURL=()=> 'blob:test';w.URL.revokeObjectURL=()=>{};
   w.HTMLElement.prototype.scrollIntoView=()=>{};
   // Lienzo falso: borrar descarta lo pintado; putImageData guarda la imagen de la rejilla.
-  w.HTMLCanvasElement.prototype.getContext=function(){return {clearRect(){paint.image=null;},drawImage(){},putImageData(image){paint.image=image;},
+  // La primera imagen de cada pintado es la capa de datos; la segunda, la copia de pantalla con el acabado del borde.
+  // arc guarda los radios del recorte redondo.
+  w.HTMLCanvasElement.prototype.getContext=function(){return {clearRect(){paint.image=null;paint.shown=null;paint.arcs=[];},drawImage(){},
+    putImageData(image){if(!paint.image)paint.image=image;else paint.shown=image;},beginPath(){},moveTo(){},fill(){},arc(x,y,r){paint.arcs.push(r);},
     // ----------------------------------------------------------------
     //
     // width: R, height: R --> createImageData() --> Datos
@@ -90,7 +93,7 @@ async function page(measurements,{organization=false,mine=measurements,temps=[],
     marker:(position,options)=>{const m=layer();m.position=position;m.options=options;m.addTo=function(g){(g.items||(g.items=[])).push(this);return this;};return m;},
     divIcon:options=>options,
     map:()=>{const m=layer();m.on=(event,handler)=>{handlers[event]=handler;return m;};
-      m.getCenter=()=>({lat:TOP-H*DLAT/2,lng:LEFT+W*DLNG/2});m.getSize=()=>({x:W,y:H});m.getBounds=()=>({contains:([lat,lng])=>lat<=TOP&&lat>=TOP-H*DLAT&&lng>=LEFT&&lng<=LEFT+W*DLNG});m.containerPointToLatLng=toLatLng;m.containerPointToLayerPoint=()=>({x:0,y:0});
+      m.getCenter=()=>({lat:TOP-H*DLAT/2,lng:LEFT+W*DLNG/2});m.getSize=()=>({x:W,y:H});m.getBounds=()=>({contains:([lat,lng])=>lat<=TOP&&lat>=TOP-H*DLAT&&lng>=LEFT&&lng<=LEFT+W*DLNG});m.containerPointToLatLng=toLatLng;m.latLngToContainerPoint=([lat,lng])=>({x:(lng-LEFT)/DLNG,y:(TOP-lat)/DLAT});m.containerPointToLayerPoint=()=>({x:0,y:0});
       m.createPane=()=>{const d=w.document.createElement('div');w.document.body.append(d);return d;};return m;},
     layerGroup:(()=>{let n=0;return ()=>{const g=layer();g.route=n++===1;g.clearLayers=()=>{g.items=[];if(g.route){routes.length=0;ends.length=0;}};groups.push(g);return g;};})()};
   w.fetch=async url=>{
@@ -122,7 +125,7 @@ async function page(measurements,{organization=false,mine=measurements,temps=[],
   const cells=()=>{
     const out={colour:[],grey:[]},img=paint.image;if(!img)return out;
     // Rejilla de 4 px con 4 px de margen fuera de la vista (T60: ya no hay difuminado que recortar).
-    const step=4,margin=4;assert.equal(img.width,Math.ceil((W+2*margin)/step));
+    const step=4,margin=80;assert.equal(img.width,Math.ceil((W+2*margin)/step));
     for(let k=0;k<img.width*img.height;k++){
       const d=img.data;if(!d[k*4+3])continue;
       const rgb=[d[k*4],d[k*4+1],d[k*4+2]],state=STATE[rgb.join(',')]||(onRamp(rgb)?'mezcla':null);assert(state,'color fuera de la rampa en el lienzo');
@@ -151,7 +154,7 @@ async function page(measurements,{organization=false,mine=measurements,temps=[],
   //
   // ----------------------------------------------------------------
   const change=(sel,checked)=>{const el=q(sel);if(checked!==undefined)el.checked=checked;el.dispatchEvent(new w.Event('change'));};
-  return {w,q,cells,click,setRadius,change,routes,ends,errors,asked,groups,stationCalls,handlers,image:()=>paint.image,canvas:()=>q('canvas.map-zones'),close:()=>w.close()};
+  return {w,q,cells,click,setRadius,change,routes,ends,errors,asked,groups,stationCalls,handlers,image:()=>paint.image,shown:()=>paint.shown,arcs:()=>paint.arcs,canvas:()=>q('canvas.map-zones'),close:()=>w.close()};
 }
 
 (async()=>{
@@ -185,7 +188,19 @@ async function page(measurements,{organization=false,mine=measurements,temps=[],
   // Nada pintado, ni de color ni gris, queda a más del radio de una medición.
   for(const cell of [...c.colour,...c.grey])assert(domain.estimate(cell.centre,support,30).cercana<=30);
   // Los colores salen de los umbrales de la campaña.
-  assert.deepEqual([...new Set(c.colour.map(cell=>cell.colour))].filter(x=>x!=='mezcla').sort(),['#219c72','#e35b5d','#eea22d']);
+  // Los colores salen de la rampa de la campaña: con 38–114 ppb llega al rojo y pasa por amarillo y ámbar.
+  const tones=c.colour.map(cell=>cell.colour);assert(tones.includes('#e35b5d'),'el máximo es rojo');
+  assert(tones.includes('mezcla'),'entre zonas el color pasa en degradado');
+  // Pantalla: sin el gris de «datos insuficientes» y con el borde desvanecido hasta transparente.
+  {const shown=p.shown(),data=p.image();assert.equal(shown.data.length,data.data.length);
+   let grey=0,soft=0,full=0,far=0;
+   for(let k=0;k<shown.data.length/4;k++){const al=shown.data[k*4+3];if(!al)continue;
+     if(shown.data[k*4]===104&&shown.data[k*4+1]===109&&shown.data[k*4+2]===107)grey++;
+     if(al<150)soft++;else full++;
+     const cc=toLatLng([(k%shown.width+.5)*4-80,(Math.floor(k/shown.width)+.5)*4-80]);if(domain.estimate([cc.lat,cc.lng],support,30).cercana>30+12)far++;}
+   assert.equal(grey,0,'no se pinta el gris');assert(full>0&&soft>0,'interior opaco y borde desvanecido');
+   assert.equal(far,0,'el desvanecido no se aleja más de unos metros del radio');
+   assert.equal(p.arcs().length,0,'sin recorte duro');}
   // T60: entre zonas de distinto nivel el color pasa en degradado, sin difuminar el lienzo.
   assert(c.colour.some(cell=>cell.colour==='mezcla'),'hay transición de color entre niveles');
   assert.equal(p.canvas().style.filter,'','el lienzo no lleva difuminado');
