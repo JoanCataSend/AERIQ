@@ -1553,18 +1553,11 @@ details.fold[open]>summary{margin-bottom:20px}
 .plans-contact{margin-top:18px;font-size:18px;color:var(--ink-2)}
 .plans-contact strong{color:var(--ink)}
 .plans-cta{margin-top:18px}
-/* Pantallas anchas: título a la izquierda y la imagen a su lado, para que quepan juntos en la primera pantalla. */
-@media (min-width:960px){
-  .hero-section{padding-top:clamp(40px,5vw,72px)}
-  .hero-center{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);column-gap:clamp(40px,4vw,72px);align-items:center;text-align:left}
-  .hero-center>*{grid-column:1}
-  .hero-center h1{max-width:10ch;font-size:clamp(52px,5.2vw,76px)}
-  .hero-center .hero-actions{justify-content:flex-start}
-  .hero-center .hero-devices{grid-column:2;grid-row:1 / span 4;margin:0;align-self:center}
-  .hero-center .hero-note,.hero-center .page-index,.hero-center .scroll-down{grid-column:1 / -1;text-align:center}
-  .hero-center .hero-note{margin-top:56px}
-}
-@media (max-width:560px){.hero-section .hero-devices{margin-top:72px}.hero-note{margin-top:48px}}
+/* Portada centrada: el título cabe siempre en una línea (también en el móvil) y la imagen va debajo. */
+.hero-center h1{max-width:none;white-space:nowrap;font-size:clamp(24px,8.6vw,72px)}
+.hero-center .hero-contact{margin-top:56px;max-width:none}
+.hero-center .hero-note{margin-top:12px}
+
 
 /* T78 · Vista del sensor por dentro: carga, aviso «toca una pieza» y descripción de cada pieza. */
 .xv-hint{display:inline-flex;align-items:center;gap:10px;margin-top:14px;padding:8px 16px 8px 12px;border-radius:999px;background:var(--surface);box-shadow:0 0 0 1px var(--line);color:var(--ink-2);font-size:16px}
